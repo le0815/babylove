@@ -176,7 +176,8 @@ Mỗi giai đoạn có **một bộ sprite riêng** (sơ sinh nằm/bế, nhũ n
 | `celebrate` | lên level | P1 |
 | `scared` | sợ sấm | P2 |
 
-Mẫu bé (sơ sinh) làm trước để chủ dự án chọn; các giai đoạn sau vẽ khi M2/M3.
+**Ngoại hình đã chốt: mẫu A** (chibi, mắt tròn to). Bé gái: tóc mái lượn sóng, 2 túm buộc nơ, nơ hồng đỉnh đầu, mi cong, váy xoè viền ren; bé trai giữ nguyên. Các giai đoạn sau vẽ khi M2/M3.
+[source: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=53fcd89c96b1736ede81a02c73330d1a567a9efe2ad2eabb441b0a055459bc31]
 
 ## 10. Kinh tế xu
 - Khởi đầu 50 xu.
