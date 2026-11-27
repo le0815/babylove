@@ -14,5 +14,21 @@
     "frameHeight": 160,
     "frames": 3,
     "fps": 12
+  },
+  {
+    "key": "char_baby_girl_newborn_idle_normal",
+    "file": "sprites/char_baby_girl_newborn_idle_normal.png",
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "frames": 4,
+    "fps": 3
+  },
+  {
+    "key": "char_baby_girl_newborn_blink",
+    "file": "sprites/char_baby_girl_newborn_blink.png",
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "frames": 3,
+    "fps": 12
   }
 ]
