@@ -1,0 +1,53 @@
+# CONVENTIONS
+
+Owner: LEAD. Technical questions are decided here; gameplay questions go to the project owner via LEAD.
+
+## Workflow
+- Repo: local git at `~/cloudfly/work/Personal/babylove` (no remote yet). **Never edit the main checkout.**
+- One branch + one worktree per task: `git worktree add -b <type>/<slug> worktrees/<slug> main`.
+- Branch types: `feat/`, `fix/`, `art/`, `docs/`, `chore/`.
+- Commits: Conventional Commits in English (`feat: add stat decay system`). Small, focused.
+- "Done" = report to LEAD in the task thread with: branch, commit, `npm run build` + `npm test` output summary, and screenshot(s) at 360×640 and a desktop window. LEAD reviews and merges into `main`; nobody else merges.
+- Unclear requirement → stop and ask in the channel. Quality over speed.
+
+## Stack
+- Phaser 3 (latest 3.x) + TypeScript (`strict: true`) + Vite. Tests: Vitest. Lint: ESLint + Prettier (2 spaces, single quotes, semicolons).
+- Scripts: `npm run dev`, `npm run build` (tsc --noEmit + vite build), `npm test`, `npm run lint`.
+- Node 20+.
+
+## Directory layout
+```
+src/
+  main.ts            # Phaser game config + boot
+  config/            # ALL gameplay numbers (stats, items, events, levels, economy)
+  core/              # pure TS game logic, no Phaser imports (state, decay, leveling, events, save)
+  scenes/            # Phaser scenes: Boot, Preload, Title, CreateBaby, Room scenes, Shop, GameOver
+  ui/                # reusable Phaser UI components (StatBar, Button, CoinCounter)
+  i18n/vi.ts         # all user-facing strings (Vietnamese)
+tests/               # Vitest, mirrors src/core
+public/assets/       # runtime assets (copied from assets/ exports)
+assets/              # art source of truth: palette.hex, manifest.json, sprites/, tiles/, ui/, mockups/
+```
+
+## Code rules
+- **No gameplay magic numbers** outside `src/config/`. Rates, prices, thresholds, durations, probabilities → config.
+- `src/core/` is pure and deterministic: time and RNG are injected (`now: number`, `rng: () => number`) so logic is unit-testable. Every core module has tests.
+- Scenes only render and forward input; they call core functions and read state.
+- No user-facing string literals in code; use `t('key')` from `src/i18n`.
+- Item / event / stat / animation keys are `snake_case` and must match GDD.md and `assets/manifest.json`.
+- Save: single `localStorage` key `babylove.save`, JSON with `version: number`; add a migration when the shape changes.
+
+## Display
+- Base resolution **360×640** portrait. `pixelArt: true`, `roundPixels: true`, `antialias: false`.
+- Integer scaling only: scale = `max(1, floor(min(winW/360, winH/640)))`, canvas centered; leftover space filled by a page background (CSS). No landscape layout.
+- Touch targets ≥ 44 px on the real screen.
+
+## Assets
+- One palette: `assets/palette.hex` (32 colors). Every pixel must be a palette color; no semi-transparent alpha (alpha 0 or 255 only).
+- Sizes: baby **160×160** per frame; tiles 16×16; items 16×16 (optional 32×32 "held" variant); UI icons 16×16.
+- Outline: dark same-hue color, never black.
+- PNG, transparent background. Spritesheets: horizontal strip, frames equal size, no padding.
+- File names: `<category>_<subject>_<action>.png`, e.g. `char_baby_boy_newborn_idle_happy.png`, `item_milk_bottle.png`, `tile_floor_wood.png`, `ui_icon_health.png`.
+- `assets/manifest.json` lists every asset: `{ "key", "file", "frameWidth", "frameHeight", "frames", "fps" }`. Code loads assets **only** via the manifest.
+- Previews for review: ×4 nearest-neighbor, under `assets/previews/` (not shipped).
+- Until real art exists, DEV uses placeholder rectangles with the same key and size.
