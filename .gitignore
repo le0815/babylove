@@ -1,0 +1,8 @@
+# Tooling checked out separately (artist MCP plugin)
+plugin/
+# Linked worktrees live inside this folder
+worktrees/
+node_modules/
+dist/
+.DS_Store
+*.log
