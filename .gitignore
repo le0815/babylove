@@ -1,8 +1,8 @@
-# Tooling checked out separately (artist MCP plugin)
-plugin/
-# Linked worktrees live inside this folder
-worktrees/
 node_modules/
 dist/
+playwright-report/
+test-results/
+plugin/
+worktrees/
 .DS_Store
 *.log

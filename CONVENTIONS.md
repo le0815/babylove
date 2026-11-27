@@ -51,3 +51,7 @@ assets/              # art source of truth: palette.hex, manifest.json, sprites/
 - `assets/manifest.json` lists every asset: `{ "key", "file", "frameWidth", "frameHeight", "frames", "fps" }`. Code loads assets **only** via the manifest.
 - Previews for review: ×4 nearest-neighbor, under `assets/previews/` (not shipped).
 - Until real art exists, DEV uses placeholder rectangles with the same key and size.
+
+## Dev environment
+- Work in a local clone and push the task branch to the cloud repository for review.
+- Do not install `node_modules` or create worktrees on `~/cloudfly`: the cloud FUSE mount is unsuitable for these operations.
