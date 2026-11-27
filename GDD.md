@@ -158,7 +158,7 @@ Thanh chỉ số luôn ở trên, hàng nút phòng ở dưới, xu ở góc. Vu
 
 ## 9. Hoạt ảnh của bé
 Mỗi giai đoạn có **một bộ sprite riêng theo đúng tư thế** (đã chốt [source: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=b9750a41680668cb2008f1ded4560caa15592277e2b828be3a11ee57c78e98ba]):
-- **Sơ sinh:** nằm ngửa trên thảm chơi ở giữa phòng (nhìn chéo từ trên xuống, đầu bên trái), quấn tã/áo liền. Phòng tắm: nằm trong chậu tắm. Ngủ: vẫn nằm tại chỗ, đèn tối.
+- **Sơ sinh:** nằm ngửa **trong nôi mây** đặt trên thảm giữa phòng (nhìn chéo từ trên, cùng góc phòng), đầu trên gối, chăn đắp tới ngực, hai tay để ngoài chăn; mặt nhìn thẳng. Sprite 160×160 gồm cả nôi. Phòng tắm: nằm trong chậu tắm. Ngủ: nằm tại chỗ, đèn tối. [source: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=d64b6de22fa88aee13b9c5ae4d6143b74efba76f25c530f81c33ed208971fad4] — `kick` của sơ sinh thay bằng `wave_arms` (quơ tay).
 - **Nhũ nhi:** ngồi; `kick` thay bằng `crawl_wiggle` (chồm bò tại chỗ).
 - **Mầm non:** đứng (dáng mẫu A hiện tại là gốc cho giai đoạn này).
 Mặt, tỉ lệ đầu và phong cách giữ theo mẫu A ở mọi giai đoạn. Khung 160×160 cho mọi tư thế; điểm neo (origin) là giữa đáy khung.
