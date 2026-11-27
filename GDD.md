@@ -1,6 +1,6 @@
 # Baby Love — Game Design Document
 
-> Trạng thái: **BẢN NHÁP — chờ chủ dự án duyệt**. Mọi con số là giá trị khởi điểm để cân bằng; trong code chúng nằm ở `src/config/`, không hardcode.
+> Trạng thái: **ĐÃ DUYỆT v1.0 (2026-11-27)** [buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=b4f4d2db0191806d23dd775d7f1a99c49790c592004762baf4751ce35128a24c]. Mọi con số là giá trị khởi điểm để cân bằng; trong code chúng nằm ở `src/config/`, không hardcode.
 > Nguồn quyết định: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=008fad2d7bb2338be42741bea3e64dc72b6d1b363a10f707ff5f523ca0efb05d
 
 ## 1. Tổng quan
@@ -198,7 +198,7 @@ Mỗi giai đoạn có **một bộ sprite riêng** (sơ sinh nằm/bế, nhũ n
 ## 12. Màn hình và hiển thị
 - Khung **dọc (portrait)**; trên PC đặt khung dọc ở giữa, hai bên là nền trang trí. Không có chế độ ngang.
 - Phóng to bằng **bội số nguyên**, nearest-neighbor, `pixelArt: true`.
-- **Độ phân giải gốc và kích thước sprite bé: CHỜ DEMO.** Giả thuyết hiện tại: 360×640, bé 64×64 (so với 48×48). Lead + Pixel sẽ chốt sau khi xem demo trên điện thoại và PC, rồi cập nhật mục này. Tile và vật phẩm: 16×16.
+- **Độ phân giải gốc: 360×640** (dọc). **Sprite bé: khung 160×160** (đã chốt qua demo 48/64/96/128/160). Tile và vật phẩm: 16×16; vật phẩm khi cầm/kéo lên bé có thể vẽ bản 32×32.
 - Nút bấm tối thiểu 44×44 px màn hình thật để dễ chạm trên mobile.
 
 ## 13. Âm thanh
@@ -221,7 +221,8 @@ Mỗi giai đoạn có **một bộ sprite riêng** (sơ sinh nằm/bế, nhũ n
 ## 16. Ngoài phạm vi (bản đầu)
 Nhại giọng qua micro; tài khoản/đồng bộ đám mây; nạp tiền thật/quảng cáo; chế độ ngang; nhiều ngôn ngữ (chỉ chuẩn bị sẵn); nuôi nhiều bé cùng lúc.
 
-## 17. Câu hỏi mở cần chủ dự án duyệt
-1. Câu chữ màn thua cuộc (mục 4).
-2. Danh sách vật phẩm (mục 6) và sự kiện (mục 7) có đồng ý không.
-3. Tốc độ giảm chỉ số (mục 3): online Độ no −10/giờ nghĩa là từ 80 mất ~5 giờ mới tới trạng thái Đói, ~8 giờ mới về 0. Muốn nhịp nhanh hơn (phải chăm thường xuyên trong 1 phiên chơi) hay giữ nhịp chậm giống Talking Tom?
+## 17. Quyết định đã chốt (trước là câu hỏi mở)
+1. Câu chữ màn thua cuộc: giữ như mục 4.
+2. Danh sách vật phẩm (mục 6) và sự kiện (mục 7): duyệt như trên.
+3. Nhịp chơi: **chậm kiểu Talking Tom** (tốc độ giảm ở mục 3).
+[source: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=b4f4d2db0191806d23dd775d7f1a99c49790c592004762baf4751ce35128a24c]
