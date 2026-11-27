@@ -157,7 +157,12 @@ Thanh chỉ số luôn ở trên, hàng nút phòng ở dưới, xu ở góc. Vu
 | Cửa hàng | `shop` | mua vật phẩm theo tab (Ăn, Vệ sinh, Đồ chơi, Thuốc) |
 
 ## 9. Hoạt ảnh của bé
-Mỗi giai đoạn có **một bộ sprite riêng** (sơ sinh nằm/bế, nhũ nhi ngồi, mầm non đứng). Danh sách hoạt ảnh mỗi bộ:
+Mỗi giai đoạn có **một bộ sprite riêng theo đúng tư thế** (đã chốt [source: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=b9750a41680668cb2008f1ded4560caa15592277e2b828be3a11ee57c78e98ba]):
+- **Sơ sinh:** nằm ngửa trên thảm chơi ở giữa phòng (nhìn chéo từ trên xuống, đầu bên trái), quấn tã/áo liền. Phòng tắm: nằm trong chậu tắm. Ngủ: vẫn nằm tại chỗ, đèn tối.
+- **Nhũ nhi:** ngồi; `kick` thay bằng `crawl_wiggle` (chồm bò tại chỗ).
+- **Mầm non:** đứng (dáng mẫu A hiện tại là gốc cho giai đoạn này).
+Mặt, tỉ lệ đầu và phong cách giữ theo mẫu A ở mọi giai đoạn. Khung 160×160 cho mọi tư thế; điểm neo (origin) là giữa đáy khung.
+Danh sách hoạt ảnh mỗi bộ:
 
 | Key | Mô tả | Ưu tiên |
 |---|---|---|
