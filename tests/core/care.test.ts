@@ -1,10 +1,12 @@
+import { initialInventory } from '../../src/core/inventory';
 import { expect, it } from 'vitest';
 import { useItem } from '../../src/core/care';
 import { createBaby } from '../../src/core/babyState';
 import { initialProgress } from '../../src/core/progression';
 import type { SaveData } from '../../src/core/save';
 const save: SaveData = {
-  version: 2,
+  version: 3,
+  inventory: initialInventory(),
   savedAt: 0,
   profile: { gender: 'boy', name: '' },
   baby: createBaby(0),

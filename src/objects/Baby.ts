@@ -119,6 +119,10 @@ export class Baby {
         this.idle(),
       );
   }
+  soothe(): void {
+    this.crying = false;
+    this.idle();
+  }
   idle(): void {
     this.play(
       this.session.data.baby.asleep

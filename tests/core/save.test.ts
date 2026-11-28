@@ -1,3 +1,4 @@
+import { initialInventory } from '../../src/core/inventory';
 import { describe, expect, it, vi } from 'vitest';
 import { initialProgress } from '../../src/core/progression';
 import { SAVE } from '../../src/config/save';
@@ -15,7 +16,8 @@ import {
 import { startAutosave } from '../../src/core/autosave';
 
 const data: SaveData = {
-  version: 2,
+  version: 3,
+  inventory: initialInventory(),
   progress: initialProgress(),
   savedAt: 0,
   profile: { gender: 'girl', name: 'Mai' },
@@ -40,7 +42,7 @@ describe('save', () => {
       null,
       '{',
       '{}',
-      JSON.stringify({ ...data, version: 3 }),
+      JSON.stringify({ ...data, version: 4 }),
       JSON.stringify({ ...data, baby: {} }),
       JSON.stringify({ ...data, profile: {} }),
       JSON.stringify({ ...data, savedAt: null }),

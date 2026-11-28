@@ -18,7 +18,7 @@ export function createBaby(now: number): BabyState {
 export function tick(
   state: BabyState,
   now: number,
-  { offline }: { offline: boolean },
+  { offline, musicMobile = false }: { offline: boolean; musicMobile?: boolean },
 ): BabyState {
   const elapsed = Math.max(
     0,
@@ -80,7 +80,7 @@ export function tick(
     result.energy = clamp(
       result.energy +
         (result.asleep
-          ? STATS.sleepEnergy
+          ? STATS.sleepEnergy * (musicMobile ? STATS.musicMobileMultiplier : 1)
           : -STATS.decay.energy * decayFactor) *
           dt,
       floors.energy,

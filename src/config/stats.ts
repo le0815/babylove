@@ -23,6 +23,7 @@ export const STATS = {
   healthRecovery: 2,
   gameOver: 1,
   sleepEnergy: 25,
+  musicMobileMultiplier: 1.3,
   sleepDecayMultiplier: 0.5,
   sickMoodMultiplier: 2,
   // Offline scales reductions only; recovery is unchanged. Multipliers combine.

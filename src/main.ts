@@ -4,6 +4,7 @@ import { integerScale } from './core/integerScale';
 import { Boot } from './scenes/Boot';
 import { Preload } from './scenes/Preload';
 import { Bedroom, Kitchen, Bathroom } from './scenes/Room';
+import { Shop } from './scenes/Shop';
 import { Hud } from './scenes/Hud';
 import './style.css';
 const game = new Phaser.Game({
@@ -14,7 +15,7 @@ const game = new Phaser.Game({
   pixelArt: true,
   roundPixels: true,
   antialias: false,
-  scene: [Boot, Preload, Hud, Bedroom, Kitchen, Bathroom],
+  scene: [Boot, Preload, Hud, Bedroom, Kitchen, Bathroom, Shop],
 });
 function resize(): void {
   const scale = integerScale(window.innerWidth, window.innerHeight);

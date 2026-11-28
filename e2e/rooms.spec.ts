@@ -34,18 +34,18 @@ test('feeds, refuses, washes and changes rooms without resetting progress', asyn
   };
   await page.mouse.click(135, 596);
   await waitRoom(page, 'Kitchen');
-  await drag(130, 520, 100, 370);
+  await drag(45, 520, 100, 370);
   expect(await anim()).toMatch(/_eat$/);
   const fed = await state();
   expect(fed.baby.fullness).toBeGreaterThan(80);
   expect(fed.progress.exp).toBe(5);
-  await drag(130, 520, 100, 370);
+  await drag(45, 520, 100, 370);
   expect(await anim()).toMatch(/_refuse$/);
   const refused = await state();
   expect(refused.baby.fullness).toBeCloseTo(fed.baby.fullness, 1);
   await drag(320, 300, 240, 300);
   await waitRoom(page, 'Bathroom');
-  await page.mouse.move(130, 520);
+  await page.mouse.move(135, 520);
   await page.mouse.down();
   await page.mouse.move(180, 420, { steps: 10 });
   for (let i = 0; i < 18; i++) {
@@ -56,7 +56,7 @@ test('feeds, refuses, washes and changes rooms without resetting progress', asyn
   const washed = await state();
   expect(washed.baby.hygiene).toBeGreaterThan(80);
   expect(washed.progress.exp).toBe(13);
-  await drag(230, 520, 180, 460);
+  await drag(45, 520, 180, 460);
   const diapered = await state();
   expect(diapered.baby.hygiene).toBe(100);
   expect(diapered.progress.exp).toBe(13);
@@ -109,7 +109,7 @@ test('diaper increases hygiene', async ({ page }) => {
   await waitRoom(page, 'Bedroom');
   await page.mouse.click(225, 596);
   await waitRoom(page, 'Bathroom');
-  await page.mouse.move(230, 520);
+  await page.mouse.move(45, 520);
   await page.mouse.down();
   await page.mouse.move(180, 460, { steps: 10 });
   await page.mouse.up();
@@ -137,7 +137,7 @@ test('refuses feeding at fullness 95 and blocks leaving while asleep', async ({
   await waitRoom(page, 'Bedroom');
   await page.mouse.click(135, 596);
   await waitRoom(page, 'Kitchen');
-  await page.mouse.move(130, 520);
+  await page.mouse.move(45, 520);
   await page.mouse.down();
   await page.mouse.move(100, 370, { steps: 10 });
   await page.mouse.up();

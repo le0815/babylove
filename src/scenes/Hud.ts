@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { LAYOUT } from '../config/layout';
 import { startAutosave } from '../core/autosave';
 import { createBaby, isGameOver, tick, type StatKey } from '../core/babyState';
+import { initialInventory } from '../core/inventory';
 import { initialProgress } from '../core/progression';
 import { load, save } from '../core/save';
 import type { Session } from '../core/session';
@@ -21,7 +22,8 @@ export class Hud extends Phaser.Scene {
     this.session = {
       room: 'Bedroom',
       data: load(localStorage, now)?.data ?? {
-        version: 2,
+        version: 3,
+        inventory: initialInventory(),
         savedAt: now,
         profile: { gender: 'boy', name: '' },
         baby: createBaby(now),
@@ -79,6 +81,7 @@ export class Hud extends Phaser.Scene {
       })
       .setInteractive()
       .on('pointerdown', () => {
+        if (this.scene.isActive('Shop')) return;
         this.session.data.baby.asleep = !this.session.data.baby.asleep;
         if (this.scene.isActive('Bedroom'))
           (this.scene.get('Bedroom') as Room).updateLight();
@@ -112,6 +115,7 @@ export class Hud extends Phaser.Scene {
       callback: () => {
         this.session.data.baby = tick(this.session.data.baby, Date.now(), {
           offline: false,
+          musicMobile: !!this.session.data.inventory.owned.music_mobile,
         });
         this.draw();
         if (isGameOver(this.session.data.baby)) {
@@ -129,7 +133,8 @@ export class Hud extends Phaser.Scene {
     this.draw();
   }
   navigate(room: string): void {
-    if (room === 'Shop') return this.toast(t('comingSoon'));
+    if (this.scene.isActive('Shop')) return;
+    if (room === 'Shop') return this.openShop('food');
     if (room === this.session.room) return;
     if (this.session.data.baby.asleep) return this.toast(t('sleeping'));
     this.scene.stop(this.session.room);
@@ -137,6 +142,12 @@ export class Hud extends Phaser.Scene {
     this.light.setVisible(room === 'Bedroom');
     this.scene.launch(room);
     this.scene.bringToTop();
+  }
+  openShop(tab: string): void {
+    if (this.scene.isActive('Shop')) return;
+    this.scene.pause(this.session.room);
+    this.scene.launch('Shop', { tab });
+    this.scene.bringToTop('Shop');
   }
   private toast(text: string): void {
     const toast = this.add.text(LAYOUT.toastX, LAYOUT.toastY, text, {

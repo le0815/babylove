@@ -1,4 +1,5 @@
 import { initialProgress, type ProgressState } from './progression';
+import { initialInventory, type Inventory } from './inventory';
 import { SAVE } from '../config/save';
 import { STATS } from '../config/stats';
 import { tick, type BabyState } from './babyState';
@@ -9,13 +10,19 @@ export interface Storage {
   removeItem(key: string): void;
 }
 export type SaveData = {
-  version: 2;
+  version: 3;
+  inventory: Inventory;
   progress: ProgressState;
   savedAt: number;
   profile: { gender: 'boy' | 'girl'; name: string };
   baby: BabyState;
 };
 export const migrations: Record<number, (old: unknown) => unknown> = {
+  2: (old) => ({
+    ...(old as object),
+    version: 3,
+    inventory: initialInventory(),
+  }),
   1: (old) => ({ ...(old as object), version: 2, progress: initialProgress() }),
 };
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -45,16 +52,29 @@ export function parse(raw: string | null): SaveData | null {
       !finite(value.savedAt) ||
       !object(value.profile) ||
       !object(value.baby) ||
-      !object(value.progress)
+      !object(value.progress) ||
+      !object(value.inventory)
     )
       return null;
-    const { profile, baby, progress } = value;
+    const { profile, baby, progress, inventory } = value;
     const validWindow = (w: unknown) =>
       object(w) &&
       finite(w.startedAt) &&
       Number.isInteger(w.count) &&
       (w.count as number) >= 0;
     if (
+      !object(inventory.counts) ||
+      !object(inventory.owned) ||
+      !object(inventory.cooldowns) ||
+      !object(inventory.vaccinated) ||
+      !Object.values(inventory.counts).every(
+        (n) => Number.isSafeInteger(n) && (n as number) >= 0,
+      ) ||
+      !Object.values(inventory.owned).every((v) => typeof v === 'boolean') ||
+      !Object.values(inventory.vaccinated).every(
+        (v) => typeof v === 'boolean',
+      ) ||
+      !Object.values(inventory.cooldowns).every(finite) ||
       !Number.isInteger(progress.level) ||
       (progress.level as number) < 1 ||
       !finite(progress.exp) ||
@@ -106,7 +126,10 @@ export function load(
         baby:
           now < data.savedAt
             ? data.baby
-            : tick(data.baby, now, { offline: true }),
+            : tick(data.baby, now, {
+                offline: true,
+                musicMobile: !!data.inventory.owned.music_mobile,
+              }),
       },
       offlineHours,
     };

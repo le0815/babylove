@@ -5,14 +5,16 @@ import type { Session } from '../core/session';
 import { Baby } from '../objects/Baby';
 import { t } from '../i18n/vi';
 import type { Hud } from './Hud';
-import type { ITEMS } from '../config/items';
+import { ITEMS, type ItemKey } from '../config/items';
 
 type RoomName = Session['room'];
-type ItemKey = keyof typeof ITEMS;
+
 export class Room extends Phaser.Scene {
   private session!: Session;
   private baby!: Baby;
   private roomName: RoomName;
+  private trayObjects: Phaser.GameObjects.GameObject[] = [];
+  private dragging = false;
   constructor(name: RoomName) {
     super(name);
     this.roomName = name;
@@ -46,16 +48,15 @@ export class Room extends Phaser.Scene {
       LAYOUT.rooms[room].x,
       LAYOUT.rooms[room].y,
     );
-    if (room !== 'Bedroom') {
-      this.add.image(LAYOUT.trayX, LAYOUT.trayY, 'ui_food_tray');
-      const items: ItemKey[] =
-        room === 'Kitchen'
-          ? ['milk_bottle']
-          : ['baby_soap', 'wet_wipe', 'diaper_s'];
-      items.forEach((key, i) =>
-        this.addItem(key, LAYOUT.itemX + i * LAYOUT.itemSpacing),
-      );
-    }
+    this.drawTray();
+    this.events.on('resume', () => this.drawTray());
+    this.time.addEvent({
+      delay: LAYOUT.tickMs,
+      loop: true,
+      callback: () => {
+        if (!this.dragging) this.drawTray();
+      },
+    });
     let startX = 0,
       startY = 0,
       backgroundTouch = false;
@@ -96,6 +97,42 @@ export class Room extends Phaser.Scene {
     );
     this.baby.idle();
   }
+  private drawTray(): void {
+    this.trayObjects.forEach((o) => o.destroy());
+    this.trayObjects = [];
+    this.trayObjects.push(
+      this.add.image(LAYOUT.trayX, LAYOUT.trayY, 'ui_food_tray'),
+    );
+    const tabs =
+      this.roomName === 'Kitchen'
+        ? ['food']
+        : this.roomName === 'Bathroom'
+          ? ['hygiene']
+          : ['toy', 'medicine'];
+    const keys = (Object.keys(ITEMS) as ItemKey[]).filter(
+      (key) =>
+        tabs.includes(ITEMS[key].tab) &&
+        ((this.session.data.inventory.counts[key] ?? 0) > 0 ||
+          (!!this.session.data.inventory.owned[key] &&
+            !this.session.data.inventory.vaccinated[key])),
+    );
+    if (!keys.length) {
+      const plus = this.add
+        .text(LAYOUT.tray.plusX, LAYOUT.tray.y, '+', {
+          color: '#392a37',
+          fontSize: '32px',
+        })
+        .setOrigin(0.5)
+        .setInteractive();
+      plus.on('pointerdown', () =>
+        (this.scene.get('Hud') as Hud).openShop(tabs[0]),
+      );
+      this.trayObjects.push(plus);
+    }
+    keys.forEach((key, i) =>
+      this.addItem(key, LAYOUT.tray.startX + i * LAYOUT.tray.gap),
+    );
+  }
   private addItem(key: ItemKey, x: number): void {
     const icon = this.add
       .image(x, LAYOUT.itemY, `item_${key}`)
@@ -110,6 +147,26 @@ export class Room extends Phaser.Scene {
         hitAreaCallback: Phaser.Geom.Rectangle.Contains,
         draggable: true,
       });
+    this.trayObjects.push(icon);
+    const remaining = Math.max(
+      0,
+      (this.session.data.inventory.cooldowns[key] ?? 0) - Date.now(),
+    );
+    if (remaining) icon.setAlpha(0.4);
+    const count = this.session.data.inventory.counts[key];
+    const badge = this.add
+      .text(
+        x,
+        LAYOUT.tray.badgeY,
+        remaining
+          ? `${Math.ceil(remaining / 1000)}s`
+          : count === undefined
+            ? ''
+            : `${count}`,
+        { color: '#392a37', fontSize: '12px', backgroundColor: '#fff4e0' },
+      )
+      .setOrigin(0.5);
+    this.trayObjects.push(badge);
     this.input.setDraggable(icon);
     let held: Phaser.GameObjects.Image | undefined;
     let elapsed = 0;
@@ -118,6 +175,7 @@ export class Room extends Phaser.Scene {
     let wasInside = false;
     let bubbles: Phaser.GameObjects.Arc | undefined;
     icon.on('dragstart', (p: Phaser.Input.Pointer) => {
+      this.dragging = true;
       held = this.add.image(p.x, p.y, `item_${key}_held`);
       icon.setAlpha(0.5);
       elapsed = 0;
@@ -151,16 +209,31 @@ export class Room extends Phaser.Scene {
       bubbles?.destroy();
       bubbles = undefined;
       icon.setAlpha(1);
+      this.dragging = false;
       if (
         key !== 'baby_soap' &&
-        this.baby.contains(p.x, p.y, key === 'milk_bottle' ? 'head' : 'belly')
+        this.baby.contains(
+          p.x,
+          p.y,
+          key === 'milk_bottle'
+            ? 'head'
+            : this.roomName === 'Bedroom'
+              ? 'all'
+              : 'belly',
+        )
       )
         this.apply(key);
+      this.drawTray();
     });
   }
   private apply(key: ItemKey): void {
     const result = useItem(this.session.data, key, Date.now());
     this.session.data = result.save;
+    if (result.result !== 'ok' && result.result !== 'refused') return;
+    if (result.soothe) {
+      this.baby.soothe();
+      return;
+    }
     this.baby.play(
       key === 'milk_bottle'
         ? result.result === 'refused'
