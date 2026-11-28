@@ -5,10 +5,10 @@ import { createBaby } from '../../src/core/babyState';
 import { initialProgress } from '../../src/core/progression';
 import type { SaveData } from '../../src/core/save';
 const save: SaveData = {
-  version: 3,
+  version: 4,
   inventory: initialInventory(),
   savedAt: 0,
-  profile: { gender: 'boy', name: '' },
+  profile: { gender: 'boy', name: '', createdAt: 0 },
   baby: createBaby(0),
   progress: initialProgress(),
 };

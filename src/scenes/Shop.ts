@@ -14,10 +14,16 @@ export class Shop extends Phaser.Scene {
   }
   create(data: { tab?: Tab }): void {
     this.session = this.registry.get('session') as Session;
+    if (import.meta.env.DEV)
+      this.events.once('shutdown', () => {
+        delete (window as Window & { __shopTab?: string }).__shopTab;
+      });
     this.tab = data.tab ?? 'food';
     this.render();
   }
   private render(): void {
+    if (import.meta.env.DEV)
+      (window as Window & { __shopTab?: string }).__shopTab = this.tab;
     this.objects.forEach((o) => o.destroy());
     this.objects = [];
     const l = LAYOUT.shop;

@@ -1,9 +1,8 @@
 import Phaser from 'phaser';
 import { LAYOUT } from '../config/layout';
 import { startAutosave } from '../core/autosave';
-import { createBaby, isGameOver, tick, type StatKey } from '../core/babyState';
-import { initialInventory } from '../core/inventory';
-import { initialProgress } from '../core/progression';
+import { isGameOver, tick, type StatKey } from '../core/babyState';
+import { saveRecords } from '../core/records';
 import { load, save } from '../core/save';
 import type { Session } from '../core/session';
 import type { Room } from './Room';
@@ -19,18 +18,20 @@ export class Hud extends Phaser.Scene {
   }
   create(): void {
     const now = Date.now();
-    this.session = {
-      room: 'Bedroom',
-      data: load(localStorage, now)?.data ?? {
-        version: 3,
-        inventory: initialInventory(),
-        savedAt: now,
-        profile: { gender: 'boy', name: '' },
-        baby: createBaby(now),
-        progress: initialProgress(),
-      },
-    };
+    const loaded = load(localStorage, now);
+    if (!loaded) {
+      this.scene.start('Title');
+      return;
+    }
+    this.session = { room: 'Bedroom', data: loaded.data };
+    if (isGameOver(this.session.data.baby)) {
+      this.finishGame(now);
+      return;
+    }
     this.registry.set('session', this.session);
+    if (import.meta.env.DEV)
+      (window as Window & { __hudName?: () => string }).__hudName = () =>
+        this.session.data.profile.name;
     this.scene.launch('Bedroom');
     this.scene.bringToTop();
     const keys: StatKey[] = [
@@ -119,18 +120,25 @@ export class Hud extends Phaser.Scene {
         });
         this.draw();
         if (isGameOver(this.session.data.baby)) {
-          console.log('Game over');
-          save(localStorage, this.session.data, Date.now());
-          this.scene.pause(this.session.room);
-          this.scene.pause();
+          this.finishGame(Date.now());
         }
       },
     });
-    const stop = startAutosave(() =>
-      save(localStorage, this.session.data, Date.now()),
-    );
+    const stop = startAutosave(() => {
+      const now = Date.now();
+      save(localStorage, this.session.data, now);
+      saveRecords(localStorage, this.session.data, now);
+    });
     this.events.once('shutdown', stop);
     this.draw();
+  }
+  private finishGame(now: number): void {
+    const records = saveRecords(localStorage, this.session.data, now);
+    localStorage.removeItem('babylove.save');
+    localStorage.removeItem('babylove.save.bak');
+    this.scene.stop(this.session.room);
+    this.scene.stop('Shop');
+    this.scene.start('GameOver', { records });
   }
   navigate(room: string): void {
     if (this.scene.isActive('Shop')) return;
@@ -163,7 +171,7 @@ export class Hud extends Phaser.Scene {
       bar.setFillStyle(value < 30 && this.blink ? 0xff3333 : 0x81b66a);
     });
     this.coins.setText(
-      `${this.session.data.progress.coins}   Lv ${this.session.data.progress.level}`,
+      `${this.session.data.progress.coins}   Lv ${this.session.data.progress.level}  ${this.session.data.profile.name}`,
     );
   }
 }

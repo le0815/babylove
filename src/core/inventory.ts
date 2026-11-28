@@ -1,3 +1,4 @@
+import { INITIAL_INVENTORY } from '../config/newGame';
 import { ITEMS, type ItemKey, type ItemDefinition } from '../config/items';
 import { spendCoins } from './progression';
 import type { SaveData } from './save';
@@ -9,7 +10,7 @@ export type Inventory = {
 };
 export function initialInventory(): Inventory {
   return {
-    counts: { milk_bottle: 3, diaper_s: 3, wet_wipe: 5, baby_soap: 2 },
+    counts: { ...INITIAL_INVENTORY },
     owned: {},
     cooldowns: {},
     vaccinated: {},

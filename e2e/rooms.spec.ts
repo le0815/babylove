@@ -1,4 +1,9 @@
+import { seedGame, continueGame } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await seedGame(page);
+});
 const waitRoom = (page: Page, name: string) =>
   page.waitForFunction(
     (room) =>
@@ -13,6 +18,7 @@ test('feeds, refuses, washes and changes rooms without resetting progress', asyn
 }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
+  await continueGame(page);
   await waitRoom(page, 'Bedroom');
   const anim = () =>
     page.evaluate(() =>
@@ -74,6 +80,7 @@ for (const size of [
     });
     await page.setViewportSize(size);
     await page.goto('/');
+    await continueGame(page);
     await waitRoom(page, 'Bedroom');
     const box = (await page.locator('canvas').boundingBox())!;
     const click = async (x: number, y: number) =>
@@ -98,6 +105,7 @@ for (const size of [
 test('diaper increases hygiene', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
+  await continueGame(page);
   await waitRoom(page, 'Bedroom');
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.addInitScript(() => {
@@ -106,6 +114,7 @@ test('diaper increases hygiene', async ({ page }) => {
     localStorage.setItem('babylove.save', JSON.stringify(data));
   });
   await page.reload();
+  await continueGame(page);
   await waitRoom(page, 'Bedroom');
   await page.mouse.click(225, 596);
   await waitRoom(page, 'Bathroom');
@@ -126,6 +135,7 @@ test('refuses feeding at fullness 95 and blocks leaving while asleep', async ({
 }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
+  await continueGame(page);
   await waitRoom(page, 'Bedroom');
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.addInitScript(() => {
@@ -134,6 +144,7 @@ test('refuses feeding at fullness 95 and blocks leaving while asleep', async ({
     localStorage.setItem('babylove.save', JSON.stringify(data));
   });
   await page.reload();
+  await continueGame(page);
   await waitRoom(page, 'Bedroom');
   await page.mouse.click(135, 596);
   await waitRoom(page, 'Kitchen');
@@ -164,6 +175,7 @@ test('refuses feeding at fullness 95 and blocks leaving while asleep', async ({
 test('light input during room transition is preserved', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
+  await continueGame(page);
   await waitRoom(page, 'Bedroom');
   await page.mouse.click(135, 596);
   await waitRoom(page, 'Kitchen');

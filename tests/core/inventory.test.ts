@@ -5,9 +5,9 @@ import { createBaby, tick } from '../../src/core/babyState';
 import { initialProgress } from '../../src/core/progression';
 import { parse, type SaveData } from '../../src/core/save';
 const base: SaveData = {
-  version: 3,
+  version: 4,
   savedAt: 0,
-  profile: { gender: 'boy', name: '' },
+  profile: { gender: 'boy', name: '', createdAt: 0 },
   baby: createBaby(0),
   progress: initialProgress(),
   inventory: initialInventory(),

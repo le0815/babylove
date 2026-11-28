@@ -10,14 +10,22 @@ export interface Storage {
   removeItem(key: string): void;
 }
 export type SaveData = {
-  version: 3;
+  version: 4;
   inventory: Inventory;
   progress: ProgressState;
   savedAt: number;
-  profile: { gender: 'boy' | 'girl'; name: string };
+  profile: { gender: 'boy' | 'girl'; name: string; createdAt: number };
   baby: BabyState;
 };
 export const migrations: Record<number, (old: unknown) => unknown> = {
+  3: (old) => {
+    const value = old as { savedAt: number; profile: object };
+    return {
+      ...value,
+      version: 4,
+      profile: { ...value.profile, createdAt: value.savedAt },
+    };
+  },
   2: (old) => ({
     ...(old as object),
     version: 3,
@@ -87,6 +95,7 @@ export function parse(raw: string | null): SaveData | null {
       !progress.milestonesSeen.every((m: unknown) => typeof m === 'string') ||
       (profile.gender !== 'boy' && profile.gender !== 'girl') ||
       typeof profile.name !== 'string' ||
+      !finite(profile.createdAt) ||
       !Object.keys(STATS.initial).every(
         (key) =>
           finite(baby[key]) &&

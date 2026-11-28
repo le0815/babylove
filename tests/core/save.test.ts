@@ -16,11 +16,11 @@ import {
 import { startAutosave } from '../../src/core/autosave';
 
 const data: SaveData = {
-  version: 3,
+  version: 4,
   inventory: initialInventory(),
   progress: initialProgress(),
   savedAt: 0,
-  profile: { gender: 'girl', name: 'Mai' },
+  profile: { gender: 'girl', name: 'Mai', createdAt: 0 },
   baby: createBaby(0),
 };
 function storage() {
@@ -42,7 +42,7 @@ describe('save', () => {
       null,
       '{',
       '{}',
-      JSON.stringify({ ...data, version: 4 }),
+      JSON.stringify({ ...data, version: 5 }),
       JSON.stringify({ ...data, baby: {} }),
       JSON.stringify({ ...data, profile: {} }),
       JSON.stringify({ ...data, savedAt: null }),

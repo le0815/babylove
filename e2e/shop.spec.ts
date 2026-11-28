@@ -1,4 +1,9 @@
+import { seedGame, continueGame } from './helpers';
 import { test, expect } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await seedGame(page);
+});
 const waitRoom = (page: import('@playwright/test').Page, room: string) =>
   page.waitForFunction(
     (name) =>
@@ -12,12 +17,27 @@ test('buys and uses rattle, preserves inventory and opens empty tray', async ({
 }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
+  await continueGame(page);
   await waitRoom(page, 'Bedroom');
   await page.mouse.click(315, 596);
+  await page.waitForFunction(
+    () => (window as unknown as { __shopTab?: string }).__shopTab === 'food',
+  );
   await page.mouse.click(200, 115);
+  await page.waitForFunction(
+    () => (window as unknown as { __shopTab?: string }).__shopTab === 'toy',
+  );
   await page.mouse.click(245, 148);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
   await page.mouse.click(305, 500);
-  await page.waitForTimeout(300);
+  await page.waitForFunction(
+    () => !(window as unknown as { __shopTab?: string }).__shopTab,
+  );
   const state = async () => {
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     return page.evaluate(() =>
@@ -41,11 +61,25 @@ test('buys and uses rattle, preserves inventory and opens empty tray', async ({
   const again = await state();
   expect(again.progress.exp).toBe(used.progress.exp);
   await page.reload();
+  await continueGame(page);
   await waitRoom(page, 'Bedroom');
   expect((await state()).inventory.owned.rattle).toBe(true);
   await page.mouse.click(315, 596);
+  await page.waitForFunction(
+    () => (window as unknown as { __shopTab?: string }).__shopTab === 'food',
+  );
   await page.mouse.click(285, 115);
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { __shopTab?: string }).__shopTab === 'medicine',
+  );
   await page.mouse.click(245, 148);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
   expect((await state()).inventory.counts.vitamin_d ?? 0).toBe(0);
   await page.mouse.click(305, 500);
   await page.addInitScript(() => {
@@ -54,11 +88,14 @@ test('buys and uses rattle, preserves inventory and opens empty tray', async ({
     localStorage.setItem('babylove.save', JSON.stringify(save));
   });
   await page.reload();
+  await continueGame(page);
   await waitRoom(page, 'Bedroom');
   await page.mouse.click(135, 596);
   await waitRoom(page, 'Kitchen');
   await page.mouse.click(180, 520);
-  await page.waitForTimeout(300);
+  await page.waitForFunction(
+    () => (window as unknown as { __shopTab?: string }).__shopTab === 'food',
+  );
   await page.screenshot({ path: 'screenshots/shop-empty.png' });
 });
 for (const size of [
@@ -74,6 +111,7 @@ for (const size of [
     });
     await page.setViewportSize(size);
     await page.goto('/');
+    await continueGame(page);
     await waitRoom(page, 'Bedroom');
     const box = (await page.locator('canvas').boundingBox())!;
     const click = (x: number, y: number) =>
@@ -85,7 +123,9 @@ for (const size of [
       path: `screenshots/tray-${size.width}x${size.height}.png`,
     });
     await click(315, 596);
-    await page.waitForTimeout(200);
+    await page.waitForFunction(
+      () => (window as unknown as { __shopTab?: string }).__shopTab === 'food',
+    );
     for (const [i, tab] of ['food', 'hygiene', 'toy', 'medicine'].entries()) {
       await click(35 + i * 85, 115);
       await page.screenshot({
@@ -98,6 +138,7 @@ for (const size of [
 test('full bedroom tray fits and pacifier soothes crying', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
+  await continueGame(page);
   await waitRoom(page, 'Bedroom');
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.addInitScript(() => {
@@ -115,6 +156,7 @@ test('full bedroom tray fits and pacifier soothes crying', async ({ page }) => {
     localStorage.setItem('babylove.save', JSON.stringify(save));
   });
   await page.reload();
+  await continueGame(page);
   await waitRoom(page, 'Bedroom');
   await page.screenshot({ path: 'screenshots/tray-full-360x640.png' });
   const anim = () =>
