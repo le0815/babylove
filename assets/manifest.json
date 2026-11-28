@@ -4,5 +4,9 @@
   {"key":"char_baby_boy_toddler_idle_normal","file":"sprites/char_baby_boy_toddler_idle_normal.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":3},
   {"key":"char_baby_boy_toddler_blink","file":"sprites/char_baby_boy_toddler_blink.png","frameWidth":160,"frameHeight":160,"frames":3,"fps":12},
   {"key":"char_baby_girl_toddler_idle_normal","file":"sprites/char_baby_girl_toddler_idle_normal.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":3},
-  {"key":"char_baby_girl_toddler_blink","file":"sprites/char_baby_girl_toddler_blink.png","frameWidth":160,"frameHeight":160,"frames":3,"fps":12}
+  {"key":"char_baby_girl_toddler_blink","file":"sprites/char_baby_girl_toddler_blink.png","frameWidth":160,"frameHeight":160,"frames":3,"fps":12},
+  {"key":"char_baby_boy_newborn_idle_normal","file":"sprites/char_baby_boy_newborn_idle_normal.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":3},
+  {"key":"char_baby_boy_newborn_blink","file":"sprites/char_baby_boy_newborn_blink.png","frameWidth":160,"frameHeight":160,"frames":3,"fps":12},
+  {"key":"char_baby_boy_newborn_laugh","file":"sprites/char_baby_boy_newborn_laugh.png","frameWidth":160,"frameHeight":160,"frames":6,"fps":8},
+  {"key":"char_baby_boy_newborn_cry","file":"sprites/char_baby_boy_newborn_cry.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":8}
 ]
