@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { LAYOUT } from '../config/layout';
+import { SAVE } from '../config/save';
 import { startAutosave } from '../core/autosave';
 import { isGameOver, tick, type StatKey } from '../core/babyState';
 import { saveRecords } from '../core/records';
@@ -134,8 +135,8 @@ export class Hud extends Phaser.Scene {
   }
   private finishGame(now: number): void {
     const records = saveRecords(localStorage, this.session.data, now);
-    localStorage.removeItem('babylove.save');
-    localStorage.removeItem('babylove.save.bak');
+    localStorage.removeItem(SAVE.key);
+    localStorage.removeItem(SAVE.backupKey);
     this.scene.stop(this.session.room);
     this.scene.stop('Shop');
     this.scene.start('GameOver', { records });
