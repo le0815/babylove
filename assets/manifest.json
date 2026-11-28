@@ -67,5 +67,7 @@
   {"key":"item_vaccine_bcg","file":"sprites/item_vaccine_bcg.png","frameWidth":16,"frameHeight":16,"frames":1,"fps":0},
   {"key":"item_vaccine_bcg_held","file":"sprites/item_vaccine_bcg_held.png","frameWidth":32,"frameHeight":32,"frames":1,"fps":0},
   {"key":"item_music_mobile","file":"sprites/item_music_mobile.png","frameWidth":16,"frameHeight":16,"frames":1,"fps":0},
-  {"key":"item_music_mobile_held","file":"sprites/item_music_mobile_held.png","frameWidth":32,"frameHeight":32,"frames":1,"fps":0}
+  {"key":"item_music_mobile_held","file":"sprites/item_music_mobile_held.png","frameWidth":32,"frameHeight":32,"frames":1,"fps":0},
+  {"key":"bg_kitchen","file":"sprites/bg_kitchen.png","frameWidth":360,"frameHeight":640,"frames":1,"fps":0},
+  {"key":"ui_food_tray","file":"sprites/ui_food_tray.png","frameWidth":360,"frameHeight":64,"frames":1,"fps":0}
 ]
