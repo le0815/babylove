@@ -69,5 +69,11 @@
   {"key":"item_music_mobile","file":"sprites/item_music_mobile.png","frameWidth":16,"frameHeight":16,"frames":1,"fps":0},
   {"key":"item_music_mobile_held","file":"sprites/item_music_mobile_held.png","frameWidth":32,"frameHeight":32,"frames":1,"fps":0},
   {"key":"bg_kitchen","file":"sprites/bg_kitchen.png","frameWidth":360,"frameHeight":640,"frames":1,"fps":0},
-  {"key":"ui_food_tray","file":"sprites/ui_food_tray.png","frameWidth":360,"frameHeight":64,"frames":1,"fps":0}
+  {"key":"ui_food_tray","file":"sprites/ui_food_tray.png","frameWidth":360,"frameHeight":64,"frames":1,"fps":0},
+  {"key":"bg_bathroom","file":"sprites/bg_bathroom.png","frameWidth":360,"frameHeight":640,"frames":1,"fps":0},
+  {"key":"prop_baby_tub","file":"sprites/prop_baby_tub.png","frameWidth":160,"frameHeight":160,"frames":1,"fps":0},
+  {"key":"fx_bubble","file":"sprites/fx_bubble.png","frameWidth":16,"frameHeight":16,"frames":3,"fps":12},
+  {"key":"fx_water_drop","file":"sprites/fx_water_drop.png","frameWidth":8,"frameHeight":8,"frames":1,"fps":0},
+  {"key":"char_baby_boy_newborn_bath","file":"sprites/char_baby_boy_newborn_bath.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":8},
+  {"key":"char_baby_girl_newborn_bath","file":"sprites/char_baby_girl_newborn_bath.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":8}
 ]
