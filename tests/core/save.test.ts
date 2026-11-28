@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { initialProgress } from '../../src/core/progression';
 import { SAVE } from '../../src/config/save';
 import { STATS } from '../../src/config/stats';
 import { createBaby, tick } from '../../src/core/babyState';
@@ -14,7 +15,8 @@ import {
 import { startAutosave } from '../../src/core/autosave';
 
 const data: SaveData = {
-  version: 1,
+  version: 2,
+  progress: initialProgress(),
   savedAt: 0,
   profile: { gender: 'girl', name: 'Mai' },
   baby: createBaby(0),
@@ -38,7 +40,7 @@ describe('save', () => {
       null,
       '{',
       '{}',
-      JSON.stringify({ ...data, version: 2 }),
+      JSON.stringify({ ...data, version: 3 }),
       JSON.stringify({ ...data, baby: {} }),
       JSON.stringify({ ...data, profile: {} }),
       JSON.stringify({ ...data, savedAt: null }),
@@ -48,7 +50,10 @@ describe('save', () => {
       expect(parse(raw)).toBeNull();
   });
   it('runs migrations and rejects invalid results', () => {
-    migrations[0] = () => data;
+    expect(
+      parse(JSON.stringify({ ...data, version: 1, progress: undefined })),
+    ).toEqual(data);
+    migrations[0] = () => ({ ...data, version: 1 });
     expect(parse('{"version":0}')).toEqual(data);
     migrations[0] = () => ({});
     expect(parse('{"version":0}')).toBeNull();

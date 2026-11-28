@@ -1,3 +1,4 @@
+import { initialProgress, type ProgressState } from './progression';
 import { SAVE } from '../config/save';
 import { STATS } from '../config/stats';
 import { tick, type BabyState } from './babyState';
@@ -8,12 +9,15 @@ export interface Storage {
   removeItem(key: string): void;
 }
 export type SaveData = {
-  version: 1;
+  version: 2;
+  progress: ProgressState;
   savedAt: number;
   profile: { gender: 'boy' | 'girl'; name: string };
   baby: BabyState;
 };
-export const migrations: Record<number, (old: unknown) => unknown> = {};
+export const migrations: Record<number, (old: unknown) => unknown> = {
+  1: (old) => ({ ...(old as object), version: 2, progress: initialProgress() }),
+};
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const finite = (value: unknown): value is number =>
@@ -40,11 +44,27 @@ export function parse(raw: string | null): SaveData | null {
       !object(value) ||
       !finite(value.savedAt) ||
       !object(value.profile) ||
-      !object(value.baby)
+      !object(value.baby) ||
+      !object(value.progress)
     )
       return null;
-    const { profile, baby } = value;
+    const { profile, baby, progress } = value;
+    const validWindow = (w: unknown) =>
+      object(w) &&
+      finite(w.startedAt) &&
+      Number.isInteger(w.count) &&
+      (w.count as number) >= 0;
     if (
+      !Number.isInteger(progress.level) ||
+      (progress.level as number) < 1 ||
+      !finite(progress.exp) ||
+      progress.exp < 0 ||
+      !Number.isSafeInteger(progress.coins) ||
+      (progress.coins as number) < 0 ||
+      !validWindow(progress.careCoinsWindow) ||
+      !validWindow(progress.petExpWindow) ||
+      !Array.isArray(progress.milestonesSeen) ||
+      !progress.milestonesSeen.every((m: unknown) => typeof m === 'string') ||
       (profile.gender !== 'boy' && profile.gender !== 'girl') ||
       typeof profile.name !== 'string' ||
       !Object.keys(STATS.initial).every(
