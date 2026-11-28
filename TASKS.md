@@ -7,11 +7,12 @@ Status: todo / doing / review / done. Owner in brackets.
 - [done] [PIXEL] Palette (32 colors), concept A boy/girl approved, baby size 160 locked via mockups.
 - [done] [DEV] T0.1 Project scaffold (Vite + Phaser 3 + TS + Vitest + ESLint), integer-scaled 360×640 portrait boot scene.
 - [done] [PIXEL] Newborn pose B1 (bassinet) boy + girl; toddler idle/blink.
-- [doing] [PIXEL] A0.1 Baby newborn P0 animations (boy + girl, 160×160, bassinet).
+- [done] [PIXEL] A0.1 Baby newborn P0 animations (boy + girl, 160×160, bassinet).
 
 ## M1 — Core loop (Newborn)
-- [doing] [DEV] T1.1 Core state: 6 stats, decay, derived states, health rules (pure TS + tests).
-- T1.2 Save/load + offline catch-up (×0.5, floor 10, max 72 h).
+- [done] [DEV] T1.1 Core state: 6 stats, decay, derived states, health rules (pure TS + tests).
+- [doing] [DEV] T1.2 Save/load + offline catch-up (×0.5, floor 10, max 72 h).
+- [doing] [PIXEL] A1.1 Bedroom background (day/night), HUD icons, room nav buttons.
 - T1.3 EXP/level/stage + coins.
 - T1.4 Bedroom scene + stat bars + room nav + touch interactions.
 - T1.5 Kitchen, Bathroom scenes.

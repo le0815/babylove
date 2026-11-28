@@ -55,6 +55,8 @@ assets/              # art source of truth: palette.hex, manifest.json, sprites/
 - Outline: dark same-hue color, never black.
 - PNG, transparent background. Spritesheets: horizontal strip, frames equal size, no padding.
 - File names: `<category>_<subject>_<action>.png`, e.g. `char_baby_boy_newborn_idle_happy.png`, `item_milk_bottle.png`, `tile_floor_wood.png`, `ui_icon_health.png`.
+- Room backgrounds: `bg_<room>[_night].png`, 360×640, opaque, one frame; HUD band y 0–88 and nav band y 552–640 kept plain. Baby sprite anchor in rooms: (180, 500), origin bottom-center.
+- Room nav buttons: `ui_btn_room_<room>.png`, 48×48, 2 frames (normal, pressed), icon baked in.
 - `assets/manifest.json` lists every asset: `{ "key", "file", "frameWidth", "frameHeight", "frames", "fps" }`. Code loads assets **only** via the manifest.
 - Previews for review: ×4 nearest-neighbor, under `assets/previews/` (not shipped).
 - Until real art exists, DEV uses placeholder rectangles with the same key and size.
