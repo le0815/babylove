@@ -21,21 +21,26 @@ export function tick(
   { offline }: { offline: boolean },
 ): BabyState {
   const elapsed = Math.max(
-    STATS.min,
+    0,
     (now - state.lastTickAt) / STATS.millisecondsPerHour,
   );
   const hours = offline ? Math.min(elapsed, STATS.offlineMaxHours) : elapsed;
   const steps = Math.min(STATS.maxSteps, Math.ceil(hours / STATS.stepHours));
   const result = { ...state, lastTickAt: Math.max(state.lastTickAt, now) };
-  const floor = offline ? STATS.offlineFloor : STATS.min;
-  for (const key of keys) result[key] = clamp(result[key], floor);
+  for (const key of keys) result[key] = clamp(result[key], STATS.min);
+  const floors = Object.fromEntries(
+    keys.map((key) => [
+      key,
+      offline ? Math.min(result[key], STATS.offlineFloor) : STATS.min,
+    ]),
+  ) as Record<StatKey, number>;
   if (!steps) return result;
   const dt = hours / steps;
-  for (let i = STATS.min; i < steps; i++) {
+  for (let i = 0; i < steps; i++) {
     const sleepFactor = result.asleep ? STATS.sleepDecayMultiplier : 1;
     const decayFactor =
       sleepFactor * (offline ? STATS.offlineDecayMultiplier : 1);
-    let healthRate = STATS.min;
+    let healthRate = 0;
     if (result.fullness <= STATS.min) healthRate -= STATS.healthFullnessPenalty;
     if (result.hygiene < STATS.hygienePenaltyThreshold)
       healthRate -= STATS.healthHygienePenalty;
@@ -49,13 +54,12 @@ export function tick(
     )
       healthRate += STATS.healthRecovery;
     result.health = clamp(
-      result.health +
-        healthRate * dt * (healthRate < STATS.min ? decayFactor : 1),
-      floor,
+      result.health + healthRate * dt * (healthRate < 0 ? decayFactor : 1),
+      floors.health,
     );
     result.immunity = clamp(
       result.immunity - STATS.decay.immunity * dt * decayFactor,
-      floor,
+      floors.immunity,
     );
     result.mood = clamp(
       result.mood -
@@ -63,15 +67,15 @@ export function tick(
           dt *
           decayFactor *
           (result.sick ? STATS.sickMoodMultiplier : 1),
-      floor,
+      floors.mood,
     );
     result.fullness = clamp(
       result.fullness - STATS.decay.fullness * dt * decayFactor,
-      floor,
+      floors.fullness,
     );
     result.hygiene = clamp(
       result.hygiene - STATS.decay.hygiene * dt * decayFactor,
-      floor,
+      floors.hygiene,
     );
     result.energy = clamp(
       result.energy +
@@ -79,7 +83,7 @@ export function tick(
           ? STATS.sleepEnergy
           : -STATS.decay.energy * decayFactor) *
           dt,
-      floor,
+      floors.energy,
     );
   }
   return result;

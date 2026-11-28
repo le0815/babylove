@@ -30,6 +30,16 @@ describe('baby state', () => {
       expect(a[key]).toBeGreaterThanOrEqual(10);
     expect(isGameOver(a)).toBe(false);
   });
+  it('preserves values already below the offline floor', () => {
+    const baby = { ...createBaby(0), health: 5, fullness: 3, energy: 0 };
+    for (const now of [0, hour]) {
+      expect(tick(baby, now, { offline: true })).toMatchObject({
+        health: 5,
+        fullness: 3,
+        energy: 0,
+      });
+    }
+  });
   it('applies cumulative health penalties', () => {
     const baby = {
       ...createBaby(0),
