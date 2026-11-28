@@ -3,7 +3,8 @@ import { DISPLAY } from './config';
 import { integerScale } from './core/integerScale';
 import { Boot } from './scenes/Boot';
 import { Preload } from './scenes/Preload';
-import { Bedroom } from './scenes/Bedroom';
+import { Bedroom, Kitchen, Bathroom } from './scenes/Room';
+import { Hud } from './scenes/Hud';
 import './style.css';
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -13,7 +14,7 @@ const game = new Phaser.Game({
   pixelArt: true,
   roundPixels: true,
   antialias: false,
-  scene: [Boot, Preload, Bedroom],
+  scene: [Boot, Preload, Hud, Bedroom, Kitchen, Bathroom],
 });
 function resize(): void {
   const scale = integerScale(window.innerWidth, window.innerHeight);

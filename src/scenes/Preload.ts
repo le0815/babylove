@@ -16,6 +16,6 @@ export class Preload extends Phaser.Scene {
     }
   }
   create(): void {
-    this.scene.start('Bedroom');
+    this.scene.start('Hud');
   }
 }
