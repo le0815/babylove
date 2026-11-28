@@ -1,0 +1,115 @@
+import { SAVE } from '../config/save';
+import { STATS } from '../config/stats';
+import { tick, type BabyState } from './babyState';
+
+export interface Storage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+export type SaveData = {
+  version: 1;
+  savedAt: number;
+  profile: { gender: 'boy' | 'girl'; name: string };
+  baby: BabyState;
+};
+export const migrations: Record<number, (old: unknown) => unknown> = {};
+const object = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const finite = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+export function serialize(data: SaveData): string {
+  return JSON.stringify(data);
+}
+export function parse(raw: string | null): SaveData | null {
+  if (raw === null) return null;
+  try {
+    let value: unknown = JSON.parse(raw);
+    if (!object(value) || !Number.isInteger(value.version)) return null;
+    let version = value.version as number;
+    if (version < 0 || version > SAVE.version) return null;
+    while (version < SAVE.version) {
+      const migrate = migrations[version];
+      if (!migrate) return null;
+      value = migrate(value);
+      if (!object(value) || value.version !== version + 1) return null;
+      version++;
+    }
+    if (
+      !object(value) ||
+      !finite(value.savedAt) ||
+      !object(value.profile) ||
+      !object(value.baby)
+    )
+      return null;
+    const { profile, baby } = value;
+    if (
+      (profile.gender !== 'boy' && profile.gender !== 'girl') ||
+      typeof profile.name !== 'string' ||
+      !Object.keys(STATS.initial).every(
+        (key) =>
+          finite(baby[key]) &&
+          (baby[key] as number) >= STATS.min &&
+          (baby[key] as number) <= STATS.max,
+      ) ||
+      !finite(baby.lastTickAt) ||
+      typeof baby.asleep !== 'boolean' ||
+      ![null, 'cold', 'fever', 'stomachache'].includes(
+        baby.sick as string | null,
+      )
+    )
+      return null;
+    return value as SaveData;
+  } catch {
+    return null;
+  }
+}
+export function load(
+  storage: Storage,
+  now: number,
+): { data: SaveData; offlineHours: number } | null {
+  try {
+    const raw = storage.getItem(SAVE.key);
+    const data = parse(raw);
+    if (!data) {
+      if (raw !== null) storage.setItem(SAVE.backupKey, raw);
+      return null;
+    }
+    const offlineHours = Math.min(
+      STATS.offlineMaxHours,
+      Math.max(0, (now - data.savedAt) / STATS.millisecondsPerHour),
+    );
+    return {
+      data: {
+        ...data,
+        baby:
+          now < data.savedAt
+            ? data.baby
+            : tick(data.baby, now, { offline: true }),
+      },
+      offlineHours,
+    };
+  } catch {
+    return null;
+  }
+}
+export function save(storage: Storage, data: SaveData, now: number): boolean {
+  try {
+    const previous = storage.getItem(SAVE.key);
+    if (previous !== null && parse(previous) === null) {
+      storage.setItem(SAVE.backupKey, previous);
+    }
+    storage.setItem(SAVE.key, serialize({ ...data, savedAt: now }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function hasSave(storage: Storage): boolean {
+  try {
+    return parse(storage.getItem(SAVE.key)) !== null;
+  } catch {
+    return false;
+  }
+}
