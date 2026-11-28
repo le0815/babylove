@@ -14,7 +14,7 @@
 ## 2. Bắt đầu game
 1. Màn chào → **Chơi mới** / **Tiếp tục** (nếu có save).
 2. Chọn **bé trai** hoặc **bé gái**, đặt **tên** (1–12 ký tự).
-3. Vào Phòng ngủ, hướng dẫn ngắn (chạm bé, mở Bếp, cho bú lần đầu). Bắt đầu với **50 xu** và 2 bình sữa, 3 bỉm.
+3. Vào Phòng ngủ, hướng dẫn ngắn (chạm bé, mở Bếp, cho bú lần đầu). Bắt đầu với **50 xu** và túi đồ: 3 bình sữa, 3 bỉm, 5 khăn ướt, 2 sữa tắm (chủ dự án duyệt 2026-11-28).
 
 ## 3. Chỉ số và trạng thái
 Tất cả chỉ số 0–100, khởi đầu 80 (Đề kháng 50).
@@ -44,7 +44,7 @@ Tất cả chỉ số 0–100, khởi đầu 80 (Đề kháng 50).
 
 ## 4. Thua cuộc
 - Khi **Sức khoẻ < 1** → màn kết thúc, **bắt buộc chơi lại từ đầu**: reset xu, đồ, level, chỉ số. Chỉ giữ **kỷ lục** (level cao nhất, số ngày nuôi).
-- Lời thoại màn kết thúc (đề xuất, nhẹ nhàng): *"Bé mệt quá rồi, bác sĩ đã đưa bé đi chăm sóc. Hãy bắt đầu lại hành trình yêu thương nhé!"* — **cần chủ dự án duyệt câu chữ**.
+- Lời thoại màn kết thúc (đề xuất, nhẹ nhàng): *"Bé mệt quá rồi, bác sĩ đã đưa bé đi chăm sóc. Hãy bắt đầu lại hành trình yêu thương nhé!"* — **chủ dự án đã duyệt 2026-11-28**.
 
 ## 5. Giai đoạn và level
 | Giai đoạn | Key | Level | Ngoại hình / tư thế |
