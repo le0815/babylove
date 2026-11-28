@@ -53,5 +53,8 @@ assets/              # art source of truth: palette.hex, manifest.json, sprites/
 - Until real art exists, DEV uses placeholder rectangles with the same key and size.
 
 ## Dev environment
-- Work in a local clone and push the task branch to the cloud repository for review.
-- Do not install `node_modules` or create worktrees on `~/cloudfly`: the cloud FUSE mount is unsuitable for these operations.
+- Approved by project owner 2026-11-28 (option a). Source of truth and merges: the repo at `~/cloudfly/work/Personal/babylove` (`main`).
+- Code tasks (anything needing `npm install`, build, tests, browser): work in a **local clone** (DEV: `~/dev/babylove`), branch from `origin/main`, push the task branch back to the cloudfly repo for review.
+- Never install `node_modules` or run npm on `~/cloudfly` (rclone FUSE mount: I/O errors and hangs).
+- Docs/art tasks (no npm) may use worktrees under `~/cloudfly/work/Personal/babylove/worktrees/`.
+- Any change to where or how the team works (folders, repos, tooling, environment) must be approved by the project owner first.
