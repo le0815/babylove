@@ -21,13 +21,34 @@ for (const size of [
       .toBe(360);
     await page.waitForTimeout(1000);
     await page.screenshot({
-      path: `screenshots/${size.width}x${size.height}.png`,
+      path: `screenshots/${size.width}x${size.height}-day.png`,
     });
-    const message = page.waitForEvent('console', {
-      predicate: (msg) => msg.text() === 'Baby touched',
+    const box = (await canvas.boundingBox())!;
+    const click = async (x: number, y: number) =>
+      page.mouse.click(
+        box.x + (x * box.width) / 360,
+        box.y + (y * box.height) / 640,
+      );
+    await click(180, 390);
+    await click(180, 460);
+    await page.mouse.move(
+      box.x + (180 * box.width) / 360,
+      box.y + (400 * box.height) / 640,
+    );
+    await page.mouse.down();
+    await page.waitForTimeout(2100);
+    await page.mouse.up();
+    await click(325, 112);
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('babylove.save')!),
+    );
+    expect(saved.baby.asleep).toBe(true);
+    expect(saved.progress.exp).toBeGreaterThan(0);
+    await page.screenshot({
+      path: `screenshots/${size.width}x${size.height}-night.png`,
     });
-    await canvas.click({ position: { x: 180, y: 352 } });
-    await message;
     expect(errors).toEqual([]);
   });
 }

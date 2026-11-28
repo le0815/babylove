@@ -3,7 +3,7 @@ import { DISPLAY } from './config';
 import { integerScale } from './core/integerScale';
 import { Boot } from './scenes/Boot';
 import { Preload } from './scenes/Preload';
-import { Test } from './scenes/Test';
+import { Bedroom } from './scenes/Bedroom';
 import './style.css';
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -13,7 +13,7 @@ const game = new Phaser.Game({
   pixelArt: true,
   roundPixels: true,
   antialias: false,
-  scene: [Boot, Preload, Test],
+  scene: [Boot, Preload, Bedroom],
 });
 function resize(): void {
   const scale = integerScale(window.innerWidth, window.innerHeight);

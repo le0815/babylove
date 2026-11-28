@@ -5,13 +5,17 @@ export class Preload extends Phaser.Scene {
     super('Preload');
   }
   preload(): void {
-    for (const asset of manifest)
-      this.load.image(
-        asset.key,
-        `${import.meta.env.BASE_URL}assets/${asset.file}`,
-      );
+    for (const asset of manifest) {
+      const url = `${import.meta.env.BASE_URL}assets/${asset.file}`;
+      if (asset.frames > 1)
+        this.load.spritesheet(asset.key, url, {
+          frameWidth: asset.frameWidth,
+          frameHeight: asset.frameHeight,
+        });
+      else this.load.image(asset.key, url);
+    }
   }
   create(): void {
-    this.scene.start('Test');
+    this.scene.start('Bedroom');
   }
 }
