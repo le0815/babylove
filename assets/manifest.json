@@ -8,5 +8,14 @@
   {"key":"char_baby_boy_newborn_idle_normal","file":"sprites/char_baby_boy_newborn_idle_normal.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":3},
   {"key":"char_baby_boy_newborn_blink","file":"sprites/char_baby_boy_newborn_blink.png","frameWidth":160,"frameHeight":160,"frames":3,"fps":12},
   {"key":"char_baby_boy_newborn_laugh","file":"sprites/char_baby_boy_newborn_laugh.png","frameWidth":160,"frameHeight":160,"frames":6,"fps":8},
-  {"key":"char_baby_boy_newborn_cry","file":"sprites/char_baby_boy_newborn_cry.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":8}
+  {"key":"char_baby_boy_newborn_cry","file":"sprites/char_baby_boy_newborn_cry.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":8},
+  {"key":"char_baby_boy_newborn_idle_happy","file":"sprites/char_baby_boy_newborn_idle_happy.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":3},
+  {"key":"char_baby_boy_newborn_idle_sad","file":"sprites/char_baby_boy_newborn_idle_sad.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":3},
+  {"key":"char_baby_boy_newborn_yawn","file":"sprites/char_baby_boy_newborn_yawn.png","frameWidth":160,"frameHeight":160,"frames":6,"fps":8},
+  {"key":"char_baby_boy_newborn_look_around","file":"sprites/char_baby_boy_newborn_look_around.png","frameWidth":160,"frameHeight":160,"frames":6,"fps":6},
+  {"key":"char_baby_boy_newborn_wave_arms","file":"sprites/char_baby_boy_newborn_wave_arms.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":8},
+  {"key":"char_baby_boy_newborn_giggle","file":"sprites/char_baby_boy_newborn_giggle.png","frameWidth":160,"frameHeight":160,"frames":6,"fps":10},
+  {"key":"char_baby_boy_newborn_eat","file":"sprites/char_baby_boy_newborn_eat.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":8},
+  {"key":"char_baby_boy_newborn_refuse","file":"sprites/char_baby_boy_newborn_refuse.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":8},
+  {"key":"char_baby_boy_newborn_sleep","file":"sprites/char_baby_boy_newborn_sleep.png","frameWidth":160,"frameHeight":160,"frames":4,"fps":4}
 ]
