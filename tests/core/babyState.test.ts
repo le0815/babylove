@@ -53,6 +53,19 @@ describe('baby state', () => {
     expect(next.mood).toBeCloseTo(75);
     expect(next.health).toBeCloseTo(77);
   });
+  it('combines sleep and offline reduction multipliers', () => {
+    const baby = { ...createBaby(0), asleep: true, energy: 40 };
+    const next = tick(baby, hour, { offline: true });
+    expect(next.fullness).toBeCloseTo(77.5);
+    expect(next.mood).toBeCloseTo(78.75);
+    expect(next.asleep).toBe(true);
+  });
+  it('does not halve offline recovery', () => {
+    const baby = { ...createBaby(0), health: 60, energy: 60, asleep: true };
+    const next = tick(baby, hour, { offline: true });
+    expect(next.health).toBeCloseTo(62);
+    expect(next.energy).toBeCloseTo(85);
+  });
   it('derives boundary states and game over', () => {
     const baby = createBaby(0);
     expect(

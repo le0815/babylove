@@ -25,6 +25,7 @@ export const STATS = {
   sleepEnergy: 25,
   sleepDecayMultiplier: 0.5,
   sickMoodMultiplier: 2,
+  // Offline scales reductions only; recovery is unchanged. Multipliers combine.
   offlineDecayMultiplier: 0.5,
   offlineFloor: 10,
   offlineMaxHours: 72,
