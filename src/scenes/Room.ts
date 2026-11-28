@@ -22,7 +22,12 @@ export class Room extends Phaser.Scene {
     const room = this.roomName;
     if (room === 'Bathroom') {
       this.cameras.main.setBackgroundColor('#fff4e0');
-      this.add.text(12, 100, t('bathroomPlaceholder'), { color: '#392a37' });
+      this.add.text(
+        LAYOUT.placeholderX,
+        LAYOUT.placeholderY,
+        t('bathroomPlaceholder'),
+        { color: '#392a37' },
+      );
     } else
       this.add
         .image(
@@ -41,29 +46,15 @@ export class Room extends Phaser.Scene {
       LAYOUT.rooms[room].x,
       LAYOUT.rooms[room].y,
     );
-    if (room === 'Bedroom') {
-      const bg = this.children.getAt(0) as Phaser.GameObjects.Image;
-      this.add
-        .text(LAYOUT.lightX, LAYOUT.lightY, t('light'), {
-          color: '#392a37',
-          backgroundColor: '#fff4e0',
-          padding: { x: 8, y: 8 },
-        })
-        .setInteractive()
-        .on('pointerdown', () => {
-          this.session.data.baby.asleep = !this.session.data.baby.asleep;
-          bg.setTexture(
-            this.session.data.baby.asleep ? 'bg_bedroom_night' : 'bg_bedroom',
-          );
-          this.baby.idle();
-        });
-    } else {
-      this.add.image(180, LAYOUT.trayY, 'ui_food_tray');
+    if (room !== 'Bedroom') {
+      this.add.image(LAYOUT.trayX, LAYOUT.trayY, 'ui_food_tray');
       const items: ItemKey[] =
         room === 'Kitchen'
           ? ['milk_bottle']
           : ['baby_soap', 'wet_wipe', 'diaper_s'];
-      items.forEach((key, i) => this.addItem(key, 130 + i * 50));
+      items.forEach((key, i) =>
+        this.addItem(key, LAYOUT.itemX + i * LAYOUT.itemSpacing),
+      );
     }
     let startX = 0,
       startY = 0,
@@ -88,11 +79,37 @@ export class Room extends Phaser.Scene {
       const index = rooms.indexOf(room) + (dx < 0 ? 1 : -1);
       if (rooms[index]) (this.scene.get('Hud') as Hud).navigate(rooms[index]);
     });
+    if (import.meta.env.DEV)
+      (
+        window as Window & {
+          __babylove?: { anim: () => string; room: () => string };
+        }
+      ).__babylove = {
+        anim: () => this.baby.sprite.anims.currentAnim?.key ?? '',
+        room: () => room,
+      };
+  }
+  updateLight(): void {
+    const bg = this.children.getAt(0) as Phaser.GameObjects.Image;
+    bg.setTexture(
+      this.session.data.baby.asleep ? 'bg_bedroom_night' : 'bg_bedroom',
+    );
+    this.baby.idle();
   }
   private addItem(key: ItemKey, x: number): void {
     const icon = this.add
       .image(x, LAYOUT.itemY, `item_${key}`)
-      .setInteractive({ draggable: true });
+      .setScale(LAYOUT.itemScale)
+      .setInteractive({
+        hitArea: new Phaser.Geom.Rectangle(
+          8 - LAYOUT.itemHitSize / LAYOUT.itemScale / 2,
+          8 - LAYOUT.itemHitSize / LAYOUT.itemScale / 2,
+          LAYOUT.itemHitSize / LAYOUT.itemScale,
+          LAYOUT.itemHitSize / LAYOUT.itemScale,
+        ),
+        hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+        draggable: true,
+      });
     this.input.setDraggable(icon);
     let held: Phaser.GameObjects.Image | undefined;
     let elapsed = 0;

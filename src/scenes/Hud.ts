@@ -5,12 +5,14 @@ import { createBaby, isGameOver, tick, type StatKey } from '../core/babyState';
 import { initialProgress } from '../core/progression';
 import { load, save } from '../core/save';
 import type { Session } from '../core/session';
+import type { Room } from './Room';
 import { t } from '../i18n/vi';
 export class Hud extends Phaser.Scene {
   private session!: Session;
   private bars = new Map<StatKey, Phaser.GameObjects.Rectangle>();
   private coins!: Phaser.GameObjects.Text;
   private blink = false;
+  private light!: Phaser.GameObjects.Text;
   constructor() {
     super('Hud');
   }
@@ -37,21 +39,50 @@ export class Hud extends Phaser.Scene {
       'hygiene',
       'energy',
     ];
+    const hud = LAYOUT.hud;
     keys.forEach((key, i) => {
-      const x = 8 + (i % 3) * 118,
-        y = 8 + Math.floor(i / 3) * 28;
+      const x = hud.x + (i % hud.columns) * hud.columnSpacing,
+        y = hud.y + Math.floor(i / hud.columns) * hud.rowSpacing;
       this.add.image(x, y, `ui_icon_${key}`).setOrigin(0);
-      this.add.rectangle(x + 20, y + 5, 80, 8, 0x6a5149).setOrigin(0);
+      this.add
+        .rectangle(
+          x + hud.barOffsetX,
+          y + hud.barOffsetY,
+          hud.barWidth,
+          hud.barHeight,
+          0x6a5149,
+        )
+        .setOrigin(0);
       this.bars.set(
         key,
-        this.add.rectangle(x + 20, y + 5, 80, 8, 0x81b66a).setOrigin(0),
+        this.add
+          .rectangle(
+            x + hud.barOffsetX,
+            y + hud.barOffsetY,
+            hud.barWidth,
+            hud.barHeight,
+            0x81b66a,
+          )
+          .setOrigin(0),
       );
     });
-    this.add.image(9, 68, 'ui_icon_coin').setOrigin(0);
-    this.coins = this.add.text(28, 67, '', {
+    this.add.image(hud.coinX, hud.coinY, 'ui_icon_coin').setOrigin(0);
+    this.coins = this.add.text(hud.textX, hud.textY, '', {
       color: '#392a37',
       fontSize: '14px',
     });
+    this.light = this.add
+      .text(LAYOUT.lightX, LAYOUT.lightY, t('light'), {
+        color: '#392a37',
+        backgroundColor: '#fff4e0',
+        padding: { x: 8, y: 8 },
+      })
+      .setInteractive()
+      .on('pointerdown', () => {
+        this.session.data.baby.asleep = !this.session.data.baby.asleep;
+        if (this.scene.isActive('Bedroom'))
+          (this.scene.get('Bedroom') as Room).updateLight();
+      });
     ['Bedroom', 'Kitchen', 'Bathroom', 'Shop'].forEach((room, i) => {
       const button = this.add
         .sprite(
@@ -76,7 +107,7 @@ export class Hud extends Phaser.Scene {
       },
     });
     this.time.addEvent({
-      delay: 1000,
+      delay: LAYOUT.tickMs,
       loop: true,
       callback: () => {
         this.session.data.baby = tick(this.session.data.baby, Date.now(), {
@@ -103,6 +134,7 @@ export class Hud extends Phaser.Scene {
     if (this.session.data.baby.asleep) return this.toast(t('sleeping'));
     this.scene.stop(this.session.room);
     this.session.room = room as Session['room'];
+    this.light.setVisible(room === 'Bedroom');
     this.scene.launch(room);
     this.scene.bringToTop();
   }
@@ -116,7 +148,7 @@ export class Hud extends Phaser.Scene {
   private draw(): void {
     this.bars.forEach((bar, key) => {
       const value = this.session.data.baby[key];
-      bar.width = (80 * value) / 100;
+      bar.width = (LAYOUT.hud.barWidth * value) / 100;
       bar.setFillStyle(value < 30 && this.blink ? 0xff3333 : 0x81b66a);
     });
     this.coins.setText(

@@ -80,9 +80,6 @@ export class Baby {
       scene.input.off('pointerup', this.onUp, this);
       this.idleTimer?.remove();
     });
-    if (import.meta.env.DEV)
-      (window as Window & { __babylove?: { anim: () => string } }).__babylove =
-        { anim: () => this.sprite.anims.currentAnim?.key ?? '' };
     this.idle();
     this.scheduleIdle();
   }

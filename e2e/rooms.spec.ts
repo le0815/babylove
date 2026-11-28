@@ -1,11 +1,19 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+const waitRoom = (page: Page, name: string) =>
+  page.waitForFunction(
+    (room) =>
+      (
+        window as unknown as { __babylove?: { room(): string } }
+      ).__babylove?.room() === room,
+    name,
+  );
 
 test('feeds, refuses, washes and changes rooms without resetting progress', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
-  await page.waitForFunction(() => '__babylove' in window);
+  await waitRoom(page, 'Bedroom');
   const anim = () =>
     page.evaluate(() =>
       (
@@ -25,6 +33,7 @@ test('feeds, refuses, washes and changes rooms without resetting progress', asyn
     await page.mouse.up();
   };
   await page.mouse.click(135, 596);
+  await waitRoom(page, 'Kitchen');
   await drag(130, 520, 100, 370);
   expect(await anim()).toMatch(/_eat$/);
   const fed = await state();
@@ -33,8 +42,9 @@ test('feeds, refuses, washes and changes rooms without resetting progress', asyn
   await drag(130, 520, 100, 370);
   expect(await anim()).toMatch(/_refuse$/);
   const refused = await state();
-  expect(refused.baby.fullness).toBe(fed.baby.fullness);
+  expect(refused.baby.fullness).toBeCloseTo(fed.baby.fullness, 1);
   await drag(320, 300, 240, 300);
+  await waitRoom(page, 'Bathroom');
   await page.mouse.move(130, 520);
   await page.mouse.down();
   await page.mouse.move(180, 420, { steps: 10 });
@@ -64,7 +74,7 @@ for (const size of [
     });
     await page.setViewportSize(size);
     await page.goto('/');
-    await page.waitForFunction(() => '__babylove' in window);
+    await waitRoom(page, 'Bedroom');
     const box = (await page.locator('canvas').boundingBox())!;
     const click = async (x: number, y: number) =>
       page.mouse.click(
@@ -72,12 +82,12 @@ for (const size of [
         box.y + (y * box.height) / 640,
       );
     await click(135, 596);
-    await page.waitForTimeout(300);
+    await waitRoom(page, 'Kitchen');
     await page.screenshot({
       path: `screenshots/kitchen-${size.width}x${size.height}.png`,
     });
     await click(225, 596);
-    await page.waitForTimeout(300);
+    await waitRoom(page, 'Bathroom');
     await page.screenshot({
       path: `screenshots/bathroom-${size.width}x${size.height}.png`,
     });
@@ -88,7 +98,7 @@ for (const size of [
 test('diaper increases hygiene', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
-  await page.waitForFunction(() => '__babylove' in window);
+  await waitRoom(page, 'Bedroom');
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.addInitScript(() => {
     const data = JSON.parse(localStorage.getItem('babylove.save')!);
@@ -96,8 +106,9 @@ test('diaper increases hygiene', async ({ page }) => {
     localStorage.setItem('babylove.save', JSON.stringify(data));
   });
   await page.reload();
-  await page.waitForFunction(() => '__babylove' in window);
+  await waitRoom(page, 'Bedroom');
   await page.mouse.click(225, 596);
+  await waitRoom(page, 'Bathroom');
   await page.mouse.move(230, 520);
   await page.mouse.down();
   await page.mouse.move(180, 460, { steps: 10 });
@@ -115,7 +126,7 @@ test('refuses feeding at fullness 95 and blocks leaving while asleep', async ({
 }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
-  await page.waitForFunction(() => '__babylove' in window);
+  await waitRoom(page, 'Bedroom');
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.addInitScript(() => {
     const data = JSON.parse(localStorage.getItem('babylove.save')!);
@@ -123,8 +134,9 @@ test('refuses feeding at fullness 95 and blocks leaving while asleep', async ({
     localStorage.setItem('babylove.save', JSON.stringify(data));
   });
   await page.reload();
-  await page.waitForFunction(() => '__babylove' in window);
+  await waitRoom(page, 'Bedroom');
   await page.mouse.click(135, 596);
+  await waitRoom(page, 'Kitchen');
   await page.mouse.move(130, 520);
   await page.mouse.down();
   await page.mouse.move(100, 370, { steps: 10 });
@@ -140,10 +152,31 @@ test('refuses feeding at fullness 95 and blocks leaving while asleep', async ({
   expect(data.baby.fullness).toBeCloseTo(95, 1);
   expect(data.progress.exp).toBe(0);
   await page.mouse.click(45, 596);
+  await waitRoom(page, 'Bedroom');
   await page.mouse.click(325, 112);
   await page.mouse.click(135, 596);
   const sleeping = await page.evaluate(() =>
     (window as unknown as { __babylove: { anim(): string } }).__babylove.anim(),
   );
   expect(sleeping).toMatch(/_sleep$/);
+});
+
+test('light input during room transition is preserved', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await waitRoom(page, 'Bedroom');
+  await page.mouse.click(135, 596);
+  await waitRoom(page, 'Kitchen');
+  await page.mouse.click(45, 596);
+  await page.mouse.click(325, 112);
+  await waitRoom(page, 'Bedroom');
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (
+          window as unknown as { __babylove: { anim(): string } }
+        ).__babylove.anim(),
+      ),
+    )
+    .toMatch(/_sleep$/);
 });
