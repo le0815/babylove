@@ -94,3 +94,45 @@ for (const size of [
     }
     expect(errors).toEqual([]);
   });
+
+test('full bedroom tray fits and pacifier soothes crying', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await waitRoom(page, 'Bedroom');
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await page.addInitScript(() => {
+    const save = JSON.parse(localStorage.getItem('babylove.save')!);
+    save.progress.level = 6;
+    Object.assign(save.inventory.counts, { vitamin_d: 1, fever_syrup: 1 });
+    Object.assign(save.inventory.owned, {
+      rattle: true,
+      pacifier: true,
+      vaccine_hepb: true,
+      vaccine_bcg: true,
+      warm_blanket: true,
+      music_mobile: true,
+    });
+    localStorage.setItem('babylove.save', JSON.stringify(save));
+  });
+  await page.reload();
+  await waitRoom(page, 'Bedroom');
+  await page.screenshot({ path: 'screenshots/tray-full-360x640.png' });
+  const anim = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { __babylove: { anim(): string } }
+      ).__babylove.anim(),
+    );
+  for (let i = 0; i < 7; i++) await page.mouse.click(180, 390);
+  expect(await anim()).toMatch(/_cry$/);
+  await page.mouse.move(113, 520);
+  await page.mouse.down();
+  await page.mouse.move(180, 420, { steps: 10 });
+  await page.mouse.up();
+  expect(await anim()).not.toMatch(/_cry$/);
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  const save = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('babylove.save')!),
+  );
+  expect(save.inventory.cooldowns.pacifier).toBeGreaterThan(Date.now());
+});

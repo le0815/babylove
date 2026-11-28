@@ -57,3 +57,15 @@ it('migrates v2 inventory and applies mobile during sleep', () => {
     tick(baby, 3600000, { offline: false, musicMobile: true }).energy,
   ).toBeCloseTo(42.5);
 });
+
+it('passive items cannot be used actively', () => {
+  const s = {
+    ...base,
+    inventory: {
+      ...base.inventory,
+      owned: { warm_blanket: true, music_mobile: true },
+    },
+  };
+  expect(useItem(s, 'warm_blanket', 0).result).toBe('empty');
+  expect(useItem(s, 'music_mobile', 0).result).toBe('empty');
+});

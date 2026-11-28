@@ -14,6 +14,7 @@ export function useItem(save: SaveData, key: ItemKey, now: number) {
     milestones: [],
     soothe: false,
   });
+  if (item.passive) return fail('empty');
   if (
     item.kind === 'consumable'
       ? (save.inventory.counts[key] ?? 0) <= 0

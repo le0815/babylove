@@ -5,7 +5,7 @@ import type { Session } from '../core/session';
 import { Baby } from '../objects/Baby';
 import { t } from '../i18n/vi';
 import type { Hud } from './Hud';
-import { ITEMS, type ItemKey } from '../config/items';
+import { ITEMS, type ItemKey, type ItemDefinition } from '../config/items';
 
 type RoomName = Session['room'];
 
@@ -111,6 +111,7 @@ export class Room extends Phaser.Scene {
           : ['toy', 'medicine'];
     const keys = (Object.keys(ITEMS) as ItemKey[]).filter(
       (key) =>
+        !(ITEMS[key] as ItemDefinition).passive &&
         tabs.includes(ITEMS[key].tab) &&
         ((this.session.data.inventory.counts[key] ?? 0) > 0 ||
           (!!this.session.data.inventory.owned[key] &&
@@ -129,9 +130,11 @@ export class Room extends Phaser.Scene {
       );
       this.trayObjects.push(plus);
     }
-    keys.forEach((key, i) =>
-      this.addItem(key, LAYOUT.tray.startX + i * LAYOUT.tray.gap),
-    );
+    const start =
+      keys.length >= 6
+        ? LAYOUT.trayX - ((keys.length - 1) * LAYOUT.tray.gap) / 2
+        : LAYOUT.tray.startX;
+    keys.forEach((key, i) => this.addItem(key, start + i * LAYOUT.tray.gap));
   }
   private addItem(key: ItemKey, x: number): void {
     const icon = this.add

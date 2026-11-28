@@ -5,6 +5,7 @@ export type ItemDefinition = {
   unlock: number;
   kind: 'consumable' | 'durable' | 'once';
   cooldownMs?: number;
+  passive?: boolean;
   tab: 'food' | 'hygiene' | 'toy' | 'medicine';
   effects: Partial<Record<StatKey, number>>;
   action?: CareAction;
@@ -80,6 +81,7 @@ export const ITEMS = {
     effects: { health: 10 },
   },
   warm_blanket: {
+    passive: true,
     price: 20,
     unlock: 4,
     kind: 'durable',
@@ -101,6 +103,7 @@ export const ITEMS = {
     effects: { immunity: 25 },
   },
   music_mobile: {
+    passive: true,
     price: 35,
     unlock: 8,
     kind: 'durable',
