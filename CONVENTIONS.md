@@ -36,6 +36,13 @@ assets/              # art source of truth: palette.hex, manifest.json, sprites/
 - No user-facing string literals in code; use `t('key')` from `src/i18n`.
 - Item / event / stat / animation keys are `snake_case` and must match GDD.md and `assets/manifest.json`.
 - Save: single `localStorage` key `babylove.save`, JSON with `version: number`; add a migration when the shape changes.
+- Core coverage: `npm run coverage` (`@vitest/coverage-v8`, same version as `vitest`) must stay ≥ 90% lines/functions/branches/statements for `src/core/**`.
+
+## Stat simulation rules (decided by LEAD, T1.1)
+- Multipliers stack multiplicatively (sleep ×0.5 × offline ×0.5 = ×0.25; sick mood ×2 × offline ×0.5 = ×1).
+- Offline ×0.5 scales **reductions only**; recovery (health +2/h, sleep energy +25/h) is unchanged.
+- Offline floor per stat = `min(value at tick start, 10)`: offline never pushes a stat below 10 and never raises one already below 10. Applied every simulation step.
+- `asleep` is kept as-is across offline time (no auto sleep/wake).
 
 ## Display
 - Base resolution **360×640** portrait. `pixelArt: true`, `roundPixels: true`, `antialias: false`.
