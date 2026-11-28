@@ -11,10 +11,15 @@ Status: todo / doing / review / done. Owner in brackets.
 
 ## M1 — Core loop (Newborn)
 - [done] [DEV] T1.1 Core state: 6 stats, decay, derived states, health rules (pure TS + tests).
-- [doing] [DEV] T1.2 Save/load + offline catch-up (×0.5, floor 10, max 72 h).
-- [doing] [PIXEL] A1.1 Bedroom background (day/night), HUD icons, room nav buttons.
-- T1.3 EXP/level/stage + coins.
-- T1.4 Bedroom scene + stat bars + room nav + touch interactions.
+- [done] [DEV] T1.2 Save/load + offline catch-up (×0.5, floor 10, max 72 h).
+- [done] [PIXEL] A1.1 Bedroom background (day/night), HUD icons, room nav buttons.
+- [doing] [DEV] T1.3 EXP/level/stage + coins (branch feat/progression).
+- [queued] [DEV] T1.4 Bedroom scene + stat bars + room nav + touch interactions.
 - T1.5 Kitchen, Bathroom scenes.
 - T1.6 Shop + inventory + newborn items.
 - T1.7 Title, create-baby, game-over screens.
+- [doing] [PIXEL] A1.2 Newborn items L1–10 (16×16 + 32×32 held).
+- [queued] [PIXEL] A1.3 Kitchen bg + food tray.
+- [queued] [PIXEL] A1.4 Bathroom bg + baby tub + bath anim + fx.
+
+Rule: continuous mode — after pushing a task, start the next queued one immediately; LEAD reviews in parallel.
