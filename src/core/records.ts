@@ -2,16 +2,12 @@ import type { SaveData, Storage } from './save';
 export type Records = { bestLevel: number; longestDays: number };
 export const RECORDS_KEY = 'babylove.records';
 const DAY_MS = 86400000;
-export function updateRecords(
-  records: Records,
-  save: SaveData,
-  now: number,
-): Records {
+export function updateRecords(records: Records, save: SaveData): Records {
   return {
     bestLevel: Math.max(records.bestLevel, save.progress.level),
     longestDays: Math.max(
       records.longestDays,
-      Math.max(0, Math.floor((now - save.profile.createdAt) / DAY_MS)),
+      Math.max(0, Math.floor((save.savedAt - save.profile.createdAt) / DAY_MS)),
     ),
   };
 }
@@ -29,12 +25,8 @@ export function readRecords(storage: Storage): Records {
     return { bestLevel: 0, longestDays: 0 };
   }
 }
-export function saveRecords(
-  storage: Storage,
-  save: SaveData,
-  now: number,
-): Records {
-  const records = updateRecords(readRecords(storage), save, now);
+export function saveRecords(storage: Storage, save: SaveData): Records {
+  const records = updateRecords(readRecords(storage), save);
   try {
     storage.setItem(RECORDS_KEY, JSON.stringify(records));
   } catch {

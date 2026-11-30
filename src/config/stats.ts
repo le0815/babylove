@@ -29,7 +29,7 @@ export const STATS = {
   // Offline scales reductions only; recovery is unchanged. Multipliers combine.
   offlineDecayMultiplier: 0.5,
   offlineFloor: 10,
-  offlineMaxHours: 72,
+  absenceResetHours: 24,
   millisecondsPerHour: 3600000,
   stepHours: 1 / 60,
   maxSteps: 4320,

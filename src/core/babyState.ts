@@ -15,16 +15,21 @@ export function createBaby(now: number): BabyState {
   return { ...STATS.initial, sick: null, asleep: false, lastTickAt: now };
 }
 
+export function clearStats(state: BabyState): BabyState {
+  const result = { ...state };
+  for (const key of keys) result[key] = STATS.min;
+  return result;
+}
+
 export function tick(
   state: BabyState,
   now: number,
   { offline, musicMobile = false }: { offline: boolean; musicMobile?: boolean },
 ): BabyState {
-  const elapsed = Math.max(
+  const hours = Math.max(
     0,
     (now - state.lastTickAt) / STATS.millisecondsPerHour,
   );
-  const hours = offline ? Math.min(elapsed, STATS.offlineMaxHours) : elapsed;
   const steps = Math.min(STATS.maxSteps, Math.ceil(hours / STATS.stepHours));
   const result = { ...state, lastTickAt: Math.max(state.lastTickAt, now) };
   for (const key of keys) result[key] = clamp(result[key], STATS.min);
