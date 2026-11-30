@@ -18,6 +18,15 @@ Công cụ 3D: Blender 5.3 chạy bằng script (ART_3D §13). Làm việc trự
 - [done] [DEV] Pipeline tài nguyên: manifest v2, `npm run assets:3d` (meshopt; KTX2 chờ cài `toktx`), test hợp đồng `.glb`
 - [review] [LEAD] Gửi ảnh + link chơi thử để chủ dự án duyệt phong cách và hiệu năng.
 
+## M3D-0b — Chất lượng ngang Talking Tom (mục tiêu chủ dự án 2026-11-30, GDD v2.3 §17 mục 10–12)
+Quyết định: 3D mềm (không viền), không micro, sơ sinh ngồi ghế rung nhìn thẳng camera (~45% chiều cao khung), mô hình vẫn dựng bằng script Blender nâng cấp. Phân công: code = Codex, Blender = subagent Claude, review/merge/docs = LEAD. Tham khảo: docs/REFERENCE_MTT_VISUALS.md.
+- [done] [RESEARCH] Ghi chú kỹ thuật đồ hoạ + nhịp phản ứng từ game tham khảo (docs/REFERENCE_MTT_VISUALS.md).
+- [done] [DEV] Render 3D mềm: wrap diffuse, rim, AO vertex colour, mắt bóng (PMREM), bóng tiếp xúc multiply, hạt 1 draw call, DPR 2 cho máy mạnh.
+- [done] [DEV] Cảm giác nhân vật: spring squash & stretch, look-at ±35°/±20°, phản ứng theo 9 vùng chạm, pet/soothe/pout→cry, lịch hành động rảnh, hạt theo phản ứng, punch-in camera.
+- [doing] [ART] A3.0b Bé sơ sinh v2 (khối hữu cơ, nhãn cầu riêng + xương eye_L/R, morph P0 + cheek_squish, AO vertex colour, clip pose_bouncer/idle/laugh/giggle/cry/pet/kick/...) + ghế rung trong Phòng ngủ (`anchor_baby` = ghế rung, `anchor_bassinet`, `cam_main` mới). Worktree `~/Documents/babylove-wt/newborn-soft`, nhánh `art/newborn-soft` (chưa merge).
+- [todo] [DEV] Sau A3.0b: cập nhật hợp đồng tên trong `src/config/assets.ts` theo báo cáo ART; tư thế `pose_bouncer`/`pose_bassinet` (ngủ nằm nôi, `cam_sleep`); dùng clip thật thay procedural.
+- [todo] [LEAD] Test trình duyệt (script CDP trong scratchpad: chạm từng vùng, vuốt ≥120 px logic để thử pet, look-at) + test trên Android qua adb (`adb reverse tcp:4173`, `vite preview`), rồi gửi chủ dự án duyệt.
+
 ## M3D-1 — Lõi 3D Sơ sinh
 - [todo] [ART] A3.1 Bé sơ sinh trai + gái hoàn chỉnh (mô hình, texture, rig, morph P0, clip P0) — ART_3D §3–6.
 - [todo] [ART] A3.2 Phòng ngủ (ngày/đêm), Bếp, Phòng tắm (+ `cam_changing`) — ART_3D §8.
