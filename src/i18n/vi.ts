@@ -1,5 +1,6 @@
 import { GAME_OVER_TEXT } from '../config/newGame';
 const strings = {
+  loadError: 'Không thể tải cảnh. Vui lòng tải lại trang.',
   gameTitle: 'Baby Love',
   continueGame: 'Tiếp tục',
   newBaby: 'Bé mới',

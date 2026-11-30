@@ -111,11 +111,13 @@ export class InputRouter {
   private apply(update: ReturnType<typeof classifyGesture>): void {
     this.state = update.state;
     for (const gesture of update.gestures) {
-      const hit = this.hitTest(
-        gesture.type === 'swipe' || gesture.type === 'drag-start'
-          ? gesture.start
-          : gesture,
-      );
+      const hit =
+        this.hitTest(
+          gesture.type === 'swipe' || gesture.type === 'drag-start'
+            ? gesture.start
+            : gesture,
+        ) ??
+        (gesture.type === 'stroke' ? this.hitTest(gesture.start) : undefined);
       const name: unknown = hit?.object.userData.targetName;
       const event = {
         gesture,

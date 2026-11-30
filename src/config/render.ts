@@ -1,14 +1,6 @@
 // Scene and light colors come from assets/palette.hex.
 export const RENDER = {
   clearColor: 0xffe9f0,
-  camera: {
-    fov: 38,
-    near: 0.1,
-    far: 30,
-    position: [0, 2.5, 5.5],
-    target: [0, 0.75, 0],
-  },
-  exposure: 1,
   tiers: {
     high: { tierMaxDpr: 2, antialias: true },
     medium: { tierMaxDpr: 1.5, antialias: false },
@@ -17,19 +9,55 @@ export const RENDER = {
   coarsePointerQuery: '(pointer: coarse)',
   lowMemoryGb: 3,
   coreTickIntervalMs: 1000,
-  placeholder: {
-    floor: { color: 0xf3e3cf, size: 12, rotationX: -Math.PI / 2 },
-    shape: {
-      name: 'hit_placeholder',
-      color: 0xffb3c7,
-      radius: 0.76,
-      segments: 24,
-      rings: 16,
-      height: 0.76,
+  toonGradient: [130, 190, 255],
+  lighting: {
+    transitionMs: 1000,
+    keyPosition: [3, 5, 4],
+    day: {
+      sky: 0xffffff,
+      ground: 0xffe9e0,
+      hemisphere: 1.95,
+      keyColor: 0xfffaf3,
+      key: 1.15,
+      lamp: 0.4,
+      glow: 0.45,
     },
-    hemisphere: { skyColor: 0xfff4e0, groundColor: 0xf1b99a, intensity: 1.5 },
-    directional: { color: 0xffffff, intensity: 2, position: [3, 5, 4] },
+    night: {
+      sky: 0x9daaff,
+      ground: 0x6b73b0,
+      hemisphere: 0.8,
+      keyColor: 0x91a8ff,
+      key: 0.25,
+      lamp: 0,
+      glow: 0,
+    },
+    lampColor: 0xffcb87,
+    glowColor: 0xffbe55,
+    lampRange: 2,
   },
+  babyAnimation: {
+    blendMs: 150,
+    blink: { minIntervalMs: 2000, maxIntervalMs: 6000, durationMs: 160 },
+    reactions: {
+      laugh: {
+        priority: 1,
+        durationMs: 1500,
+        morph: 1,
+        angle: 0.11,
+        cycles: 3,
+      },
+      giggle: {
+        priority: 1,
+        durationMs: 1500,
+        morph: 0.72,
+        angle: 0.065,
+        cycles: 4,
+      },
+      cry: { priority: 2, durationMs: 2000, morph: 1, angle: 0.09, cycles: 7 },
+    },
+  },
+  // These blockout colliders retained pre-recentered Blender coordinates.
+  babyColliderCorrection: [0, 0.07, 0.27690453],
   debug: {
     queryKey: 'debug',
     enabledValue: '1',
@@ -43,6 +71,10 @@ export const RENDER = {
       dpr: 'DPR',
       gesture: 'Gesture',
       target: 'Target',
+      reaction: 'Reaction',
+      lamp: 'Lamp',
+      lampOn: 'On',
+      lampOff: 'Off',
       noTarget: '—',
     },
   },
