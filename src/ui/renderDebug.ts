@@ -1,5 +1,6 @@
 import type { WebGLRenderer } from 'three';
 import { RENDER } from '../config/render';
+import type { Reaction } from '../core/animState';
 import { averageFps } from '../core/display';
 
 import type { RoutedGesture } from '../game/InputRouter';
@@ -8,6 +9,8 @@ export function createRenderDebug(
   ui: HTMLElement,
   renderer: WebGLRenderer,
   getLastGesture: () => RoutedGesture | null,
+  getReaction: () => Reaction | null,
+  getLampOn: () => boolean,
 ) {
   const { labels, refreshIntervalMs, dprDecimals } = RENDER.debug;
   const overlay = document.createElement('pre');
@@ -16,7 +19,8 @@ export function createRenderDebug(
 
   const gestureLine = document.createElement('span');
   const metrics = document.createTextNode('');
-  overlay.append(metrics, gestureLine);
+  const stateLine = document.createElement('span');
+  overlay.append(metrics, gestureLine, stateLine);
 
   let frames = 0;
   let elapsedMs = 0;
@@ -33,6 +37,8 @@ export function createRenderDebug(
         ? `\n${labels.gesture} ${last.gesture.type}  ${labels.target} ${last.target ?? labels.noTarget}`
         : '';
     }
+    const state = `\n${labels.reaction} ${getReaction() ?? labels.noTarget}  ${labels.lamp} ${getLampOn() ? labels.lampOn : labels.lampOff}`;
+    if (stateLine.textContent !== state) stateLine.textContent = state;
     if (metrics.data && elapsedMs < refreshIntervalMs) return;
 
     const { calls, triangles } = renderer.info.render;
