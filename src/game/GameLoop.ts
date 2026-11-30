@@ -2,7 +2,7 @@ import { RENDER } from '../config/render';
 import { accumulateFixedSteps } from '../core/display';
 
 export function startGameLoop(
-  onFrame: (deltaMs: number) => void,
+  onFrame: (deltaMs: number, timestamp: number) => void,
   onCoreTick: () => void,
 ): void {
   let requestId: number | undefined;
@@ -22,7 +22,7 @@ export function startGameLoop(
     for (let step = 0; step < accumulated.steps; step++) {
       onCoreTick();
     }
-    onFrame(deltaMs);
+    onFrame(deltaMs, timestamp);
     requestId = requestAnimationFrame(frame);
   }
 

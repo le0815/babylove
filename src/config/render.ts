@@ -20,6 +20,7 @@ export const RENDER = {
   placeholder: {
     floor: { color: 0xf3e3cf, size: 12, rotationX: -Math.PI / 2 },
     shape: {
+      name: 'hit_placeholder',
       color: 0xffb3c7,
       radius: 0.76,
       segments: 24,
@@ -40,6 +41,9 @@ export const RENDER = {
       triangles: 'Tris',
       size: 'Size',
       dpr: 'DPR',
+      gesture: 'Gesture',
+      target: 'Target',
+      noTarget: '—',
     },
   },
 } as const;
