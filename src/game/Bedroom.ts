@@ -1,21 +1,20 @@
 import {
   Color,
-  DataTexture,
   DirectionalLight,
   HemisphereLight,
   Mesh,
   MeshStandardMaterial,
-  MeshToonMaterial,
-  NearestFilter,
   PerspectiveCamera,
   PointLight,
-  RedFormat,
   Scene,
   MathUtils,
 } from 'three';
-import type { Object3D } from 'three';
+import type { Object3D, WebGLRenderer } from 'three';
 import { RENDER } from '../config/render';
 import { AssetLoader } from './assets/AssetLoader';
+import { createContactShadow } from './fx/ContactShadow';
+import { Particles } from './fx/Particles';
+import { createSoftMaterials } from './materials';
 
 function registerColliders(root: Object3D) {
   const colliders = new Map<string, Mesh>();
@@ -27,48 +26,17 @@ function registerColliders(root: Object3D) {
   return colliders;
 }
 
-function applyToonMaterials(scene: Scene) {
-  const gradient = new DataTexture(
-    Uint8Array.from(RENDER.toonGradient),
-    RENDER.toonGradient.length,
-    1,
-    RedFormat,
-  );
-  gradient.minFilter = gradient.magFilter = NearestFilter;
-  gradient.needsUpdate = true;
-  const materials = new Map<MeshStandardMaterial, MeshToonMaterial>();
-  scene.traverse((node) => {
-    if (!(node instanceof Mesh) || !node.visible) return;
-    const convert = (source: MeshStandardMaterial) => {
-      let toon = materials.get(source);
-      if (!toon) {
-        toon = new MeshToonMaterial({
-          name: source.name,
-          color: source.color,
-          map: source.map,
-          side: source.side,
-          vertexColors: source.vertexColors,
-          gradientMap: gradient,
-        });
-        materials.set(source, toon);
-        source.dispose();
-      }
-      return toon;
-    };
-    if (node.material instanceof MeshStandardMaterial)
-      node.material = convert(node.material);
-    else if (Array.isArray(node.material))
-      node.material = node.material.map((material) =>
-        material instanceof MeshStandardMaterial ? convert(material) : material,
-      );
-  });
-}
-
-function createLighting(scene: Scene, shade: Mesh, glow: MeshToonMaterial) {
+function createLighting(
+  scene: Scene,
+  shade: Mesh,
+  glow: MeshStandardMaterial,
+  updateMaterials: (daylight: number) => void,
+) {
   const {
     day,
     night,
     keyPosition,
+    fillPosition,
     lampColor,
     glowColor,
     lampRange,
@@ -76,22 +44,26 @@ function createLighting(scene: Scene, shade: Mesh, glow: MeshToonMaterial) {
   } = RENDER.lighting;
   const sky = new HemisphereLight();
   const key = new DirectionalLight();
+  const fill = new DirectionalLight();
   const point = new PointLight(lampColor, day.lamp, lampRange);
   const daytime = {
     sky: new Color(day.sky),
     ground: new Color(day.ground),
     key: new Color(day.keyColor),
+    fill: new Color(day.fillColor),
   };
   const nighttime = {
     sky: new Color(night.sky),
     ground: new Color(night.ground),
     key: new Color(night.keyColor),
+    fill: new Color(night.fillColor),
   };
 
   key.position.set(...keyPosition);
+  fill.position.set(...fillPosition);
   shade.getWorldPosition(point.position);
   glow.emissive.setHex(glowColor);
-  scene.add(sky, key, point);
+  scene.add(sky, key, fill, point);
 
   let lampOn = true;
   let daylight = 1;
@@ -104,10 +76,13 @@ function createLighting(scene: Scene, shade: Mesh, glow: MeshToonMaterial) {
     sky.color.lerpColors(nighttime.sky, daytime.sky, daylight);
     sky.groundColor.lerpColors(nighttime.ground, daytime.ground, daylight);
     key.color.lerpColors(nighttime.key, daytime.key, daylight);
+    fill.color.lerpColors(nighttime.fill, daytime.fill, daylight);
+    fill.intensity = MathUtils.lerp(night.fill, day.fill, daylight);
     sky.intensity = MathUtils.lerp(night.hemisphere, day.hemisphere, daylight);
     key.intensity = MathUtils.lerp(night.key, day.key, daylight);
     point.intensity = MathUtils.lerp(night.lamp, day.lamp, daylight);
     glow.emissiveIntensity = MathUtils.lerp(night.glow, day.glow, daylight);
+    updateMaterials(daylight);
   }
   update(0);
   return {
@@ -121,7 +96,10 @@ function createLighting(scene: Scene, shade: Mesh, glow: MeshToonMaterial) {
   };
 }
 
-export async function loadBedroom() {
+export async function loadBedroom(
+  renderer: WebGLRenderer,
+  maxParticles: number,
+) {
   const loader = new AssetLoader();
   await loader.preload();
   const [room, baby] = await Promise.all([
@@ -153,9 +131,18 @@ export async function loadBedroom() {
   const lampCollider = roomColliders.get('hit_lamp');
   if (!lampCollider) throw new Error('Bedroom requires hit_lamp');
 
-  applyToonMaterials(scene);
-  if (!(shade.material instanceof MeshToonMaterial))
-    throw new Error('Bedroom requires a toon lamp shade material');
+  const materials = createSoftMaterials(renderer);
+  materials.apply(room.scene, 'room');
+  materials.apply(baby.scene, 'character');
+  if (!(shade.material instanceof MeshStandardMaterial))
+    throw new Error('Bedroom requires a standard lamp shade material');
+
+  const shadow = createContactShadow(
+    baby.scene,
+    room.scene.getObjectByName('anchor_baby_shadow') ?? anchor,
+  );
+  const particles = new Particles(maxParticles);
+  scene.add(shadow.mesh, particles.mesh);
 
   return {
     scene,
@@ -163,6 +150,11 @@ export async function loadBedroom() {
     baby,
     roomColliders,
     babyColliders,
-    lighting: createLighting(scene, shade, shade.material),
+    lighting: createLighting(scene, shade, shade.material, (daylight) => {
+      materials.update(daylight);
+      shadow.setDaylight(daylight);
+    }),
+    shadow,
+    particles,
   };
 }
