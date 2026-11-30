@@ -1,0 +1,201 @@
+import {
+  Color,
+  Mesh,
+  MeshStandardMaterial,
+  PMREMGenerator,
+  ShaderChunk,
+  Vector3,
+} from 'three';
+import type {
+  Material,
+  Object3D,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RENDER } from '../config/render';
+
+const { character, room, eye } = RENDER.materials;
+type Profile =
+  keyof Pick<typeof RENDER.materials, 'character' | 'room'> | 'eye';
+
+export function createSoftMaterials(renderer: WebGLRenderer) {
+  const accents = { value: RENDER.lighting.day.accents as number };
+  const eyes = new Set<MeshStandardMaterial>();
+  let eyeEnvironment: WebGLRenderTarget | undefined;
+
+  function getEyeEnvironment() {
+    if (!eyeEnvironment) {
+      const studio = new RoomEnvironment();
+      const pmrem = new PMREMGenerator(renderer);
+      try {
+        eyeEnvironment = pmrem.fromScene(studio, 0, undefined, undefined, {
+          size: eye.environmentSize,
+        });
+      } finally {
+        studio.dispose();
+        pmrem.dispose();
+      }
+    }
+    return eyeEnvironment.texture;
+  }
+
+  function convert(
+    source: MeshStandardMaterial,
+    profile: Profile,
+    hasAO: boolean,
+  ) {
+    const isEye = profile === 'eye';
+    const style = profile === 'room' ? room : character;
+    const hasRim = !isEye && style.rimStrength > 0;
+    const hasCatchlight = isEye && eye.catchlightStrength > 0;
+    const material = source.clone();
+    material.metalness = 0;
+    material.metalnessMap = null;
+    material.roughness = isEye ? eye.roughness : style.roughness;
+    material.roughnessMap = null;
+    material.vertexColors = false;
+    if (isEye) {
+      material.envMap = getEyeEnvironment();
+      material.envMapIntensity = eye.dayReflection;
+      eyes.add(material);
+    }
+
+    material.customProgramCacheKey = () => `soft:${profile}:${hasAO}`;
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, {
+        softWrap: { value: style.wrap },
+        softShadowTint: { value: new Color(style.shadowTint) },
+        softShadowStrength: { value: style.shadowStrength },
+        softAO: { value: style.aoStrength },
+        softRimColor: { value: new Color(style.rimColor) },
+        softRimPower: { value: style.rimPower },
+        softRimStrength: { value: style.rimStrength },
+        softAccents: accents,
+        catchlightColor: { value: new Color(eye.catchlightColor) },
+        catchlightDirection: {
+          value: new Vector3(...eye.catchlightDirection).normalize(),
+        },
+        catchlightPower: { value: eye.catchlightPower },
+        catchlightStrength: { value: eye.catchlightStrength },
+      });
+
+      // Keep Three's normal, skinning, morphing, and specular paths. Wrap only
+      // direct diffuse so the eye reflections and GGX highlights stay crisp.
+      const lighting = ShaderChunk.lights_physical_pars_fragment.replace(
+        'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
+        `float facing = dot(geometryNormal, directLight.direction);
+         float wrapped = saturate((facing + softWrap) / (1.0 + softWrap));
+         vec3 tint = mix(vec3(1.0), softShadowTint, softShadowStrength * (1.0 - dotNL));
+         reflectedLight.directDiffuse += wrapped * directLight.color * tint * diffuseBRDF * (1.0 - F);`,
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_physical_pars_fragment>',
+        `uniform float softWrap;
+         uniform vec3 softShadowTint;
+         uniform float softShadowStrength;
+         uniform float softAccents;
+         ${hasRim ? 'uniform vec3 softRimColor; uniform float softRimPower, softRimStrength;' : ''}
+         ${hasCatchlight ? 'uniform vec3 catchlightColor, catchlightDirection; uniform float catchlightPower, catchlightStrength;' : ''}
+         ${lighting}`,
+      );
+
+      if (hasAO) {
+        shader.vertexShader =
+          `attribute vec3 vertexAO; varying float vVertexAO;\n${shader.vertexShader}`.replace(
+            '#include <color_vertex>',
+            '#include <color_vertex>\nvVertexAO = vertexAO.r;',
+          );
+        shader.fragmentShader =
+          `varying float vVertexAO; uniform float softAO;\n${shader.fragmentShader}`.replace(
+            '#include <aomap_fragment>',
+            `#include <aomap_fragment>
+             float bakedAO = mix(1.0, saturate(vVertexAO), softAO);
+             reflectedLight.directDiffuse *= bakedAO;
+             reflectedLight.indirectDiffuse *= bakedAO;
+             reflectedLight.indirectSpecular *= bakedAO;`,
+          );
+      }
+      // Colors and lighting are linear here. Three handles tone mapping and sRGB output.
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `${
+          hasRim
+            ? `
+          float rim = pow(1.0 - saturate(dot(normal, geometryViewDir)), softRimPower);
+          outgoingLight += rim * softRimStrength * softAccents * softRimColor *
+            sqrt(diffuseColor.rgb) ${hasAO ? '* bakedAO' : ''};
+        `
+            : ''
+        }
+        ${
+          hasCatchlight
+            ? `
+          float catchlight = pow(saturate(dot(normal, catchlightDirection)), catchlightPower);
+          outgoingLight += catchlight * catchlightStrength * softAccents * catchlightColor;
+        `
+            : ''
+        }
+        #include <opaque_fragment>`,
+      );
+    };
+    return material;
+  }
+
+  const cache = new Map<
+    MeshStandardMaterial,
+    Map<string, MeshStandardMaterial>
+  >();
+
+  return {
+    apply(root: Object3D, role: 'character' | 'room') {
+      root.traverseVisible((node) => {
+        if (!(node instanceof Mesh)) return;
+        const { geometry } = node;
+        // GLTFLoader lowercases custom semantics and maps COLOR_0 to color.
+        const ao =
+          geometry.getAttribute('_ao') ??
+          geometry.getAttribute('_AO') ??
+          geometry.getAttribute('AO') ??
+          geometry.getAttribute('color');
+        if (ao) geometry.setAttribute('vertexAO', ao);
+        const eyeMesh =
+          /eye/i.test(node.name) && !/eyebrow|eyelid|eyelash/i.test(node.name);
+        const replace = (source: Material) => {
+          if (!(source instanceof MeshStandardMaterial)) return source;
+          const profile =
+            source.name.toLowerCase() === 'baby_eye' ||
+            (role === 'character' && eyeMesh)
+              ? 'eye'
+              : role;
+          const key = `${profile}:${Boolean(ao)}`;
+          let variants = cache.get(source);
+          if (!variants) {
+            variants = new Map();
+            cache.set(source, variants);
+          }
+          let material = variants.get(key);
+          if (!material) {
+            material = convert(source, profile, Boolean(ao));
+            variants.set(key, material);
+          }
+          return material;
+        };
+        node.material = Array.isArray(node.material)
+          ? node.material.map(replace)
+          : replace(node.material);
+      });
+    },
+    update(daylight: number) {
+      accents.value =
+        RENDER.lighting.night.accents +
+        (RENDER.lighting.day.accents - RENDER.lighting.night.accents) *
+          daylight;
+      for (const material of eyes) {
+        material.envMapIntensity =
+          eye.nightReflection +
+          (eye.dayReflection - eye.nightReflection) * daylight;
+      }
+    },
+  };
+}
