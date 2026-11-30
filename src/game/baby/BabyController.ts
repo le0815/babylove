@@ -165,9 +165,12 @@ export class BabyController {
     return true;
   }
 
+  headPoint(out: Vector3): Vector3 {
+    return this.head.localToWorld(out.applyQuaternion(this.basis));
+  }
+
   gazeOrigin(out: Vector3): Vector3 {
-    out.set(0, look.headCenter, 0).applyQuaternion(this.basis);
-    return this.head.localToWorld(out);
+    return this.headPoint(out.set(0, look.headCenter, 0));
   }
 
   update(

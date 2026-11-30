@@ -89,6 +89,12 @@ function createAtlas() {
   return texture;
 }
 
+export interface ParticleStyle {
+  radius?: number;
+  speed?: number;
+  size?: number;
+}
+
 interface Particle {
   kind: ParticleKind;
   tile: number;
@@ -96,6 +102,7 @@ interface Particle {
   velocity: Vector3;
   age: number;
   lifetime: number;
+  size: number;
 }
 
 export class Particles {
@@ -163,7 +170,16 @@ export class Particles {
     this.mesh.renderOrder = 1;
   }
 
-  emit(kind: ParticleKind, worldPos: Vector3, count: number) {
+  get count() {
+    return this.active.length;
+  }
+
+  emit(
+    kind: ParticleKind,
+    worldPos: Vector3,
+    count: number,
+    { radius = 0, speed: speedScale = 1, size = 1 }: ParticleStyle = {},
+  ) {
     if (!Object.hasOwn(kinds, kind)) return;
     const { speed, spread, lifetime } = kinds[kind];
     const tile = tiles.indexOf(kind);
@@ -171,14 +187,22 @@ export class Particles {
     for (let index = 0; index < amount; index++) {
       const direction = Math.random() * 2 * Math.PI;
       const lateralSpeed = Math.sqrt(Math.random()) * spread;
+      const origin = worldPos.clone();
+      if (radius > 0)
+        origin.add(
+          new Vector3()
+            .randomDirection()
+            .multiplyScalar(radius * Math.cbrt(Math.random())),
+        );
       this.active.push({
         kind,
         tile,
-        origin: worldPos.clone(),
+        origin,
+        size,
         velocity: new Vector3(
-          Math.cos(direction) * lateralSpeed,
-          MathUtils.randFloat(speed[0], speed[1]),
-          Math.sin(direction) * lateralSpeed,
+          Math.cos(direction) * lateralSpeed * speedScale,
+          MathUtils.randFloat(speed[0], speed[1]) * speedScale,
+          Math.sin(direction) * lateralSpeed * speedScale,
         ),
         age: 0,
         lifetime: MathUtils.randFloat(lifetime[0], lifetime[1]),
@@ -203,7 +227,7 @@ export class Particles {
       );
       this.appearance.setXYZ(
         count,
-        config.size * particleScale(progress, config),
+        particle.size * config.size * particleScale(progress, config),
         particleOpacity(progress, config),
         tile,
       );

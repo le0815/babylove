@@ -57,6 +57,17 @@ export const RENDER = {
     tileSize: 64,
     tilePadding: 4,
     debugCount: 8,
+    reactions: {
+      laugh: { kind: 'sparkle', count: [3, 5], style: { radius: 0.065 } },
+      giggle: { kind: 'heart', count: [2, 4], style: { size: 0.76 } },
+      pet: { kind: 'heart', count: 1, intervalMs: 400, limit: 5 },
+      soothe: { kind: 'heart', count: [1, 1], style: { speed: 0.55 } },
+      kick: { kind: 'sparkle', count: [2, 2], style: { size: 0.8 } },
+      cry: { kind: 'tear', countPerEye: 1, intervalMs: 360 },
+      sleep: { kind: 'zzz', count: 1, intervalMs: 3400, initialDelayMs: 950 },
+    },
+    eyeOffset: [0.043, 0.088, 0.095],
+    surfaceLift: 0.034,
     kinds: {
       heart: {
         color: '#ff8faf',
@@ -85,8 +96,8 @@ export const RENDER = {
       tear: {
         color: '#85c1f2',
         lifetime: [0.35, 0.56],
-        speed: [0.06, 0.16],
-        spread: 0.19,
+        speed: [-0.12, -0.04],
+        spread: 0.075,
         gravity: -1.65,
         size: 0.05,
         scale: [0.78, 1, 0.68],
@@ -107,6 +118,13 @@ export const RENDER = {
         fadeOut: 0.56,
       },
     },
+  },
+  reactionCamera: {
+    enabled: true,
+    strength: { laugh: 0.018, giggle: 0.012 },
+    stiffness: 240,
+    damping: 25,
+    settleThreshold: 0.0001,
   },
   lighting: {
     transitionMs: 1000,
