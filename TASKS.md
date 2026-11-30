@@ -14,7 +14,7 @@ Công cụ 3D: Blender 5.3 chạy bằng script (ART_3D §13). Làm việc trự
 - [done] [DEV] T3.0 Khung three.js + Vite: `#stage` 9:16 + overlay `#ui`; overlay debug `?debug=1` (fps, draw call, tam giác).
 - [done] [DEV] T3.1 InputRouter + `core/gesture.ts` (tap/hold/swipe/stroke/drag/spam) + test; chuyển `config/layout.ts` sang `config/ui.ts`.
 - [done] [ART] A3.0 Blockout bé sơ sinh (trai) có xương chuẩn + morph `blink`, `smile`, `cry`; blockout Phòng ngủ có `cam_main`, `anchor_baby`, `hit_lamp`. Dựng bằng script Blender trong `assets/3d/scripts/` (ART_3D §13.1), kèm ảnh duyệt.
-- [done] [DEV] T3.2 Nạp blockout qua manifest v2; chạm đầu/bụng → `laugh`/`giggle`; đèn ngủ bật/tắt; đo fps trên Android thật (chưa đo: chưa có máy; desktop SwiftShader 6 draw call, 25k tam giác).
+- [done] [DEV] T3.2 Nạp blockout qua manifest v2; chạm đầu/bụng → `laugh`/`giggle`; đèn ngủ bật/tắt; đo fps trên Android thật: Galaxy S25 FE (SM-S731B, Exynos 2400, Android 17, Chrome), bản build production, tier medium, DPR 1.5, render 576×1024 → **60 fps** ổn định, 6 draw call, 25k tam giác; chạm đầu/bụng/đèn/spam đều đúng (2026-11-30).
 - [done] [DEV] Pipeline tài nguyên: manifest v2, `npm run assets:3d` (meshopt; KTX2 chờ cài `toktx`), test hợp đồng `.glb`
 - [review] [LEAD] Gửi ảnh + link chơi thử để chủ dự án duyệt phong cách và hiệu năng.
 
