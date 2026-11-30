@@ -1,0 +1,133 @@
+// Names and model budgets from ART_3D §§3–6, 8, 10. Blockout scope from TASKS.md A3.0.
+export const assetFilePatterns = {
+  baby: /^char_baby_(boy|girl)_[a-z0-9]+(?:_[a-z0-9]+)*\.glb$/,
+  room: /^room_[a-z0-9]+(?:_[a-z0-9]+)*\.glb$/,
+  items: /^items_[a-z0-9]+(?:_[a-z0-9]+)*\.glb$/,
+  props: /^props_[a-z0-9]+(?:_[a-z0-9]+)*\.glb$/,
+};
+
+export type AssetType = keyof typeof assetFilePatterns;
+
+export const babyBones = [
+  'root',
+  'hips',
+  'spine',
+  'chest',
+  'neck',
+  'head',
+  'jaw',
+  'shoulder_L',
+  'upperarm_L',
+  'forearm_L',
+  'hand_L',
+  'finger_L',
+  'thumb_L',
+  'shoulder_R',
+  'upperarm_R',
+  'forearm_R',
+  'hand_R',
+  'finger_R',
+  'thumb_R',
+  'thigh_L',
+  'shin_L',
+  'foot_L',
+  'thigh_R',
+  'shin_R',
+  'foot_R',
+];
+
+export const babyMorphs = {
+  required: ['blink', 'smile', 'cry'],
+  later: [
+    'eyes_happy',
+    'eyes_sleepy',
+    'eyes_closed',
+    'smile_open',
+    'frown',
+    'pout',
+    'mouth_open',
+    'mouth_suck',
+    'chew',
+    'brows_sad',
+  ],
+};
+
+export const babyClips = {
+  required: [],
+  later: [
+    'idle',
+    'yawn',
+    'look_around',
+    'wave_arms',
+    'laugh',
+    'giggle',
+    'cry',
+    'eat',
+    'refuse',
+    'sleep',
+    'sleep_stir',
+    'wake',
+    'pet',
+    'bath',
+    'soothe',
+    'hungry',
+    'sick',
+    'celebrate',
+    'scared',
+    'pose_bassinet',
+    'pose_tub',
+    'pose_changing',
+    'pose_highchair',
+    'pose_playmat',
+    'pose_held',
+  ],
+};
+
+export const assetNodes = {
+  baby: {
+    required: [
+      'mouth',
+      'hand_L_grip',
+      'hand_R_grip',
+      'head_top',
+      'belly_center',
+      'hit_head',
+      'hit_cheek_L',
+      'hit_cheek_R',
+      'hit_chest',
+      'hit_belly',
+      'hit_hand_L',
+      'hit_hand_R',
+      'hit_foot_L',
+      'hit_foot_R',
+    ],
+  },
+  room: {
+    required: ['cam_main', 'anchor_baby'],
+    later: ['anchor_tray', 'window_main'],
+  },
+  items: { required: [] },
+  props: { required: [] },
+};
+
+export const roomNodes = new Map<
+  string,
+  { required: readonly string[]; later?: readonly string[] }
+>([
+  ['bedroom', { required: ['hit_lamp'], later: ['anchor_lamp'] }],
+  ['bathroom', { required: ['cam_changing', 'anchor_shower', 'hit_shower'] }],
+  ['kitchen', { required: ['hit_fridge'] }],
+  ['playroom', { required: ['hit_toy_shelf'] }],
+  ['medicine', { required: ['hit_medicine_cabinet'] }],
+]);
+
+export const assetBudgets = {
+  baby: { triangles: 12_000, bones: 40, morphs: 24, bytes: 1_500_000 },
+  room: { triangles: 40_000, bytes: 1_500_000 },
+  items: { trianglesPerObject: 1_500, bytes: 1_000_000 },
+  props: { trianglesPerObject: 3_000 },
+};
+
+export const adultHandBudget = { triangles: 2_000, bones: 6 };
+export const babyColliderTriangleBudget = 64;
+export const meshVertexBudget = 65_535;
