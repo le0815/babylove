@@ -296,9 +296,14 @@ def parent_to_bone(ob, arm, bone, world_loc):
     ob.matrix_world = Matrix.Translation(world_loc)
 
 
-def add_empties_and_hits(arm, B, parts, joints):
+def add_empties_and_hits(arm, B, parts, joints, shift):
+    """Empties + hit_* colliders. Literal coordinates below are in design space (before the
+    recentre in main()), so they go through D() / hp(); points derived from the already
+    shifted HEAD_C / joints are used as they are."""
     sc = bpy.context.scene
     made = []
+    D = lambda v: Vector(v) + shift
+    hp = lambda x, y, lift=0.0: head_point(x, y + shift.y, lift)
 
     def empty(name, bone, loc, size=0.015):
         e = bpy.data.objects.new(name, None)
@@ -309,12 +314,12 @@ def add_empties_and_hits(arm, B, parts, joints):
         made.append(e)
         return e
 
-    mouth_c, f = head_point(0.0, 0.346, 0.006)
+    mouth_c, f = hp(0.0, 0.346, 0.006)
     empty("mouth", "head", mouth_c)
     for side in ("L", "R"):
         empty("hand_%s_grip" % side, "hand_" + side, joints[side]["hand"] + Vector((0, 0, 0.02)))
     empty("head_top", "head", HEAD_C + Vector((0, HEAD_R.y + 0.03, 0.05)))
-    empty("belly_center", "spine", Vector((0, 0.215, TORSO_R[2] + 0.002)))
+    empty("belly_center", "spine", D((0, 0.215, TORSO_R[2] + 0.002)))
 
     def hit(name, bone, loc, radii):
         h = C.lowpoly_sphere(name, loc, radii)
@@ -323,13 +328,13 @@ def add_empties_and_hits(arm, B, parts, joints):
 
     hit("hit_head", "head", HEAD_C + Vector((0, 0.02, 0)), (0.115, 0.095, 0.10))
     for s, side in ((1, "L"), (-1, "R")):
-        c, f = head_point(s * 0.070, 0.362, 0.0)
+        c, f = hp(s * 0.070, 0.362, 0.0)
         hit("hit_cheek_" + side, "head", c, (0.028, 0.024, 0.02))
         hit("hit_hand_" + side, "hand_" + side, joints[side]["hand"], (0.038, 0.038, 0.034))
         hit("hit_foot_" + side, "foot_" + side, joints[side]["an"] + Vector((0, -0.004, 0.022)),
             (0.034, 0.032, 0.046))
-    hit("hit_chest", "chest", Vector((0, 0.275, 0.02)), (0.085, 0.04, 0.06))
-    hit("hit_belly", "spine", Vector((0, 0.195, 0.025)), (0.08, 0.045, 0.055))
+    hit("hit_chest", "chest", D((0, 0.275, 0.02)), (0.085, 0.04, 0.06))
+    hit("hit_belly", "spine", D((0, 0.195, 0.025)), (0.08, 0.045, 0.055))
     return made
 
 
@@ -414,7 +419,7 @@ def main():
     mod.object = arm
     morphs = add_shape_keys(body, parts)
     # TORSO_R z used for belly empty -> account for shift
-    extras = add_empties_and_hits(arm, B, {k: v for k, v in parts.items()}, joints)
+    extras = add_empties_and_hits(arm, B, {k: v for k, v in parts.items()}, joints, shift)
     clips = add_idle_clip(arm)
     arm["asset"] = NAME
     body["skin"] = "baby"
@@ -445,6 +450,24 @@ def main():
                 "hit_hand_R", "hit_foot_L", "hit_foot_R"]
     assert sorted(req_hits) == sorted(hit_tris)
     assert abs(length - 0.50) < 0.02, length
+    # placement targets, checked on the re-imported glb (world space, Blender Z-up, rest pose):
+    # each hit_* / empty must sit on the body part it stands for (bone head/tail midpoint or
+    # the mesh part it covers). The pre-fix export missed these by ~0.28 m.
+    mid = lambda bn: (B[bn][0] + B[bn][1]) / 2
+    targets = [
+        ("hit_head", mid("head"), 0.03), ("hit_chest", mid("chest"), 0.03),
+        ("hit_belly", mid("spine"), 0.05),
+        ("mouth", parts["mouth"]["center"], 0.01),
+        ("belly_center", parts["torso"]["center"] + Vector((0, 0, TORSO_R[2])), 0.015),
+    ]
+    for side in "LR":
+        targets += [("hit_cheek_" + side, parts["cheek_" + side]["center"], 0.01),
+                    ("hit_hand_" + side, mid("hand_" + side), 0.01),
+                    ("hit_foot_" + side, mid("foot_" + side), 0.01)]
+    assert sorted(t[0] for t in targets if t[0].startswith("hit_")) == sorted(req_hits)
+    # and every exported hit_* / empty must land where it was authored (export round-trip, 1 mm)
+    bpy.context.view_layer.update()
+    targets += [(o.name, o.matrix_world.translation.copy(), 0.001) for o in extras]
 
     blend = os.path.join(paths["src"], NAME + ".blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
@@ -465,6 +488,8 @@ def main():
     ])
     if previews:
         render_previews(sc, arm, body, paths["previews"])
+    rows = C.check_glb_points(glb, targets)
+    C.report(NAME + " glb collider/empty check", rows)
 
 
 def render_previews(sc, arm, body, out):

@@ -358,6 +358,39 @@ def glb_stats(path):
     }
 
 
+def world_bbox_centre(ob):
+    """Centre of the world-space axis-aligned bounding box of ob (origin for empties)."""
+    if ob.type != "MESH":
+        return ob.matrix_world.translation.copy()
+    pts = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+    return Vector([(min(p[i] for p in pts) + max(p[i] for p in pts)) / 2 for i in range(3)])
+
+
+def check_glb_points(path, targets):
+    """Re-import the exported .glb into an empty scene and assert that each named node sits
+    at its target. targets = [(name, target world point in Blender Z-up metres, tolerance)].
+    Meshes are measured by their world-space bbox centre, empties by their origin; armatures
+    are measured in rest pose. Wipes the current scene. Returns report rows."""
+    reset_scene()
+    bpy.ops.import_scene.gltf(filepath=path)
+    for ob in bpy.context.scene.objects:
+        if ob.type == "ARMATURE":
+            ob.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    by_name = {ob.name: ob for ob in bpy.context.scene.objects}
+    rows, bad = [], []
+    for name, target, tol in targets:
+        assert name in by_name, "missing node in re-imported glb: " + name
+        got = world_bbox_centre(by_name[name])
+        err = (got - Vector(target)).length
+        rows.append((name, "err %.4f m (tol %.3f)  at (%.3f, %.3f, %.3f)" % ((err, tol) + tuple(got))))
+        if err > tol:
+            bad.append("%s off by %.4f m (tol %.3f): got %s, want %s" % (name, err, tol,
+                                                                        tuple(got), tuple(target)))
+    assert not bad, "glb placement check failed:\n  " + "\n  ".join(bad)
+    return rows
+
+
 def report(title, rows):
     print("\n==== %s ====" % title)
     for k, v in rows:

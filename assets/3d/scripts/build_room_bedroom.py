@@ -194,9 +194,11 @@ def build_lamp(mat, glow, base):
     shade.parent = lamp
     shade.location = (0, 0, 0.29)
     shade["toggle"] = "lamp"
-    hit = C.lowpoly_sphere("hit_lamp", (bx, by, bz + 0.24), (0.23, 0.23, 0.29))
+    # collider centred on the shade, in lamp-local space (identity parent inverse): the old
+    # world-space location + matrix_parent_inverse used a stale lamp.matrix_world (identity,
+    # no depsgraph update yet), so the lamp translation ended up applied twice
+    hit = C.lowpoly_sphere("hit_lamp", shade.location, (0.23, 0.23, 0.29))
     hit.parent = lamp
-    hit.matrix_parent_inverse = lamp.matrix_world.inverted()
     return lamp, shade, hit
 
 
@@ -265,6 +267,10 @@ def main():
     assert 35 <= vf <= 40, vf
     for n in ("cam_main", "anchor_baby", "anchor_tray", "window_main", "lamp", "hit_lamp"):
         assert n in sc.objects, n
+    bpy.context.view_layer.update()
+    # hit_* placement targets, checked on the re-imported glb (world space, Blender Z-up)
+    hit_targets = [("hit_lamp", shade.matrix_world.translation.copy(), 0.005),
+                   ("hit_lamp", hit.matrix_world.translation.copy(), 0.001)]  # export round-trip
 
     blend = os.path.join(paths["src"], NAME + ".blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
@@ -283,6 +289,7 @@ def main():
     ])
     if previews:
         render_previews(sc, cam, paths["previews"])
+    C.report(NAME + " glb collider check", C.check_glb_points(glb, hit_targets))
 
 
 def render_previews(sc, cam, out):

@@ -11,7 +11,6 @@ import {
   PointLight,
   RedFormat,
   Scene,
-  Vector3,
   MathUtils,
 } from 'three';
 import type { Object3D } from 'three';
@@ -153,21 +152,6 @@ export async function loadBedroom() {
   const babyColliders = registerColliders(baby.scene);
   const lampCollider = roomColliders.get('hit_lamp');
   if (!lampCollider) throw new Error('Bedroom requires hit_lamp');
-  // The blockout export applied the lamp translation twice to its collider.
-  lampCollider.position.copy(shade.position);
-
-  const correction = new Vector3(...RENDER.babyColliderCorrection);
-  for (const name of ['hit_chest', 'hit_belly', 'hit_cheek_L', 'hit_cheek_R']) {
-    const collider = babyColliders.get(name);
-    if (!collider?.parent) continue;
-    const center = baby.scene.worldToLocal(
-      collider.getWorldPosition(new Vector3()),
-    );
-    center.add(correction);
-    collider.position.copy(
-      collider.parent.worldToLocal(baby.scene.localToWorld(center)),
-    );
-  }
 
   applyToonMaterials(scene);
   if (!(shade.material instanceof MeshToonMaterial))
