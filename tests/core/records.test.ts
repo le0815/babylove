@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { newGame, validName } from '../../src/core/newGame';
 import { updateRecords } from '../../src/core/records';
-import { parse } from '../../src/core/save';
+import { load, parse, save } from '../../src/core/save';
 it('validates names and creates fresh state', () => {
   expect(validName('')).toBe(false);
   expect(validName('   ')).toBe(false);
@@ -19,8 +19,11 @@ it('migrates creation time and keeps maxima', () => {
   expect(
     updateRecords(
       { bestLevel: 8, longestDays: 1 },
-      { ...s, progress: { ...s.progress, level: 4 } },
-      100 + 2 * 86400000,
+      {
+        ...s,
+        savedAt: 100 + 2 * 86400000,
+        progress: { ...s.progress, level: 4 },
+      },
     ),
   ).toEqual({ bestLevel: 8, longestDays: 2 });
 });
@@ -41,7 +44,10 @@ it('persists records separately and handles corrupt or unavailable storage', asy
   map.set(RECORDS_KEY, '{');
   expect(readRecords(storage).bestLevel).toBe(0);
   const game = newGame('boy', 'An', 0);
-  expect(saveRecords(storage, game, 86400000)).toEqual({
+  save(storage, game, 86400000);
+  const loaded = load(storage, 4 * 86400000)!;
+  expect(loaded.absent).toBe(true);
+  expect(saveRecords(storage, loaded.data)).toEqual({
     bestLevel: 1,
     longestDays: 1,
   });
@@ -55,5 +61,5 @@ it('persists records separately and handles corrupt or unavailable storage', asy
       throw Error();
     },
   };
-  expect(saveRecords(broken, game, 0).bestLevel).toBe(1);
+  expect(saveRecords(broken, game).bestLevel).toBe(1);
 });

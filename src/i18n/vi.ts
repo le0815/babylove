@@ -12,6 +12,7 @@ const strings = {
   name: 'Tên bé',
   start: 'Bắt đầu',
   gameOverTitle: 'Kết thúc',
+  gameOverAbsence: 'Bé đã chờ bạn hơn 1 ngày…',
   gameOverText: GAME_OVER_TEXT,
   restart: 'Bắt đầu lại',
   bestLevel: 'Level cao nhất',

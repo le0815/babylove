@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { initialProgress } from '../../src/core/progression';
 import { SAVE } from '../../src/config/save';
 import { STATS } from '../../src/config/stats';
-import { createBaby, tick } from '../../src/core/babyState';
+import { createBaby, isGameOver, tick } from '../../src/core/babyState';
 import {
+  comeBackBefore,
   hasSave,
   load,
   migrations,
@@ -95,19 +96,60 @@ describe('save', () => {
       ),
     ).toBe(false);
   });
-  it('saves and applies offline time, capped and protected from clock rollback', () => {
+  it('applies normal offline catch-up through exactly 24 hours', () => {
     const s = storage();
     expect(load(s, 0)).toBeNull();
     expect(save(s, data, 0)).toBe(true);
     expect(hasSave(s)).toBe(true);
-    for (const hours of [2, 100]) {
+    for (const hours of [2, 24]) {
       const now = hours * STATS.millisecondsPerHour;
       expect(load(s, now)).toEqual({
         data: { ...data, baby: tick(data.baby, now, { offline: true }) },
-        offlineHours: Math.min(hours, STATS.offlineMaxHours),
+        offlineHours: hours,
+        absent: false,
       });
     }
-    expect(load(s, -1)).toEqual({ data, offlineHours: 0 });
+  });
+  it.each([
+    { asleep: false, sick: null },
+    { asleep: true, sick: null },
+    { asleep: false, sick: 'fever' },
+  ] as const)('resets every stat after 24 hours for %o', (condition) => {
+    const s = storage();
+    const savedAt = 2 * STATS.millisecondsPerHour;
+    const saved = { ...data, savedAt, baby: { ...data.baby, ...condition } };
+    save(s, saved, savedAt);
+    const loaded = load(s, savedAt + 24 * STATS.millisecondsPerHour + 1)!;
+    expect(loaded).toEqual({
+      data: {
+        ...saved,
+        baby: {
+          ...saved.baby,
+          health: 0,
+          immunity: 0,
+          mood: 0,
+          fullness: 0,
+          hygiene: 0,
+          energy: 0,
+        },
+      },
+      offlineHours: 24 + 1 / STATS.millisecondsPerHour,
+      absent: true,
+    });
+    expect(isGameOver(loaded.data.baby)).toBe(true);
+  });
+  it('applies no offline penalty when the clock rolls back', () => {
+    const s = storage();
+    const saved = { ...data, savedAt: STATS.millisecondsPerHour };
+    save(s, saved, saved.savedAt);
+    expect(load(s, saved.savedAt - 1)).toEqual({
+      data: saved,
+      offlineHours: 0,
+      absent: false,
+    });
+  });
+  it('returns the comeback deadline 24 hours after the save', () => {
+    expect(comeBackBefore(1234)).toBe(1234 + 24 * STATS.millisecondsPerHour);
   });
 });
 it('autosaves on interval, hidden and pagehide, and stops', () => {

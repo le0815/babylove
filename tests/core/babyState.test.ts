@@ -14,11 +14,11 @@ describe('baby state', () => {
     expect(next.health).toBeCloseTo(82);
     expect(baby.fullness).toBe(80);
   });
-  it('caps offline time and floors all stats', () => {
+  it('simulates offline time beyond 72 hours and floors all stats', () => {
     const baby = { ...createBaby(0), sick: 'cold' as const };
     const a = tick(baby, 72 * hour, { offline: true });
     const b = tick(baby, 100 * hour, { offline: true });
-    expect({ ...b, lastTickAt: a.lastTickAt }).toEqual(a);
+    expect(b.immunity).toBeLessThan(a.immunity);
     for (const key of [
       'health',
       'immunity',
@@ -27,8 +27,8 @@ describe('baby state', () => {
       'hygiene',
       'energy',
     ] as const)
-      expect(a[key]).toBeGreaterThanOrEqual(10);
-    expect(isGameOver(a)).toBe(false);
+      expect(b[key]).toBeGreaterThanOrEqual(10);
+    expect(isGameOver(b)).toBe(false);
   });
   it('preserves values already below the offline floor', () => {
     const baby = { ...createBaby(0), health: 5, fullness: 3, energy: 0 };

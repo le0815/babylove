@@ -2,7 +2,7 @@ import { initialProgress, type ProgressState } from './progression';
 import { initialInventory, type Inventory } from './inventory';
 import { SAVE } from '../config/save';
 import { STATS } from '../config/stats';
-import { tick, type BabyState } from './babyState';
+import { clearStats, tick, type BabyState } from './babyState';
 
 export interface Storage {
   getItem(key: string): string | null;
@@ -114,10 +114,16 @@ export function parse(raw: string | null): SaveData | null {
     return null;
   }
 }
+const absenceResetMs = STATS.absenceResetHours * STATS.millisecondsPerHour;
+
+export function comeBackBefore(savedAt: number): number {
+  return savedAt + absenceResetMs;
+}
+
 export function load(
   storage: Storage,
   now: number,
-): { data: SaveData; offlineHours: number } | null {
+): { data: SaveData; offlineHours: number; absent: boolean } | null {
   try {
     const raw = storage.getItem(SAVE.key);
     const data = parse(raw);
@@ -125,15 +131,21 @@ export function load(
       if (raw !== null) storage.setItem(SAVE.backupKey, raw);
       return null;
     }
-    const offlineHours = Math.min(
-      STATS.offlineMaxHours,
-      Math.max(0, (now - data.savedAt) / STATS.millisecondsPerHour),
-    );
+    const lastSeenAt = data.savedAt;
+    const elapsed = Math.max(0, now - lastSeenAt);
+    const offlineHours = elapsed / STATS.millisecondsPerHour;
+    if (elapsed > absenceResetMs) {
+      return {
+        data: { ...data, baby: clearStats(data.baby) },
+        offlineHours,
+        absent: true,
+      };
+    }
     return {
       data: {
         ...data,
         baby:
-          now < data.savedAt
+          now < lastSeenAt
             ? data.baby
             : tick(data.baby, now, {
                 offline: true,
@@ -141,6 +153,7 @@ export function load(
               }),
       },
       offlineHours,
+      absent: false,
     };
   } catch {
     return null;
