@@ -22,6 +22,7 @@ export function createPlaceholderScene(): Scene {
     new SphereGeometry(shape.radius, shape.segments, shape.rings),
     new MeshLambertMaterial({ color: shape.color }),
   );
+  roundedShape.name = shape.name;
   roundedShape.position.y = shape.height;
 
   const sky = new HemisphereLight(

@@ -1,4 +1,4 @@
-import { LAYOUT } from '../config/layout';
+import { LAYOUT } from '../config/ui';
 import { STATS } from '../config/stats';
 import type { BabyState } from './babyState';
 export function interaction(state: BabyState, spam: boolean): BabyState {
