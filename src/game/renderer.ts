@@ -1,4 +1,4 @@
-import { NoToneMapping, SRGBColorSpace, WebGLRenderer } from 'three';
+import { NeutralToneMapping, SRGBColorSpace, WebGLRenderer } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { RENDER } from '../config/render';
 import { clampDpr } from '../core/display';
@@ -9,7 +9,8 @@ export function createRenderer(stage: HTMLElement, canvas: HTMLCanvasElement) {
   const tier =
     deviceMemory !== undefined && deviceMemory <= RENDER.lowMemoryGb
       ? low
-      : matchMedia(RENDER.coarsePointerQuery).matches
+      : matchMedia(RENDER.coarsePointerQuery).matches &&
+          (deviceMemory ?? 0) < RENDER.highMemoryGb
         ? medium
         : high;
   const renderer = new WebGLRenderer({
@@ -19,7 +20,8 @@ export function createRenderer(stage: HTMLElement, canvas: HTMLCanvasElement) {
     powerPreference: 'high-performance',
   });
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = NoToneMapping;
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.toneMappingExposure = RENDER.exposure;
   renderer.setClearColor(RENDER.clearColor);
 
   let camera: PerspectiveCamera | undefined;
@@ -44,6 +46,7 @@ export function createRenderer(stage: HTMLElement, canvas: HTMLCanvasElement) {
 
   return {
     renderer,
+    maxParticles: tier.maxParticles,
     setCamera(nextCamera: PerspectiveCamera) {
       camera = nextCamera;
       resize();

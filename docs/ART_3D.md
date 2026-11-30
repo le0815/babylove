@@ -6,9 +6,9 @@
 ## 1. Phong cách
 - **Chibi 3D kiểu đồ chơi vinyl/đất nặn:** khối tròn mềm, ít cạnh sắc, bề mặt mịn, không chi tiết vi mô (lỗ chân lông, nếp vải nhỏ).
 - **Giữ bản sắc mẫu A (2D):** mắt tròn to, má hồng, mặt nhìn thẳng; bé gái: tóc mái lượn sóng, 2 túm buộc nơ, nơ hồng đỉnh đầu, mi cong, váy xoè viền ren; bé trai: như mẫu A. Ảnh chuẩn: `assets/previews/char_baby_*_newborn_idle_happy_x4.gif`.
-- **Toon shading:** 3–4 dải sáng rõ (không chuyển màu mượt kiểu PBR), bóng ngả về màu ấm/tím của bảng màu thay vì xám; rim light ấm mảnh ở viền nhân vật.
+- **3D mềm (chủ dự án chốt 2026-11-30, thay cho toon 3–4 dải):** đổ bóng mượt kiểu "wrap lighting", phía tối ngả ấm/tím theo bảng màu thay vì xám; **rim light** mềm quanh viền nhân vật; **mắt bóng** (nhãn cầu riêng, đốm phản chiếu); AO mềm nướng vào vertex colour `AO`; **bóng tiếp xúc giả** (blob) dưới bé. Mục tiêu chất lượng: ngang game thú ảo hàng đầu (tham khảo kỹ thuật: docs/REFERENCE_MTT_VISUALS.md) nhưng nhân vật/hình ảnh hoàn toàn của Baby Love.
 - **Màu:** lấy từ `assets/palette.hex` (32 màu pastel). Màu nền texture (base color) **chỉ dùng màu trong bảng**; dải sáng/tối do shader tạo. Mỗi vật liệu ≤ 3 màu chính.
-- **Viền:** nếu dùng, viền là **màu đậm cùng tông** với vùng bên trong, dày 1,5–2,5 mm ở tỉ lệ bé (đặt trong shader inverted hull) — **không viền đen** (giữ quy tắc cũ).
+- **Viền:** không dùng viền (đổi 2026-11-30). Nếu sau này cần viền cho đạo cụ nhỏ, viền phải **cùng tông đậm**, không đen.
 - **Không:** phong cách hiện thực, da người chân thực, ánh kim loại PBR mạnh, máu, kim tiêm nhọn, hình ảnh gây sợ.
 
 ## 2. Tỉ lệ và kích thước
@@ -16,7 +16,7 @@
 
 | Giai đoạn | Chiều cao tư thế chuẩn | Tỉ lệ đầu/cơ thể | Tư thế chuẩn khi dựng (bind pose) |
 |---|---|---|---|
-| Sơ sinh `newborn` | 0,50 m | 1 : 2 | nằm ngửa thẳng, tay chữ A 30°, chân hơi co |
+| Sơ sinh `newborn` | 0,50 m | 1 : 2 | ngồi thẳng chữ A, mặt về −Y (đổi 2026-11-30); tư thế ngồi ghế rung = clip `pose_bouncer`, nằm nôi = `pose_bassinet` |
 | Nhũ nhi `infant` | 0,65 m | 1 : 2,3 | đứng chữ A (tư thế ngồi là clip `pose_*`, không dựng sẵn) |
 | Mầm non `toddler` | 0,85 m | 1 : 2,6 | đứng chữ A |
 
@@ -117,12 +117,12 @@ Tên clip = key hoạt ảnh trong GDD §9 (`snake_case`), mỗi clip một NLA 
 - **Base color atlas** 1024² cho bé (mặt, thân, tóc, trang phục); vùng mặt chiếm ≥ 25% atlas.
 - **Lớp bẩn:** texture xám 512² (mask) cho 3 mức bẩn, shader trộn theo Vệ sinh (GDD §8.3.4).
 - **Má đỏ ốm:** mask vùng má trong cùng texture bẩn (kênh khác).
-- **Gradient toon:** 4×1 px, đặt ở `assets/3d/src/toon_ramp.png`.
-- Không dùng normal map cho bé (toon không cần); phòng có thể có AO nướng vào lightmap.
+- **Đổ bóng:** do shader 3D mềm trong three.js (không còn gradient toon). AO nướng vào vertex colour `AO` (bé và phòng).
+- Không dùng normal map cho bé; mắt dùng vật liệu riêng `baby_eye` (bóng).
 - Xuất texture PNG sRGB; pipeline chuyển sang KTX2 (ETC1S) tự động.
 
 ## 8. Phòng
-- Mỗi phòng một `.blend` → `room_<key>.glb`. Kích thước sàn nhìn thấy ~3 × 3 m.
+- Mỗi phòng một `.blend` → `room_<key>.glb`. Camera ưu tiên khuôn mặt bé: bé ~45% chiều cao khung (không còn yêu cầu thấy ~3 × 3 m sàn). Phòng ngủ có ghế rung (`anchor_baby`) và nôi (`anchor_bassinet`, camera ngủ `cam_sleep` tuỳ chọn).
 - Bắt buộc có: `cam_main` (camera, FOV dọc 35–40°), `anchor_baby`, `anchor_tray`, các `anchor_*`/`hit_*` của đạo cụ (`hit_lamp`, `hit_shower`, `hit_fridge`, `hit_toy_shelf`, `hit_medicine_cabinet`), cửa sổ `window_main` (để hiện thời tiết sự kiện).
 - Phòng tắm thêm `cam_changing` (bàn thay tã). Phòng ngủ thêm lightmap đêm.
 - Bố cục phải để trống vùng HUD trên (0–13% chiều cao khung) và khay + nav dưới (78–100%) — không đặt chi tiết quan trọng ở đó.

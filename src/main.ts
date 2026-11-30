@@ -15,6 +15,7 @@ import { BabyController } from './game/baby/BabyController';
 import { loadBedroom } from './game/Bedroom';
 import { InputRouter, type RoutedGesture } from './game/InputRouter';
 import { startGameLoop } from './game/GameLoop';
+import type { ParticleKind } from './game/fx/Particles';
 import { createRenderer } from './game/renderer';
 import { t } from './i18n/vi';
 import { createRenderDebug } from './ui/renderDebug';
@@ -30,6 +31,7 @@ declare global {
       readonly reaction: Reaction | null;
       readonly reactionPath: ReactionPath | null;
       readonly lampOn: boolean;
+      emit(kind: ParticleKind): void;
       screenPointOf(name: string): { x: number; y: number } | null;
     };
   }
@@ -40,7 +42,10 @@ const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const ui = document.querySelector<HTMLElement>('#ui');
 if (!stage || !canvas || !ui) throw new Error('Stage, canvas, or UI missing');
 
-const { renderer, setCamera, syncDpr } = createRenderer(stage, canvas);
+const { renderer, setCamera, syncDpr, maxParticles } = createRenderer(
+  stage,
+  canvas,
+);
 let active:
   | {
       bedroom: Awaited<ReturnType<typeof loadBedroom>>;
@@ -88,6 +93,17 @@ if (import.meta.env.DEV) {
     get lampOn() {
       return getLampOn();
     },
+    emit(kind) {
+      const bedroom = active?.bedroom;
+      const headTop = bedroom?.baby.scene.getObjectByName('head_top');
+      if (headTop) {
+        bedroom?.particles.emit(
+          kind,
+          headTop.getWorldPosition(new Vector3()),
+          RENDER.particles.debugCount,
+        );
+      }
+    },
     screenPointOf(name) {
       const bedroom = active?.bedroom;
       const node = bedroom?.scene.getObjectByName(name);
@@ -105,7 +121,7 @@ if (import.meta.env.DEV) {
   };
 }
 
-void loadBedroom()
+void loadBedroom(renderer, maxParticles)
   .then((bedroom) => {
     const baby = new BabyController(bedroom.baby, performance.now());
     let touches = emptyTouches;
@@ -189,6 +205,8 @@ startGameLoop(
         finger !== null,
       );
       bedroom.lighting.update(deltaMs);
+      bedroom.shadow.update();
+      bedroom.particles.update(deltaMs);
       renderer.render(bedroom.scene, bedroom.camera);
     } else {
       renderer.clear();
