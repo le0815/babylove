@@ -1,0 +1,98 @@
+import { expect, test } from 'vitest';
+import { assetNodes, babyBones, babyMorphs } from '../../src/config/assets';
+import { checkAsset, type AssetSummary } from '../../src/core/assetCheck';
+
+const empty: AssetSummary = {
+  nodes: [],
+  bones: [],
+  morphs: [],
+  clips: [],
+  meshes: [],
+  bytes: 0,
+};
+
+test('validates newborn names and budgets, including individual hit zones', () => {
+  const baby = {
+    ...empty,
+    nodes: assetNodes.baby.required,
+    bones: babyBones,
+    morphs: babyMorphs.required,
+  };
+  expect(checkAsset('char_baby_girl_newborn.glb', baby)).toEqual([]);
+
+  const issues = checkAsset('char_baby_girl_newborn.glb', {
+    ...baby,
+    nodes: [],
+    bones: Array.from({ length: 41 }, (_, index) => `bone_${index}`),
+    morphs: Array.from({ length: 25 }, (_, index) => `morph_${index}`),
+    meshes: [
+      { name: 'hit_head', triangles: 65, vertices: 100 },
+      { name: 'body', triangles: 12_000, vertices: 65_536 },
+    ],
+    bytes: 1_500_001,
+  });
+  expect(issues).toEqual([
+    expect.stringContaining('Missing nodes: mouth,'),
+    expect.stringContaining('Missing bones: root,'),
+    'Missing morphs: blink, smile, cry',
+    'Bones: 41 exceeds 40',
+    'Morphs: 25 exceeds 24',
+    'GLB bytes: 1500001 exceeds 1500000',
+    'Triangles: 12065 exceeds 12000',
+    'hit_head triangles: 65 exceeds 64',
+    'body vertices: 65536 exceeds 65535',
+  ]);
+});
+
+test('checks room-specific nodes', () => {
+  expect(
+    checkAsset('room_bedroom.glb', {
+      ...empty,
+      nodes: ['cam_main', 'anchor_baby'],
+    }),
+  ).toEqual(['Missing room nodes: hit_lamp']);
+  expect(
+    checkAsset('room_bedroom.glb', {
+      ...empty,
+      nodes: ['cam_main', 'anchor_baby', 'hit_lamp'],
+    }),
+  ).toEqual([]);
+  expect(
+    checkAsset('room_other.glb', {
+      ...empty,
+      nodes: ['cam_main', 'anchor_baby'],
+    }),
+  ).toEqual([]);
+});
+
+test('checks per-object budgets for grouped items and props', () => {
+  const item = { name: 'bottle', triangles: 1500, vertices: 3000 };
+  expect(
+    checkAsset('items_newborn.glb', { ...empty, meshes: [item, item] }),
+  ).toEqual([]);
+  expect(
+    checkAsset('items_newborn.glb', {
+      ...empty,
+      meshes: [{ ...item, triangles: 1501 }],
+    }),
+  ).toEqual(['bottle triangles: 1501 exceeds 1500']);
+  expect(
+    checkAsset('props_group.glb', {
+      ...empty,
+      meshes: [{ ...item, triangles: 3001 }],
+    }),
+  ).toEqual(['bottle triangles: 3001 exceeds 3000']);
+  expect(
+    checkAsset('props_adult_hand.glb', {
+      ...empty,
+      meshes: [{ ...item, triangles: 2001 }],
+      bones: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+    }),
+  ).toEqual(['Triangles: 2001 exceeds 2000', 'Bones: 7 exceeds 6']);
+});
+
+test('rejects filenames outside the asset naming convention', () => {
+  expect(checkAsset('baby.glb', empty)).toEqual([
+    'Unrecognized GLB filename: baby.glb',
+  ]);
+});

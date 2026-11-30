@@ -2,7 +2,7 @@ node_modules
 dist
 playwright-report
 test-results
-assets
-public
+/assets
+/public
 package-lock.json
 *.md

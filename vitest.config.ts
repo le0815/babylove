@@ -5,6 +5,7 @@ export default defineConfig({
     coverage: {
       include: ['src/core/**'],
       reporter: ['text'],
+      reportOnFailure: true,
       thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 },
     },
   },

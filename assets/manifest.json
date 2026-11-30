@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "assets": [
+    {
+      "key": "char_baby_boy_newborn",
+      "file": "/assets/3d/char_baby_boy_newborn.glb",
+      "type": "glb",
+      "preload": true
+    },
+    {
+      "key": "room_bedroom",
+      "file": "/assets/3d/room_bedroom.glb",
+      "type": "glb",
+      "room": "bedroom",
+      "preload": true
+    }
+  ]
+}
