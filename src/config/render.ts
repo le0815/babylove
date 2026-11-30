@@ -56,8 +56,6 @@ export const RENDER = {
       cry: { priority: 2, durationMs: 2000, morph: 1, angle: 0.09, cycles: 7 },
     },
   },
-  // These blockout colliders retained pre-recentered Blender coordinates.
-  babyColliderCorrection: [0, 0.07, 0.27690453],
   debug: {
     queryKey: 'debug',
     enabledValue: '1',
