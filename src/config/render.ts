@@ -35,27 +35,6 @@ export const RENDER = {
     glowColor: 0xffbe55,
     lampRange: 2,
   },
-  babyAnimation: {
-    blendMs: 150,
-    blink: { minIntervalMs: 2000, maxIntervalMs: 6000, durationMs: 160 },
-    reactions: {
-      laugh: {
-        priority: 1,
-        durationMs: 1500,
-        morph: 1,
-        angle: 0.11,
-        cycles: 3,
-      },
-      giggle: {
-        priority: 1,
-        durationMs: 1500,
-        morph: 0.72,
-        angle: 0.065,
-        cycles: 4,
-      },
-      cry: { priority: 2, durationMs: 2000, morph: 1, angle: 0.09, cycles: 7 },
-    },
-  },
   debug: {
     queryKey: 'debug',
     enabledValue: '1',

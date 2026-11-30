@@ -59,6 +59,19 @@ export function advanceGestureTime(state: GestureState, t: number): Update {
   };
 }
 
+export function activeStroke(state: GestureState): Gesture | undefined {
+  const active = state.active;
+  if (
+    !active ||
+    active.phase !== 'tracking' ||
+    active.pathDistance < LAYOUT.strokeMinDistance ||
+    active.pathDistance >=
+      LAYOUT.strokeMaxSpeed * (active.last.t - active.start.t)
+  )
+    return undefined;
+  return { ...active.last, start: active.start, type: 'stroke' };
+}
+
 // The caller marks a down sample as draggable when it starts on an item.
 export function classifyGesture(
   state: GestureState,
@@ -144,11 +157,9 @@ export function classifyGesture(
     return { state: { taps }, gestures };
   }
 
-  if (
-    next.pathDistance >= LAYOUT.strokeMinDistance &&
-    next.pathDistance < LAYOUT.strokeMaxSpeed * duration
-  ) {
-    gestures.push({ ...event, type: 'stroke' });
+  const stroke = activeStroke(timed.state);
+  if (stroke) {
+    gestures.push(stroke);
   } else if (
     displacement >=
       Math.max(LAYOUT.swipeMinDistance, LAYOUT.swipeMinSpeed * duration) &&
