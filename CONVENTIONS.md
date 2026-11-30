@@ -3,38 +3,37 @@
 Owner: LEAD. Technical questions are decided here; gameplay questions go to the project owner via LEAD.
 
 ## Workflow
-- Repo: local git at `~/cloudfly/work/Personal/babylove` (no remote yet). **Never edit the main checkout.**
-- One branch + one worktree per task: `git worktree add -b <type>/<slug> worktrees/<slug> main`.
+- Repo: local git at `~/cloudfly/work/Personal/babylove` (no remote yet). **All work happens directly in this folder** (owner, 2026-11-30): no separate clone, no worktrees.
+- One branch per task in this checkout, created from `main`: `git checkout -b <type>/<slug> main`.
 - Branch types: `feat/`, `fix/`, `art/`, `docs/`, `chore/`.
 - Commits: Conventional Commits in English (`feat: add stat decay system`). Small, focused.
-- "Done" = report to LEAD in the task thread with: branch, commit, `npm run build` + `npm test` output summary, and screenshot(s) at 360×640 and a desktop window. LEAD reviews and merges into `main`; nobody else merges.
-- Unclear requirement → stop and ask in the channel. Quality over speed.
+- "Done" = report to LEAD with: branch, commit, `npm run build` + `npm test` output summary, and screenshot(s) at 360×640 and a desktop window. LEAD reviews and merges into `main`; nobody else merges.
+- Unclear requirement → stop and ask LEAD. Quality over speed.
 
 ## Stack
-> **Approved change (owner, 2026-11-30):** rendering moves from Phaser 2D pixel art to three.js 3D + HTML/CSS UI. Until M3D-1 lands, the 2D rules below stay in force for the existing `src/scenes/` only; no new 2D work. 3D rules: see **3D renderer** at the end of this file.
-
-- Phaser 3 (latest 3.x) + TypeScript (`strict: true`) + Vite. Tests: Vitest. Lint: ESLint + Prettier (2 spaces, single quotes, semicolons).
-- Scripts: `npm run dev`, `npm run build` (tsc --noEmit + vite build), `npm test`, `npm run lint`.
+- three.js + TypeScript (`strict: true`) + Vite; UI in plain HTML/CSS. Tests: Vitest. Lint: ESLint + Prettier (2 spaces, single quotes, semicolons). Details under **3D renderer** below.
+- Scripts: `npm run dev`, `npm run build` (tsc --noEmit + vite build), `npm test`, `npm run lint`, `npm run coverage`.
 - Node 20+.
 
 ## Directory layout
 ```
 src/
-  main.ts            # Phaser game config + boot
-  config/            # ALL gameplay numbers (stats, items, events, levels, economy)
-  core/              # pure TS game logic, no Phaser imports (state, decay, leveling, events, save)
-  scenes/            # Phaser scenes: Boot, Preload, Title, CreateBaby, Room scenes, Shop, GameOver
-  ui/                # reusable Phaser UI components (StatBar, Button, CoinCounter)
+  main.ts            # entry: renderer, UI, game loop
+  config/            # ALL gameplay numbers (stats, items, events, levels, economy) + render.ts / ui.ts
+  core/              # pure TS game logic, no three.js / DOM imports (state, decay, leveling, events, save)
+  game/              # three.js: loop, rooms, baby controller, interactions, fx, asset loader
+  ui/                # HTML/CSS UI components (HUD, nav, tray, shop, dialogs)
   i18n/vi.ts         # all user-facing strings (Vietnamese)
 tests/               # Vitest, mirrors src/core
-public/assets/       # runtime assets (copied from assets/ exports)
-assets/              # art source of truth: palette.hex, manifest.json, sprites/, tiles/, ui/, mockups/
+public/assets/3d/    # optimized runtime .glb / .ktx2
+assets/              # art source of truth: palette.hex, manifest.json, 3d/ (Blender scripts + sources)
+docs/                # TECH_3D.md, ART_3D.md, playtest notes
 ```
 
 ## Code rules
 - **No gameplay magic numbers** outside `src/config/`. Rates, prices, thresholds, durations, probabilities → config.
 - `src/core/` is pure and deterministic: time and RNG are injected (`now: number`, `rng: () => number`) so logic is unit-testable. Every core module has tests.
-- Scenes only render and forward input; they call core functions and read state.
+- `src/game/` and `src/ui/` only render and forward input; they call core functions and read state.
 - No user-facing string literals in code; use `t('key')` from `src/i18n`.
 - Item / event / stat / animation keys are `snake_case` and must match GDD.md and `assets/manifest.json`.
 - Save: single `localStorage` key `babylove.save`, JSON with `version: number`; add a migration when the shape changes.
@@ -47,28 +46,9 @@ assets/              # art source of truth: palette.hex, manifest.json, sprites/
 - `asleep` is kept as-is across offline time (no auto sleep/wake).
 - **Absence reset (owner, 2026-11-30, GDD §3.2):** elapsed = `now - lastSeenAt`. If elapsed > `STATS.absenceResetHours` (24) → set every stat to 0 and go straight to game over; no catch-up, no floor, no event. If elapsed ≤ 24 h → normal offline catch-up (replaces the 72 h cap). If `now < lastSeenAt` → elapsed = 0.
 
-## Display (2D, legacy after M3D-1)
-- Base resolution **360×640** portrait. `pixelArt: true`, `roundPixels: true`, `antialias: false`.
-- Integer scaling only: scale = `max(1, floor(min(winW/360, winH/640)))`, canvas centered; leftover space filled by a page background (CSS). No landscape layout.
-- Touch targets ≥ 44 px on the real screen.
-
-## Assets (2D, legacy after M3D-1)
-- One palette: `assets/palette.hex` (32 colors). Every pixel must be a palette color; no semi-transparent alpha (alpha 0 or 255 only).
-- Sizes: baby **160×160** per frame; tiles 16×16; items 16×16 (optional 32×32 "held" variant); UI icons 16×16.
-- Outline: dark same-hue color, never black.
-- PNG, transparent background. Spritesheets: horizontal strip, frames equal size, no padding.
-- File names: `<category>_<subject>_<action>.png`, e.g. `char_baby_boy_newborn_idle_happy.png`, `item_milk_bottle.png`, `tile_floor_wood.png`, `ui_icon_health.png`.
-- Room backgrounds: `bg_<room>[_night].png`, 360×640, opaque, one frame; HUD band y 0–88 and nav band y 552–640 kept plain. Baby sprite anchor in rooms: (180, 500), origin bottom-center.
-- Room nav buttons: `ui_btn_room_<room>.png`, 48×48, 2 frames (normal, pressed), icon baked in.
-- `assets/manifest.json` lists every asset: `{ "key", "file", "frameWidth", "frameHeight", "frames", "fps" }`. Code loads assets **only** via the manifest.
-- Previews for review: ×4 nearest-neighbor, under `assets/previews/` (not shipped).
-- Until real art exists, DEV uses placeholder rectangles with the same key and size.
-
 ## Dev environment
-- Approved by project owner 2026-11-28 (option a). Source of truth and merges: the repo at `~/cloudfly/work/Personal/babylove` (`main`).
-- Code tasks (anything needing `npm install`, build, tests, browser): work in a **local clone** (DEV: `~/dev/babylove`), branch from `origin/main`, push the task branch back to the cloudfly repo for review.
-- Never install `node_modules` or run npm on `~/cloudfly` (rclone FUSE mount: I/O errors and hangs).
-- Docs/art tasks (no npm) may use worktrees under `~/cloudfly/work/Personal/babylove/worktrees/`.
+- Source of truth and merges: `main` in `~/cloudfly/work/Personal/babylove`. Code, art and docs tasks all run here (owner, 2026-11-30; replaces the 2026-11-28 local-clone setup).
+- This folder is an rclone FUSE mount: `npm install` and git operations are slower here; if node_modules I/O errors come back, report to LEAD instead of switching folders on your own.
 - 3D tooling (owner, 2026-11-30): Blender 5.3 via flatpak, driven headless by Python scripts in `assets/3d/scripts/` (`flatpak run org.blender.Blender -b --factory-startup -P <script> -- --out <dir>`). Scripts are the source of truth for models; render/export to a local temp dir first, then copy into the repo. Details: `docs/ART_3D.md` §13.1. Environment check: `docs/TECH_3D.md` §14.
 - Any change to where or how the team works (folders, repos, tooling, environment) must be approved by the project owner first.
 
@@ -83,7 +63,7 @@ Full design: `docs/TECH_3D.md` (tech) and `docs/ART_3D.md` (art). Rules that eve
 ### Layering
 - `src/core/` stays pure: no `three`, no DOM imports. New pure modules (`gesture.ts`, `animState.ts`, `bathCoverage.ts`) live there with tests (coverage rule unchanged).
 - `src/game/` owns three.js objects; it calls core, never mutates save data directly.
-- Render/UI numbers (FOV, fades, gesture thresholds, particle caps, quality tiers) go in `src/config/render.ts` and `src/config/ui.ts`. `src/config/layout.ts` is retired with Phaser.
+- Render/UI numbers (FOV, fades, gesture thresholds, particle caps, quality tiers) go in `src/config/render.ts` and `src/config/ui.ts`. `src/config/layout.ts` (interaction thresholds) moves into `ui.ts` in T3.1.
 
 ### Display
 - Stage is 9:16 portrait, centered; leftover space is CSS background. Continuous scaling (no integer scaling).

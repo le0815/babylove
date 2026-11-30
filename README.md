@@ -2,8 +2,7 @@
 
 A cute baby-raising web game in the style of a virtual pet (Vietnamese UI).
 
-- **Current build:** 2D pixel art (Phaser 3 + TypeScript + Vite).
-- **Planned (GDD v2.0, approved 2026-11-30):** 3D in the browser with three.js (WebGL 2) + HTML/CSS UI, reusing the existing pure game logic in `src/core/`.
+3D in the browser with three.js (WebGL 2) + HTML/CSS UI, built on the pure game logic in `src/core/` (GDD v2.x).
 
 ## Documents
 - [GDD.md](GDD.md) — game design (v2.x: 3D, core care interactions, 24 h absence reset)
@@ -13,6 +12,3 @@ A cute baby-raising web game in the style of a virtual pet (Vietnamese UI).
 - [CONVENTIONS.md](CONVENTIONS.md) — workflow and code/asset rules
 - [TASKS.md](TASKS.md) — task board
 
-## Browser smoke tests
-
-Run `npm run smoke`. To use an installed Chrome instead of Playwright's browser, set `CHROME_PATH`, for example `CHROME_PATH=/usr/bin/google-chrome npm run smoke`.

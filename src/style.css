@@ -11,7 +11,9 @@ body {
   justify-content: center;
   overflow: hidden;
 }
-canvas {
-  display: block;
-  image-rendering: pixelated;
+#stage {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 9 / 16;
+  max-width: 100%;
 }

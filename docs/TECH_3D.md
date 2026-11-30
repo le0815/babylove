@@ -78,7 +78,7 @@ src/
 public/assets/3d/        # .glb, .ktx2 đã tối ưu (sinh từ assets/3d/)
 assets/3d/               # nguồn: .blend, texture gốc (Git LFS nếu > 10 MB)
 ```
-`src/scenes/` (Phaser) bị xoá ở cuối M3D-1, cùng dependency `phaser`.
+Phaser, `src/scenes/` và toàn bộ asset 2D đã được gỡ (2026-11-30, chủ dự án yêu cầu dọn trước khi làm 3D).
 
 ## 4. Render
 - **Renderer:** `WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false })`; khử răng cưa bằng render ở DPR cao (≤ 2) thay vì MSAA trên máy yếu; MSAA 4× chỉ ở mức chất lượng Cao.
@@ -183,9 +183,9 @@ Blender (.blend, assets/3d/src)
 | Thiết bị | thủ công | ít nhất: Android tầm trung (vd Samsung A-series), Android yếu 3–4 GB RAM, iPhone (Safari) |
 
 ## 12. Kế hoạch chuyển đổi
-1. **M3D-0 (spike, ~1 tuần):** thêm `three` vào dependency, `src/game/` tối thiểu song song với Phaser sau cờ `?renderer=3d`. Bé blockout + Phòng ngủ blockout, tap đầu/bụng, đèn ngủ. Đo fps + kích thước bundle trên điện thoại thật. Kết quả: ảnh + link cho chủ dự án duyệt phong cách và hiệu năng.
-2. **M3D-1:** làm từng phòng (Ngủ → Bếp → Tắm), HUD HTML, cửa hàng, màn chào/tạo bé/thua. Mỗi tính năng xong thì smoke test 3D tương ứng thay smoke Phaser.
-3. **Cắt Phaser:** khi 3D đạt toàn bộ phạm vi M1 → xoá `src/scenes/`, `phaser`, asset 2D khỏi `public/` (nguồn 2D giữ trong `assets/legacy-2d/` để tham khảo).
+1. **M3D-0 (spike, ~1 tuần):** thêm `three` vào dependency, `src/game/` tối thiểu. Bé blockout + Phòng ngủ blockout, tap đầu/bụng, đèn ngủ. Đo fps + kích thước bundle trên điện thoại thật. Kết quả: ảnh + link cho chủ dự án duyệt phong cách và hiệu năng.
+2. **M3D-1:** làm từng phòng (Ngủ → Bếp → Tắm), HUD HTML, cửa hàng, màn chào/tạo bé/thua. Mỗi tính năng xong thì thêm smoke test 3D tương ứng.
+3. **Cắt Phaser:** đã làm sớm (2026-11-30) — xoá `src/scenes/`, `phaser`, asset 2D và smoke 2D; lịch sử bản 2D vẫn còn trong git.
 4. Save không đổi (GDD §14) → người chơi bản 2D vào bản 3D bình thường.
 
 ## 13. Rủi ro
@@ -202,8 +202,8 @@ Blender (.blend, assets/3d/src)
 | Hạng mục | Trạng thái | Ghi chú |
 |---|---|---|
 | Blender | ✅ 5.3 (flatpak `org.blender.Blender`, quyền đọc ghi toàn máy) | chạy không giao diện đã thử: dựng mesh + shape key + xương, xuất `.glb`, render EEVEE ra PNG. Lệnh: ART_3D §13.1 |
-| Node / npm | ✅ Node 26.13, npm 12.2 | chỉ chạy trong clone `~/dev/babylove`, không chạy trên `~/cloudfly` |
-| Clone DEV `~/dev/babylove` | ⚠️ đang ở nhánh `chore/scaffold`, chậm `origin/main` 47 commit | trước T3.0: `git fetch` rồi tạo nhánh task từ `origin/main` |
+| Node / npm | ✅ Node 26.13, npm 12.2 | chạy trực tiếp trong repo |
+| Thư mục làm việc | ✅ trực tiếp trong repo `~/cloudfly/work/Personal/babylove` (chủ dự án chốt 2026-11-30) | không dùng clone/worktree riêng nữa |
 | `three`, `@gltf-transform/cli` | ⏳ chưa cài | thêm vào `package.json` trong T3.0 (ghim phiên bản) |
 | Chrome cho Playwright | ✅ `/usr/bin/google-chrome` | chưa có trình duyệt riêng của Playwright (`~/.cache/ms-playwright`); dùng `channel: 'chrome'` hoặc `npx playwright install chromium` ở T3.11 |
 | ffmpeg | ✅ | ghép ảnh duyệt, quay vòng turntable → mp4/gif. Không có ImageMagick (không bắt buộc) |
