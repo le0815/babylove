@@ -164,7 +164,7 @@ Tên clip = key hoạt ảnh trong GDD §9 (`snake_case`), mỗi clip một NLA 
 - Script Python trong `assets/3d/scripts/` là **nguồn gốc** của mô hình: chạy lại script phải ra cùng `.blend` + `.glb` + ảnh duyệt. Sửa mô hình = sửa script, không sửa tay file `.blend`.
 - Mỗi script in ra số đỉnh, tam giác, xương, morph, clip và `assert` theo ngân sách §3.
 - Engine render ảnh duyệt: EEVEE (`BLENDER_EEVEE` trong 5.x). Ảnh toon xem trước dùng Shader to RGB + color ramp và viền inverted hull; vật liệu khi xuất `.glb` là Principled đơn giản (shader toon thật nằm trong three.js).
-- Khi render hoặc ghi file lớn, ghi ra thư mục tạm cục bộ trước rồi chép vào repo (ổ `~/cloudfly` là FUSE, dễ lỗi I/O).
+- Render và xuất file thẳng vào worktree của task (ổ cục bộ, không còn FUSE).
 
 ### 13.2 Các cách đã cân nhắc
 | Cách | Ai thao tác | Hợp với | Giới hạn |

@@ -46,7 +46,7 @@ npx vitest run -t "name of test"           # by test name
 
 ## Workflow rules (from CONVENTIONS.md)
 
-- One branch per task, created from `main` (`feat/ fix/ art/ docs/ chore/`). No worktrees and no separate clones. Commit messages are Conventional Commits in English. Only LEAD merges.
+- Team: LEAD = Claude (main session), DEV = Codex (via the `codex:codex-rescue` subagent), ART = Claude subagent for Blender. One worktree per task at `../babylove-wt/<slug>` on a `feat/ fix/ art/ docs/ chore/` branch from `main`; members never merge. Remote is `github` (private GitHub repo); `origin` is the obsolete cloudfly folder. Commit messages are Conventional Commits in English. Only LEAD merges.
 - A task is "done" when it is reported with the branch, the commit, the `npm run build` and `npm test` results, and screenshots at 360×640 and desktop size.
 - For an unclear gameplay requirement, stop and ask instead of guessing. Changes to the environment or tooling need the owner's approval.
 - 3D assets: Blender 5.3 (flatpak), run headless from scripts in `assets/3d/scripts/`; the scripts are the source of truth. Optimize with `@gltf-transform` (meshopt + KTX2). **Never Draco**, because it breaks morph targets. Code loads assets only through `assets/manifest.json`.

@@ -203,7 +203,7 @@ Blender (.blend, assets/3d/src)
 |---|---|---|
 | Blender | ✅ 5.3 (flatpak `org.blender.Blender`, quyền đọc ghi toàn máy) | chạy không giao diện đã thử: dựng mesh + shape key + xương, xuất `.glb`, render EEVEE ra PNG. Lệnh: ART_3D §13.1 |
 | Node / npm | ✅ Node 26.13, npm 12.2 | chạy trực tiếp trong repo |
-| Thư mục làm việc | ✅ trực tiếp trong repo `~/cloudfly/work/Personal/babylove` (chủ dự án chốt 2026-11-30) | không dùng clone/worktree riêng nữa |
+| Thư mục làm việc | ✅ repo `~/Documents/babylove`, remote GitHub private `le0815/babylove` (chủ dự án chốt 2026-11-30) | mỗi task một worktree trong `~/Documents/babylove-wt/` (CONVENTIONS §Workflow) |
 | `three`, `@gltf-transform/cli` | ⏳ chưa cài | thêm vào `package.json` trong T3.0 (ghim phiên bản) |
 | Chrome cho Playwright | ✅ `/usr/bin/google-chrome` | chưa có trình duyệt riêng của Playwright (`~/.cache/ms-playwright`); dùng `channel: 'chrome'` hoặc `npx playwright install chromium` ở T3.11 |
 | ffmpeg | ✅ | ghép ảnh duyệt, quay vòng turntable → mp4/gif. Không có ImageMagick (không bắt buộc) |
