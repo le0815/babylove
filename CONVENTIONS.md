@@ -3,8 +3,9 @@
 Owner: LEAD. Technical questions are decided here; gameplay questions go to the project owner via LEAD.
 
 ## Workflow
-- Repo: local git at `~/cloudfly/work/Personal/babylove` (no remote yet). **All work happens directly in this folder** (owner, 2026-11-30): no separate clone, no worktrees.
-- One branch per task in this checkout, created from `main`: `git checkout -b <type>/<slug> main`.
+- Repo: `~/Documents/babylove`, remote `github` = private GitHub repo `le0815/babylove` (owner, 2026-11-30; replaces the `~/cloudfly` folder). `origin` still points at the old cloudfly folder and is no longer pushed to.
+- Team (owner, 2026-11-30): LEAD = Claude (main session: assigns, reviews, merges, reports); DEV = Codex (code tasks); ART = Claude subagent (Blender script tasks).
+- One worktree + branch per task, created by LEAD from `main`: `git worktree add ../babylove-wt/<slug> -b <type>/<slug> main`. Members work only in their worktree and never merge or push `main`. DEV and ART may run in parallel (one task each at a time).
 - Branch types: `feat/`, `fix/`, `art/`, `docs/`, `chore/`.
 - Commits: Conventional Commits in English (`feat: add stat decay system`). Small, focused.
 - "Done" = report to LEAD with: branch, commit, `npm run build` + `npm test` output summary, and screenshot(s) at 360×640 and a desktop window. LEAD reviews and merges into `main`; nobody else merges.
@@ -47,8 +48,8 @@ docs/                # TECH_3D.md, ART_3D.md, playtest notes
 - **Absence reset (owner, 2026-11-30, GDD §3.2):** elapsed = `now - lastSeenAt`. If elapsed > `STATS.absenceResetHours` (24) → set every stat to 0 and go straight to game over; no catch-up, no floor, no event. If elapsed ≤ 24 h → normal offline catch-up (replaces the 72 h cap). If `now < lastSeenAt` → elapsed = 0.
 
 ## Dev environment
-- Source of truth and merges: `main` in `~/cloudfly/work/Personal/babylove`. Code, art and docs tasks all run here (owner, 2026-11-30; replaces the 2026-11-28 local-clone setup).
-- This folder is an rclone FUSE mount: `npm install` and git operations are slower here; if node_modules I/O errors come back, report to LEAD instead of switching folders on your own.
+- Source of truth and merges: `main` in `~/Documents/babylove`, pushed to `github`. LEAD merges task branches with `--no-ff`, pushes, then removes the worktree. Owner reviews at the end of each milestone.
+- Each worktree needs its own `npm install`.
 - 3D tooling (owner, 2026-11-30): Blender 5.3 via flatpak, driven headless by Python scripts in `assets/3d/scripts/` (`flatpak run org.blender.Blender -b --factory-startup -P <script> -- --out <dir>`). Scripts are the source of truth for models; render/export to a local temp dir first, then copy into the repo. Details: `docs/ART_3D.md` §13.1. Environment check: `docs/TECH_3D.md` §14.
 - Any change to where or how the team works (folders, repos, tooling, environment) must be approved by the project owner first.
 
