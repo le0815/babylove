@@ -26,14 +26,15 @@ Rule: continuous mode — after pushing a task, start the next queued one immedi
 
 ## M3D — Chuyển sang 3D (chủ dự án duyệt 2026-11-30; làm trước M2)
 Thiết kế: GDD.md §8–9, §12, §15 · docs/TECH_3D.md · docs/ART_3D.md · tham khảo: docs/PLAYTEST_MY_TALKING_TOM.md
-Task art phụ thuộc lựa chọn công cụ 3D (ART_3D §13). Các câu GDD §18 còn mở không chặn M3D-0.
+Công cụ 3D: Blender 5.3 chạy bằng script (chủ dự án chốt 2026-11-30, ART_3D §13). Các câu GDD §18 còn mở không chặn M3D-0.
+Kiểm tra môi trường 2026-11-30: xem docs/TECH_3D.md §14. Còn phải làm trước T3.0: đưa clone DEV về `origin/main`; trước T3.2: cắm lại điện thoại Android (adb).
 
 ### M3D-0 — Thử nghiệm (spike)
 - [todo] [DEV] T1.8 Luật vắng mặt > 24 giờ (GDD §3.2) trong `core/babyState`/`core/save` + config `absenceResetHours` + test; màn chào đi thẳng tới màn kết thúc; hiển thị hạn quay lại. Làm được ngay trên bản hiện tại (không phụ thuộc 3D).
 - [review] [LEAD] D3.0 GDD v2.0 + TECH_3D + ART_3D + báo cáo chơi thử (branch docs/gdd-3d).
 - [todo] [DEV] T3.0 three.js + Vite sau cờ `?renderer=3d`, song song Phaser; `#stage` 9:16 + overlay `#ui`; overlay debug (fps, draw call, tam giác).
 - [todo] [DEV] T3.1 InputRouter + `core/gesture.ts` (tap/hold/swipe/stroke/drag/spam) + test.
-- [todo] [PIXEL] A3.0 Blockout bé sơ sinh (trai) có xương chuẩn + morph `blink`, `smile`, `cry`; blockout Phòng ngủ có `cam_main`, `anchor_baby`, `hit_lamp`.
+- [todo] [PIXEL] A3.0 Blockout bé sơ sinh (trai) có xương chuẩn + morph `blink`, `smile`, `cry`; blockout Phòng ngủ có `cam_main`, `anchor_baby`, `hit_lamp`. Dựng bằng script Blender trong `assets/3d/scripts/` (ART_3D §13.1), kèm ảnh duyệt.
 - [todo] [DEV] T3.2 Nạp blockout qua manifest v2; chạm đầu/bụng → `laugh`/`giggle`; đèn ngủ bật/tắt; đo fps trên Android thật.
 - [todo] [LEAD] Gửi ảnh + link chơi thử để chủ dự án duyệt phong cách và hiệu năng.
 

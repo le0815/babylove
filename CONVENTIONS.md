@@ -69,6 +69,7 @@ assets/              # art source of truth: palette.hex, manifest.json, sprites/
 - Code tasks (anything needing `npm install`, build, tests, browser): work in a **local clone** (DEV: `~/dev/babylove`), branch from `origin/main`, push the task branch back to the cloudfly repo for review.
 - Never install `node_modules` or run npm on `~/cloudfly` (rclone FUSE mount: I/O errors and hangs).
 - Docs/art tasks (no npm) may use worktrees under `~/cloudfly/work/Personal/babylove/worktrees/`.
+- 3D tooling (owner, 2026-11-30): Blender 5.3 via flatpak, driven headless by Python scripts in `assets/3d/scripts/` (`flatpak run org.blender.Blender -b --factory-startup -P <script> -- --out <dir>`). Scripts are the source of truth for models; render/export to a local temp dir first, then copy into the repo. Details: `docs/ART_3D.md` §13.1. Environment check: `docs/TECH_3D.md` §14.
 - Any change to where or how the team works (folders, repos, tooling, environment) must be approved by the project owner first.
 
 ## 3D renderer (approved 2026-11-30, GDD v2.0 — applies to `src/game/`, `src/ui/`, `assets/3d/`)

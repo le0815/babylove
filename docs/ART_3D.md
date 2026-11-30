@@ -155,7 +155,18 @@ Tên clip = key hoạt ảnh trong GDD §9 (`snake_case`), mỗi clip một NLA 
 - Thứ tự duyệt: blockout (khối thô, tỉ lệ) → mô hình hoàn chỉnh + màu → rig + morph (ảnh từng biểu cảm) → clip P0.
 - Bé luôn duyệt cùng phòng thực tế (ánh sáng phòng ảnh hưởng toon shading).
 
-## 13. Công cụ làm mô hình (chờ chủ dự án chọn)
+## 13. Công cụ làm mô hình (chủ dự án chốt 2026-11-30: **cách A**)
+> Quyết định: dùng **A (Blender bằng script)** cho mọi tài nguyên, kể cả bé. Chưa dùng B; chỉ xét lại B hoặc D nếu bé dựng bằng script không đạt khi duyệt M3D-0. Biểu cảm mặt bằng texture (đề xuất cuối mục) vẫn chờ duyệt cùng ảnh blockout.
+
+### 13.1 Cách chạy Blender (đã kiểm tra 2026-11-30)
+- Blender **5.3**, cài qua flatpak (`org.blender.Blender`), có quyền đọc ghi toàn máy.
+- Chạy không giao diện: `flatpak run org.blender.Blender -b --factory-startup -P assets/3d/scripts/<tên>.py -- --out <thư mục>`.
+- Script Python trong `assets/3d/scripts/` là **nguồn gốc** của mô hình: chạy lại script phải ra cùng `.blend` + `.glb` + ảnh duyệt. Sửa mô hình = sửa script, không sửa tay file `.blend`.
+- Mỗi script in ra số đỉnh, tam giác, xương, morph, clip và `assert` theo ngân sách §3.
+- Engine render ảnh duyệt: EEVEE (`BLENDER_EEVEE` trong 5.x). Ảnh toon xem trước dùng Shader to RGB + color ramp và viền inverted hull; vật liệu khi xuất `.glb` là Principled đơn giản (shader toon thật nằm trong three.js).
+- Khi render hoặc ghi file lớn, ghi ra thư mục tạm cục bộ trước rồi chép vào repo (ổ `~/cloudfly` là FUSE, dễ lỗi I/O).
+
+### 13.2 Các cách đã cân nhắc
 | Cách | Ai thao tác | Hợp với | Giới hạn |
 |---|---|---|---|
 | **A. Blender chạy bằng script (headless, Python API)** | Claude viết script dựng mesh, xương, trọng số, shape key, vật liệu, xuất `.glb`, render ảnh xem trước để tự kiểm và sửa | blockout, phòng, đạo cụ, vật phẩm, rig + xuất file, ảnh duyệt | bé dựng bằng script trông "đồ chơi khối" — hợp phong cách nhưng khó đạt độ tinh của nghệ sĩ điêu khắc tay |

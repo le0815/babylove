@@ -198,7 +198,18 @@ Blender (.blend, assets/3d/src)
 | Bundle phình (three + loader + basis) | tải chậm | import theo module, tách chunk loader, nén Brotli khi host |
 | Tương thích save | mất tiến độ | không đổi cấu trúc save; test load save v1 trong CI |
 
-## 14. Nguồn tham khảo
+## 14. Môi trường làm việc (kiểm tra 2026-11-30)
+| Hạng mục | Trạng thái | Ghi chú |
+|---|---|---|
+| Blender | ✅ 5.3 (flatpak `org.blender.Blender`, quyền đọc ghi toàn máy) | chạy không giao diện đã thử: dựng mesh + shape key + xương, xuất `.glb`, render EEVEE ra PNG. Lệnh: ART_3D §13.1 |
+| Node / npm | ✅ Node 26.13, npm 12.2 | chỉ chạy trong clone `~/dev/babylove`, không chạy trên `~/cloudfly` |
+| Clone DEV `~/dev/babylove` | ⚠️ đang ở nhánh `chore/scaffold`, chậm `origin/main` 47 commit | trước T3.0: `git fetch` rồi tạo nhánh task từ `origin/main` |
+| `three`, `@gltf-transform/cli` | ⏳ chưa cài | thêm vào `package.json` trong T3.0 (ghim phiên bản) |
+| Chrome cho Playwright | ✅ `/usr/bin/google-chrome` | chưa có trình duyệt riêng của Playwright (`~/.cache/ms-playwright`); dùng `channel: 'chrome'` hoặc `npx playwright install chromium` ở T3.11 |
+| ffmpeg | ✅ | ghép ảnh duyệt, quay vòng turntable → mp4/gif. Không có ImageMagick (không bắt buộc) |
+| Điện thoại Android (adb) | ⚠️ hiện không có thiết bị nào kết nối | cắm lại trước T3.2 để đo fps qua `chrome://inspect` |
+
+## 15. Nguồn tham khảo
 - So sánh three.js / Babylon.js / PlayCanvas 2026 (Utsubo): https://www.utsubo.com/blog/threejs-vs-babylonjs-vs-playcanvas-comparison
 - three.js vs Babylon.js (LogRocket): https://blog.logrocket.com/three-js-vs-babylon-js/
 - three.js WebGPURenderer (manual): https://threejs.org/manual/en/webgpurenderer

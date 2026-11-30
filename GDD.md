@@ -1,6 +1,6 @@
 # Baby Love — Game Design Document
 
-> Trạng thái: **v2.0 — chuyển sang 3D (2026-11-30). Chủ dự án đã duyệt hướng 3D, phong cách, màn tắm, quy tắc thức dậy và cơ chế vắng mặt quá 24 giờ (2026-11-30); lộ trình do LEAD chốt.** Nội dung còn đánh dấu **[ĐỀ XUẤT]** là chưa được duyệt (xem §18); phần còn lại kế thừa từ **v1.0 đã duyệt (2026-11-27)** [buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=b4f4d2db0191806d23dd775d7f1a99c49790c592004762baf4751ce35128a24c].
+> Trạng thái: **v2.0 — chuyển sang 3D (2026-11-30). Chủ dự án đã duyệt hướng 3D, phong cách, màn tắm, quy tắc thức dậy và cơ chế vắng mặt quá 24 giờ và công cụ 3D Blender (2026-11-30); lộ trình do LEAD chốt.** Nội dung còn đánh dấu **[ĐỀ XUẤT]** là chưa được duyệt (xem §18); phần còn lại kế thừa từ **v1.0 đã duyệt (2026-11-27)** [buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=b4f4d2db0191806d23dd775d7f1a99c49790c592004762baf4751ce35128a24c].
 > Mọi con số là giá trị khởi điểm để cân bằng; trong code chúng nằm ở `src/config/`, không hardcode.
 > Nguồn quyết định v1: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=008fad2d7bb2338be42741bea3e64dc72b6d1b363a10f707ff5f523ca0efb05d
 > Tài liệu liên quan: [docs/TECH_3D.md](docs/TECH_3D.md) (kỹ thuật 3D) · [docs/ART_3D.md](docs/ART_3D.md) (mỹ thuật 3D) · [docs/PLAYTEST_MY_TALKING_TOM.md](docs/PLAYTEST_MY_TALKING_TOM.md) (báo cáo chơi thử tham khảo) · [CONVENTIONS.md](CONVENTIONS.md) · [TASKS.md](TASKS.md)
@@ -11,6 +11,7 @@
 | 1.0 | 2026-11-27 | Bản 2D pixel art, Phaser 3 — đã duyệt. |
 | 2.0 | 2026-11-30 | Chuyển sang **3D trên web** (three.js). Viết lại §1 nền tảng/phong cách, §8 phòng & tương tác (chi tiết từng chức năng chính), §9 nhân vật 3D & hoạt ảnh, §12 màn hình & camera, §15 lộ trình. Bổ sung cơ chế học từ chơi thử My Talking Tom. Giữ nguyên chỉ số, vật phẩm, sự kiện, level, kinh tế. |
 | 2.1 | 2026-11-30 | Chủ dự án duyệt: 3D + bỏ pixel art, phong cách toon chibi, màn tắm §8.3.1, quy tắc thức dậy §8.4. Thêm **cơ chế vắng mặt** (§3.2): vắng > 24 giờ → mọi chỉ số về 0 → chơi lại từ đầu. LEAD chốt lộ trình M3D-0 → M3D-1 trước M2. |
+| 2.2 | 2026-11-30 | Chủ dự án chốt công cụ 3D: **Blender chạy bằng script** (đã cài Blender 5.3); AI tạo 3D chưa dùng (§17 mục 9). |
 
 ## 1. Tổng quan
 - **Thể loại:** nuôi thú ảo (virtual pet) kiểu Talking Tom — nuôi **bé** từ sơ sinh.
@@ -398,11 +399,11 @@ Nhại giọng qua micro; tài khoản/đồng bộ đám mây; nạp tiền th�
 6. **(2026-11-30, chủ dự án)** Màn tắm 3 bước bọt cục bộ + vòi sen, Vệ sinh theo độ phủ bọt (§8.3.1).
 7. **(2026-11-30, chủ dự án)** Vắng > 24 giờ → mọi chỉ số về 0 → chơi lại từ đầu (§3.2).
 8. **(2026-11-30, LEAD — chủ dự án uỷ quyền)** Lộ trình: M3D-0 → M3D-1 trước M2 (§15). Lý do: logic lõi M1 đã xong; làm M2 trên Phaser rồi viết lại là lãng phí.
+9. **(2026-11-30, chủ dự án)** Công cụ 3D: **Blender điều khiển bằng script Python** (ART_3D §13, cách A) cho mọi tài nguyên, kể cả bé. Chưa dùng AI tạo 3D từ ảnh (cách B); chỉ xét lại nếu bé dựng bằng script không đạt khi duyệt M3D-0.
 
 ## 18. Câu hỏi còn chờ chủ dự án duyệt
-Đã trả lời 2026-11-30: chuyển 3D, phong cách, màn tắm, quy tắc thức dậy, lộ trình (xem §17).
+Đã trả lời 2026-11-30: chuyển 3D, phong cách, màn tắm, quy tắc thức dậy, lộ trình, công cụ 3D (xem §17).
 1. Thêm **chạm-để-cho-ăn** cạnh kéo thả (§8.2)?
 2. Nút phòng kiêm chỉ báo chỉ số, Sức khoẻ hiển thị riêng (§12)?
 3. Mini-game tốn Năng lượng −5/lượt (§11)?
 4. Các tương tác chạm mới: má, nắm ngón tay, chạm khi ngủ (§8.1); ợ hơi sau bú (§8.2)?
-5. Công cụ làm mô hình 3D (xem docs/ART_3D.md §13).
