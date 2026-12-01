@@ -34,7 +34,7 @@ test('validates newborn names and budgets, including individual hit zones', () =
     morphs: Array.from({ length: 25 }, (_, index) => `morph_${index}`),
     meshes: [
       { name: 'hit_head', triangles: 65, vertices: 100 },
-      { name: 'body', triangles: 12_000, vertices: 65_536 },
+      { name: 'body', triangles: 14_000, vertices: 65_536 },
     ],
     bytes: 1_500_001,
   });
@@ -46,7 +46,7 @@ test('validates newborn names and budgets, including individual hit zones', () =
     'Bones: 41 exceeds 40',
     'Morphs: 25 exceeds 24',
     'GLB bytes: 1500001 exceeds 1500000',
-    'Triangles: 12065 exceeds 12000',
+    'Triangles: 14065 exceeds 14000',
     'hit_head triangles: 65 exceeds 64',
     'body vertices: 65536 exceeds 65535',
   ]);

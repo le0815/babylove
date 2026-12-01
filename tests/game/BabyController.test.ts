@@ -27,6 +27,59 @@ async function load(file: string) {
 }
 
 describe('newborn character with the bedroom camera', () => {
+  it.each([
+    ['clip', 'L', 'R'],
+    ['clip', 'R', 'L'],
+    ['procedural', 'L', 'R'],
+    ['procedural', 'R', 'L'],
+  ] as const)(
+    'grasps with the %s path on side %s',
+    async (path, side, opposite) => {
+      const asset = await load('char_baby_boy_newborn.glb');
+      if (path === 'procedural')
+        asset.animations = asset.animations.filter(
+          ({ name }) => name !== 'grasp',
+        );
+      const baby = new BabyController(asset, 0, () => 0.5);
+      const stats = createBaby(0);
+      const point = new Vector3(0, 1, 1);
+      const update = (delta: number, now: number) =>
+        baby.update(delta, now, stats, point, false);
+      const digits = [
+        'finger_index',
+        'finger_middle',
+        'finger_ring',
+        'finger_pinky',
+        'thumb_tip',
+      ];
+      update(300, 300);
+      const rotations = (hand: 'L' | 'R') =>
+        digits.map(
+          (digit) =>
+            asset.scene.getObjectByName(`${digit}_${hand}`)!.quaternion,
+        );
+      const initial = rotations(side).map((rotation) => rotation.clone());
+      const otherInitial = rotations(opposite).map((rotation) =>
+        rotation.clone(),
+      );
+
+      expect(baby.react('grasp', 300, { zone: `hand_${side}`, point })).toBe(
+        true,
+      );
+      expect(baby.reactionPath).toBe(path);
+      update(0, 300);
+      update(300, 600);
+      for (const [index, rotation] of rotations(side).entries())
+        expect(rotation.angleTo(initial[index])).toBeGreaterThan(0.1);
+      for (const [index, rotation] of rotations(opposite).entries())
+        expect(rotation.angleTo(otherInitial[index])).toBeLessThan(0.01);
+      update(699, 1299);
+      expect(baby.reaction).toBe('grasp');
+      update(1, 1300);
+      expect(baby.reaction).toBeNull();
+    },
+  );
+
   it('exposes the procedural path, applies a spring, and emits world-space contacts', async () => {
     const asset = await load('char_baby_boy_newborn.glb');
     const baby = new BabyController(
