@@ -2,7 +2,12 @@ import { Document } from '@gltf-transform/core';
 import { optimizeDocument } from '../../scripts/assets3d';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { expect, test } from 'vitest';
-import { assetNodes, babyBones, babyMorphs } from '../../src/config/assets';
+import {
+  assetNodes,
+  babyBones,
+  babyClips,
+  babyMorphs,
+} from '../../src/config/assets';
 import { checkAsset } from '../../src/core/assetCheck';
 import { createGlbIO, summarizeGlb } from './glbSummary';
 
@@ -22,6 +27,29 @@ function makeBaby(morphNames: readonly string[]): Document {
 
   for (const name of assetNodes.baby.required)
     skeleton.addChild(document.createNode(name));
+
+  const times = document
+    .createAccessor()
+    .setType('SCALAR')
+    .setArray(new Float32Array([0, 1]))
+    .setBuffer(buffer);
+  const translations = document
+    .createAccessor()
+    .setType('VEC3')
+    .setArray(new Float32Array([0, 0, 0, 0, 0.1, 0]))
+    .setBuffer(buffer);
+  for (const name of babyClips.required) {
+    const sampler = document
+      .createAnimationSampler()
+      .setInput(times)
+      .setOutput(translations);
+    const channel = document
+      .createAnimationChannel()
+      .setSampler(sampler)
+      .setTargetNode(skeleton)
+      .setTargetPath('translation');
+    document.createAnimation(name).addSampler(sampler).addChannel(channel);
+  }
 
   const positions = document
     .createAccessor()
@@ -70,7 +98,7 @@ test.each([
   { label: 'accepts a complete', names: babyMorphs.required, issues: [] },
   {
     label: 'rejects an incomplete',
-    names: ['blink', 'smile'],
+    names: babyMorphs.required.filter((name) => name !== 'cry'),
     issues: ['Missing morphs: cry'],
   },
 ])('$label meshopt-compressed newborn Document', async ({ names, issues }) => {

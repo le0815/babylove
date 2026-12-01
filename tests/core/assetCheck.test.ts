@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest';
-import { assetNodes, babyBones, babyMorphs } from '../../src/config/assets';
+import {
+  assetNodes,
+  babyBones,
+  babyClips,
+  babyMorphs,
+} from '../../src/config/assets';
 import { checkAsset, type AssetSummary } from '../../src/core/assetCheck';
 
 const empty: AssetSummary = {
@@ -17,12 +22,14 @@ test('validates newborn names and budgets, including individual hit zones', () =
     nodes: assetNodes.baby.required,
     bones: babyBones,
     morphs: babyMorphs.required,
+    clips: babyClips.required,
   };
   expect(checkAsset('char_baby_girl_newborn.glb', baby)).toEqual([]);
 
   const issues = checkAsset('char_baby_girl_newborn.glb', {
     ...baby,
     nodes: [],
+    clips: [],
     bones: Array.from({ length: 41 }, (_, index) => `bone_${index}`),
     morphs: Array.from({ length: 25 }, (_, index) => `morph_${index}`),
     meshes: [
@@ -34,7 +41,8 @@ test('validates newborn names and budgets, including individual hit zones', () =
   expect(issues).toEqual([
     expect.stringContaining('Missing nodes: mouth,'),
     expect.stringContaining('Missing bones: root,'),
-    'Missing morphs: blink, smile, cry',
+    expect.stringContaining('Missing morphs: blink, blink_L, blink_R,'),
+    expect.stringContaining('Missing clips: pose_bouncer, idle,'),
     'Bones: 41 exceeds 40',
     'Morphs: 25 exceeds 24',
     'GLB bytes: 1500001 exceeds 1500000',
@@ -50,11 +58,20 @@ test('checks room-specific nodes', () => {
       ...empty,
       nodes: ['cam_main', 'anchor_baby'],
     }),
-  ).toEqual(['Missing room nodes: hit_lamp']);
+  ).toEqual([
+    'Missing room nodes: hit_lamp, anchor_bassinet, cam_sleep, lamp_shade',
+  ]);
   expect(
     checkAsset('room_bedroom.glb', {
       ...empty,
-      nodes: ['cam_main', 'anchor_baby', 'hit_lamp'],
+      nodes: [
+        'cam_main',
+        'anchor_baby',
+        'hit_lamp',
+        'anchor_bassinet',
+        'cam_sleep',
+        'lamp_shade',
+      ],
     }),
   ).toEqual([]);
   expect(

@@ -2,7 +2,6 @@ import { Plane, Raycaster, Vector2, Vector3 } from 'three';
 import type { Camera, Object3D } from 'three';
 import { LAYOUT } from '../config/ui';
 import {
-  activeStroke,
   advanceGestureTime,
   classifyGesture,
   createGestureState,
@@ -13,7 +12,6 @@ export type RoutedGesture = {
   gesture: Gesture;
   target: string | null;
   point: Vector3 | null;
-  live?: boolean;
   directionX?: number;
 };
 
@@ -31,6 +29,12 @@ export class InputRouter {
   private pressHit: ReturnType<InputRouter['hitTest']> | undefined;
   private previousStrokeX = 0;
 
+  private get camera() {
+    return typeof this.getCamera === 'function'
+      ? this.getCamera()
+      : this.getCamera;
+  }
+
   pointerWorldPoint(
     planeOrigin: Vector3,
     offset: number,
@@ -46,9 +50,14 @@ export class InputRouter {
     return this.raycaster.ray.intersectPlane(this.plane, out);
   }
 
+  pointerTarget(): string | null {
+    const pointer = this.state.active;
+    return pointer ? this.targetName(this.hitTest(pointer.last)) : null;
+  }
+
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly camera: Camera,
+    private readonly getCamera: Camera | (() => Camera),
   ) {
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', (event) =>
@@ -106,11 +115,11 @@ export class InputRouter {
       id,
       type,
       x:
-        ((event.clientX - bounds.left) / (bounds.width || 1)) *
-        LAYOUT.designWidth,
+        (event.clientX - bounds.left) *
+        (LAYOUT.designWidth / (bounds.width || 1)),
       y:
-        ((event.clientY - bounds.top) / (bounds.height || 1)) *
-        LAYOUT.designHeight,
+        (event.clientY - bounds.top) *
+        (LAYOUT.designHeight / (bounds.height || 1)),
       t: event.timeStamp,
     };
     if (type === 'down') {
@@ -125,24 +134,21 @@ export class InputRouter {
         this.pressHit?.object.userData.draggable === true,
       ),
     );
-    if (type === 'move' && !this.state.active?.draggable) {
-      const stroke = activeStroke(this.state);
-      if (stroke) this.dispatch(stroke, true);
-      this.previousStrokeX = sample.x;
-    }
+    if (type === 'move') this.previousStrokeX = sample.x;
     if (type === 'up' || type === 'cancel') this.pressHit = undefined;
   }
 
   private hitTest({ x, y }: { x: number; y: number }) {
-    this.camera.updateWorldMatrix(true, false);
-    for (const target of this.targets) target.updateWorldMatrix(true, false);
     this.ndc.set(
       (x / LAYOUT.designWidth) * 2 - 1,
       1 - (y / LAYOUT.designHeight) * 2,
     );
-    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const camera = this.camera;
+    camera.updateWorldMatrix(true, false);
+    this.raycaster.setFromCamera(this.ndc, camera);
+    for (const target of this.targets) target.updateWorldMatrix(true, false);
     const hits = this.raycaster.intersectObjects([...this.targets], false);
-    const first = hits[0];
+    const first = hits.at(0);
     if (first?.object.name === 'hit_head') {
       // A small cheek collider can sit partly inside the head collider.
       return (
@@ -159,7 +165,7 @@ export class InputRouter {
       if (second) {
         // The chest and belly overlap in the bedroom's oblique view.
         const distance = (object: Object3D) => {
-          object.getWorldPosition(this.colliderCenter).project(this.camera);
+          object.getWorldPosition(this.colliderCenter).project(camera);
           return Math.hypot(
             this.ndc.x - this.colliderCenter.x,
             this.ndc.y - this.colliderCenter.y,
@@ -173,12 +179,16 @@ export class InputRouter {
 
   private apply(update: ReturnType<typeof classifyGesture>): void {
     this.state = update.state;
-    for (const gesture of update.gestures) this.dispatch(gesture, false);
+    for (const gesture of update.gestures) this.dispatch(gesture);
   }
 
-  private dispatch(gesture: Gesture, live: boolean): void {
+  private targetName(hit: ReturnType<InputRouter['hitTest']>): string | null {
+    const name: unknown = hit?.object.userData.targetName;
+    return typeof name === 'string' ? name : hit?.object.name || null;
+  }
+
+  private dispatch(gesture: Gesture): void {
     const hit =
-      gesture.type === 'stroke' ||
       gesture.type === 'hold' ||
       gesture.type === 'swipe' ||
       gesture.type === 'drag-start' ||
@@ -186,16 +196,11 @@ export class InputRouter {
       gesture.type === 'spam'
         ? this.pressHit
         : this.hitTest(gesture);
-    const name: unknown = hit?.object.userData.targetName;
     const event = {
       gesture,
-      target: typeof name === 'string' ? name : hit?.object.name || null,
-      point:
-        gesture.type === 'stroke'
-          ? (this.hitTest(gesture)?.point ?? hit?.point ?? null)
-          : (hit?.point ?? null),
-      live,
-      directionX: gesture.x - this.previousStrokeX,
+      target: this.targetName(hit),
+      point: hit?.point ?? null,
+      directionX: Math.fround(gesture.x - this.previousStrokeX),
     };
     for (const subscriber of this.subscribers) subscriber(event);
   }

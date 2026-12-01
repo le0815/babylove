@@ -31,6 +31,7 @@ export type AnimState = {
   endsAt: number;
   priority: number;
   from: AnimationLayer[];
+  authored?: boolean;
 };
 
 export function zoneOf(target: string | null): Zone | null {
@@ -71,7 +72,7 @@ export function sampleReaction(
   const incoming = {
     key: state.key,
     zone: state.zone,
-    strength: strength * morph,
+    strength: (state.authored ? blend * release : strength) * morph,
     motion: strength * angle * Math.sin(2 * Math.PI * cycles * progress),
   };
   if (blend >= 1) return [incoming];

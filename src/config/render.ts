@@ -140,7 +140,6 @@ export const RENDER = {
       fill: 0.55,
       accents: 1,
       lamp: 0.4,
-      glow: 0.45,
     },
     night: {
       sky: 0x9daaff,
@@ -152,10 +151,8 @@ export const RENDER = {
       fill: 0.19,
       accents: 0.3,
       lamp: 0,
-      glow: 0,
     },
     lampColor: 0xffcb87,
-    glowColor: 0xffbe55,
     lampRange: 2,
   },
   debug: {

@@ -35,6 +35,7 @@ export class ReactionFx {
     private readonly particles: Particles,
     private readonly camera: PerspectiveCamera,
     private readonly lampOn: () => boolean,
+    private readonly viewCamera = () => camera,
   ) {
     this.headTop = rig.getObjectByName('head_top');
     this.eyes = [rig.getObjectByName('eye_L'), rig.getObjectByName('eye_R')];
@@ -156,7 +157,7 @@ export class ReactionFx {
   }
 
   private emit(kind: ParticleKind, count: number, style?: ParticleStyle) {
-    this.camera.getWorldDirection(this.view);
+    this.viewCamera().getWorldDirection(this.view);
     this.point.addScaledVector(this.view, -surfaceLift);
     this.particles.emit(kind, this.point, count, style);
   }
