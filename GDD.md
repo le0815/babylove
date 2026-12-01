@@ -12,6 +12,7 @@
 | 2.0 | 2026-11-30 | Chuyển sang **3D trên web** (three.js). Viết lại §1 nền tảng/phong cách, §8 phòng & tương tác (chi tiết từng chức năng chính), §9 nhân vật 3D & hoạt ảnh, §12 màn hình & camera, §15 lộ trình. Bổ sung cơ chế học từ chơi thử My Talking Tom. Giữ nguyên chỉ số, vật phẩm, sự kiện, level, kinh tế. |
 | 2.1 | 2026-11-30 | Chủ dự án duyệt: 3D + bỏ pixel art, phong cách toon chibi, màn tắm §8.3.1, quy tắc thức dậy §8.4. Thêm **cơ chế vắng mặt** (§3.2): vắng > 24 giờ → mọi chỉ số về 0 → chơi lại từ đầu. LEAD chốt lộ trình M3D-0 → M3D-1 trước M2. |
 | 2.2 | 2026-11-30 | Chủ dự án chốt công cụ 3D: **Blender chạy bằng script** (đã cài Blender 5.3); AI tạo 3D chưa dùng (§17 mục 9). |
+| 2.3 | 2026-11-30 | Chủ dự án đặt mục tiêu **chất lượng đồ hoạ và cảm giác tương tác nhân vật ngang My Talking Tom** (chỉ học kỹ thuật, nhân vật/hình ảnh vẫn là của Baby Love). Đổi sang **3D mềm** (bỏ viền toon), sơ sinh **ngồi ghế rung nhìn thẳng camera** ở phòng chính (nằm nôi khi ngủ), không dùng micro (§17 mục 10–12). |
 
 ## 1. Tổng quan
 - **Thể loại:** nuôi thú ảo (virtual pet) kiểu Talking Tom — nuôi **bé** từ sơ sinh.
@@ -217,7 +218,7 @@ Mỗi phòng là một **cảnh 3D nhỏ có camera cố định** (§12). Hàng
 
 | Phòng | Key | Tư thế bé (sơ sinh / nhũ nhi / mầm non) | Đạo cụ 3D chính | Hoạt động |
 |---|---|---|---|---|
-| Phòng ngủ | `bedroom` | nằm trong nôi / ngồi trong cũi / nằm trên giường nhỏ | nôi, đèn ngủ, rèm cửa sổ, treo nôi (nếu có) | phòng chính; ngủ (§8.4); dỗ, ru |
+| Phòng ngủ | `bedroom` | sơ sinh ngồi ghế rung (ngủ: nằm nôi) / ngồi trong cũi / nằm trên giường nhỏ | nôi, đèn ngủ, rèm cửa sổ, treo nôi (nếu có) | phòng chính; ngủ (§8.4); dỗ, ru |
 | Bếp | `kitchen` | nằm trên gối ôm nghiêng / ngồi ghế ăn dặm / ngồi ghế ăn dặm | bàn ăn, khay đồ ăn, tủ lạnh (mở Cửa hàng tab Ăn) | cho ăn (§8.2) |
 | Phòng tắm | `bathroom` | nằm trong chậu tắm / ngồi trong chậu / ngồi trong bồn | chậu tắm, vòi sen cầm tay, kệ đồ tắm, bàn thay tã | tắm (§8.3), thay bỉm (§8.3.3), khăn ướt |
 | Phòng chơi | `playroom` | nằm trên thảm chơi / ngồi trên thảm / đứng | thảm chơi, kệ đồ chơi, cổng mini-game | đồ chơi bền, mini-game (§11) |
@@ -304,7 +305,7 @@ Vệ sinh < 50: vết bẩn trên texture bé hiện dần (3 mức: < 50, < 30,
 
 - **Mỗi giai đoạn một mô hình** (sơ sinh, nhũ nhi, mầm non), cùng bộ xương chuẩn và cùng tên morph, để dùng chung logic hoạt ảnh.
 - **Trai/gái:** cùng thân, khác lưới tóc, phụ kiện và trang phục (bé gái: tóc mái lượn sóng, 2 túm buộc nơ, nơ hồng đỉnh đầu, mi cong, váy xoè viền ren — theo mẫu A đã chốt [source: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=53fcd89c96b1736ede81a02c73330d1a567a9efe2ad2eabb441b0a055459bc31]).
-- **Tư thế theo giai đoạn** (kế thừa quyết định v1 [source: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=b9750a41680668cb2008f1ded4560caa15592277e2b828be3a11ee57c78e98ba]): sơ sinh nằm ngửa trong **nôi mây** giữa phòng, đầu trên gối, chăn tới ngực, hai tay ngoài chăn [source: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=d64b6de22fa88aee13b9c5ae4d6143b74efba76f25c530f81c33ed208971fad4]; nhũ nhi ngồi; mầm non đứng.
+- **Tư thế theo giai đoạn** (kế thừa quyết định v1 [source: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=b9750a41680668cb2008f1ded4560caa15592277e2b828be3a11ee57c78e98ba]): sơ sinh **ngồi tựa trong ghế rung (bouncer) nhìn thẳng camera**, chiếm ~45% chiều cao khung hình ở phòng chính; **nằm ngửa trong nôi mây** chỉ khi ngủ (đổi 2026-11-30, §17 mục 11; trước đó sơ sinh luôn nằm nôi [source: buzz://message?channel=4caff82c-f9a7-4adf-8976-8aa74f7b268f&id=d64b6de22fa88aee13b9c5ae4d6143b74efba76f25c530f81c33ed208971fad4]); nhũ nhi ngồi; mầm non đứng.
 - **Biểu cảm khuôn mặt** do morph target điều khiển, trộn độc lập với hoạt ảnh thân (thân có thể đang `eat` trong khi mắt vẫn chớp).
 
 | Key | Mô tả | Thân (clip xương) | Mặt (morph) | Ưu tiên |
@@ -400,6 +401,9 @@ Nhại giọng qua micro; tài khoản/đồng bộ đám mây; nạp tiền th�
 7. **(2026-11-30, chủ dự án)** Vắng > 24 giờ → mọi chỉ số về 0 → chơi lại từ đầu (§3.2).
 8. **(2026-11-30, LEAD — chủ dự án uỷ quyền)** Lộ trình: M3D-0 → M3D-1 trước M2 (§15). Lý do: logic lõi M1 đã xong; làm M2 trên Phaser rồi viết lại là lãng phí.
 9. **(2026-11-30, chủ dự án)** Công cụ 3D: **Blender điều khiển bằng script Python** (ART_3D §13, cách A) cho mọi tài nguyên, kể cả bé. Chưa dùng AI tạo 3D từ ảnh (cách B); chỉ xét lại nếu bé dựng bằng script không đạt khi duyệt M3D-0.
+10. **(2026-11-30, chủ dự án)** Mục tiêu chất lượng: đồ hoạ và tương tác nhân vật **ngang My Talking Tom**; tương tác biến tấu cho em bé (không bạo lực). Chỉ học kỹ thuật và nhịp (docs/PLAYTEST_MY_TALKING_TOM.md, docs/REFERENCE_MTT_VISUALS.md), không sao chép nhân vật, hình ảnh, âm thanh, tên gọi. Phong cách đổi sang **3D mềm**: đổ bóng mượt, không viền, mắt bóng có đốm sáng, rim light, bóng tiếp xúc giả (ART_3D §1). Mô hình vẫn dựng bằng script Blender, nâng cấp kỹ thuật dựng khối hữu cơ (không dùng AI tạo 3D).
+11. **(2026-11-30, chủ dự án)** Khung hình phòng chính: sơ sinh ngồi ghế rung nhìn thẳng camera, ~45% chiều cao khung; nằm nôi khi ngủ (§9).
+12. **(2026-11-30, chủ dự án)** Không dùng micro / nhại giọng (§16 giữ nguyên).
 
 ## 18. Câu hỏi còn chờ chủ dự án duyệt
 Đã trả lời 2026-11-30: chuyển 3D, phong cách, màn tắm, quy tắc thức dậy, lộ trình, công cụ 3D (xem §17).

@@ -1,55 +1,44 @@
 import {
+  AnimationClip,
   AnimationMixer,
   Bone,
+  Euler,
   LoopOnce,
-  MathUtils,
+  LoopRepeat,
+  Matrix4,
   Mesh,
   Quaternion,
   Vector3,
   type AnimationAction,
-  type AnimationClip,
+  type Object3D,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { RENDER } from '../../config/render';
+import { CHARACTER } from '../../config/character';
+import { derive, type BabyState } from '../../core/babyState';
 import {
+  activeReaction,
+  chooseIdle,
+  isLoop,
   nextBlinkAt,
+  nextIdleAt,
   sampleBlink,
   sampleReaction,
   startReaction,
+  type AnimationLayer,
+  type AnimState,
+  type Reaction,
+  type Zone,
 } from '../../core/animState';
+import { smoothLook, targetLook } from '../../core/lookAt';
+import { stepSpring, volumeScale } from '../../core/spring';
+import { createCharacterEvents, type ReactionPath } from './characterEvents';
 
-type Expression = Readonly<Record<string, number>>;
-const faces = {
-  idle: { smile: 0.22 },
-  laugh: { smile_open: 0.9, eyes_happy: 0.8 },
-  giggle: { smile_open: 0.65, eyes_happy: 0.75 },
-  kick: { smile_open: 0.65 },
-  cry: { cry: 1, brows_sad: 0.85 },
-  pet: { eyes_closed: 1, smile: 0.65 },
-  yawn: { mouth_open: 0.95, eyes_closed: 0.9 },
-  refuse: { pout: 0.8, brows_sad: 0.3 },
-  pose_bassinet: { eyes_closed: 1 },
-  sleep: { eyes_closed: 1 },
-  sleep_stir: { eyes_closed: 1 },
-} satisfies Record<string, Expression>;
-
-type AwakeReaction =
-  | 'laugh'
-  | 'giggle'
-  | 'cry'
-  | 'kick'
-  | 'wave_arms'
-  | 'look_around'
-  | 'yawn'
-  | 'refuse';
-export type BabyReaction = AwakeReaction | 'pet' | 'sleep_stir';
-type Side = 'L' | 'R';
-
-const { blendMs, reactions } = RENDER.babyAnimation;
-const reopenMs = 750;
-const stirMs = 900;
-const right = new Vector3(1, 0, 0);
-const up = new Vector3(0, 1, 0);
+const { blendMs, breath, fallback, grasp, look, reactions, spring, stroke } =
+  CHARACTER;
+const secondsPerMs = 0.001;
+const sides = ['L', 'R'] as const;
+type Contact = { zone: Zone; point: Vector3 | null };
+type BonePose = { bone: Bone; rotation: Quaternion; scale: Vector3 };
 
 function mirrorPet(clip: AnimationClip) {
   const mirrored = clip.clone();
@@ -66,277 +55,655 @@ function mirrorPet(clip: AnimationClip) {
 }
 
 export class BabyController {
+  readonly events = createCharacterEvents();
   private readonly mixer: AnimationMixer;
-  private readonly actions = new Map<string, AnimationAction>();
-  private action?: AnimationAction;
+  private readonly clips: Map<string, AnimationClip>;
+  private readonly bones = new Map<string, BonePose>();
+  private readonly morphTargets = new Map<
+    string,
+    { weights: number[]; index: number }[]
+  >();
+  private readonly previousMorphs = new Set<string>();
+  private readonly morphs = new Map<string, number>();
   private readonly head: Bone;
-  private readonly eyes: Bone[];
-  private readonly layers: {
-    bone: Bone;
-    rotation: Quaternion;
-    scale: Vector3;
-  }[];
-  private readonly weights: number[];
-  private readonly indices: Record<string, number>;
-  private readonly direction = new Vector3();
-  private readonly inverseRotation = new Quaternion();
-  private readonly pitchRotation = new Quaternion();
-  private readonly desiredGaze = new Quaternion();
-  private readonly headGaze = new Quaternion();
-  private readonly eyeGaze = [new Quaternion(), new Quaternion()];
-  private blinkAt: number;
-  private activity: {
-    key: BabyReaction;
-    start: number;
-    end: number;
-    side?: Side;
-  } | null = null;
-  private cheek: { side: Side; start: number } | null = null;
-  private fallback: ReturnType<typeof startReaction> = null;
+  private readonly basis = new Quaternion();
+  private readonly eyeBases = new Map<string, Quaternion>();
+  private readonly worldRotation = new Quaternion();
+  private readonly offset = new Quaternion();
+  private readonly euler = new Euler(0, 0, 0, 'YXZ');
+  private readonly localPoint = new Vector3();
+  private readonly fading = new Map<AnimationAction, number>();
   private asleep = false;
+  private petClip = 'pet';
+  private action: AnimationAction | null = null;
+  private clipState: AnimState | null = null;
+  private idleAt: number;
+  private blinkAt: number;
+  private secondBlink = false;
+  private state: AnimState | null = null;
+  private squash = { value: 0, velocity: 0 };
+  private jiggle = { value: 0, velocity: 0 };
+  private hair = { value: 0, velocity: 0 };
+  private tilt = { value: 0, velocity: 0 };
+  private tiltTarget = 0;
+  private gaze = { yaw: 0, pitch: 0 };
 
   constructor(
     asset: GLTF,
     now: number,
     private readonly rng = Math.random,
+    private readonly pose = 'pose_bouncer',
   ) {
-    const bone = (name: string) => {
-      const node = asset.scene.getObjectByName(name);
-      if (!(node instanceof Bone))
-        throw new Error(`Baby requires bone ${name}`);
-      return node;
-    };
-    const face = asset.scene.getObjectByName('char_baby_boy_newborn_body');
-    if (
-      !(face instanceof Mesh) ||
-      !face.morphTargetInfluences ||
-      !face.morphTargetDictionary
-    )
-      throw new Error('Baby requires face morphs');
+    this.clips = new Map(asset.animations.map((clip) => [clip.name, clip]));
+    const pet = this.clips.get('pet');
+    if (pet) this.clips.set('pet_right', mirrorPet(pet));
+    asset.scene.traverse((node) => {
+      if (node instanceof Bone)
+        this.bones.set(node.name, {
+          bone: node,
+          rotation: node.quaternion.clone(),
+          scale: node.scale.clone(),
+        });
+      if (node instanceof Mesh && node.morphTargetInfluences) {
+        for (const [name, index] of Object.entries(
+          node.morphTargetDictionary ?? {},
+        )) {
+          const targets = this.morphTargets.get(name) ?? [];
+          targets.push({ weights: node.morphTargetInfluences, index });
+          this.morphTargets.set(name, targets);
+        }
+      }
+    });
+    const head = this.bones.get('head')?.bone;
+    if (!head) throw new Error('Baby requires a head bone');
+    this.head = head;
+    this.configureGaze(asset.scene);
+    const poseClip = this.clips.get(pose);
+    if (poseClip) {
+      const poseMixer = new AnimationMixer(asset.scene);
+      poseMixer.clipAction(poseClip).play();
+      poseMixer.update(0);
+    }
 
-    this.head = bone('head');
-    this.eyes = [bone('eye_L'), bone('eye_R')];
-    this.layers = [this.head, ...this.eyes].map((bone) => ({
-      bone,
-      rotation: bone.quaternion.clone(),
-      scale: bone.scale.clone(),
-    }));
-    this.weights = face.morphTargetInfluences;
-    this.indices = face.morphTargetDictionary;
-    this.blinkAt = nextBlinkAt(now, rng);
+    for (const { bone, rotation, scale } of this.bones.values()) {
+      rotation.copy(bone.quaternion);
+      scale.copy(bone.scale);
+    }
     this.mixer = new AnimationMixer(asset.scene);
-    for (const clip of asset.animations) {
-      this.actions.set(clip.name, this.mixer.clipAction(clip));
-      if (clip.name === 'pet')
-        this.actions.set('pet_right', this.mixer.clipAction(mirrorPet(clip)));
-    }
-    this.setAsleep(false, now);
+    this.blinkAt = nextBlinkAt(now, rng);
+    this.idleAt = nextIdleAt(now, rng);
+    this.updateClip(0);
+    this.morph('smile', 0.22);
+    this.applyMorphs();
   }
 
-  get reaction(): BabyReaction | null {
-    return this.activity?.key ?? null;
+  get reaction(): Reaction | null {
+    return this.state?.key ?? null;
   }
 
-  private play(name: string, fadeMs: number = blendMs, once = false) {
-    const next = this.actions.get(name);
-    if (!next) return;
-    if (this.action !== next) {
-      if (fadeMs) this.action?.fadeOut(fadeMs / 1000);
-      else this.action?.stop();
-    }
-    next.reset().setEffectiveWeight(1);
-    if (once) {
-      next.setLoop(LoopOnce, 1);
-      next.clampWhenFinished = true;
-    }
-    if (fadeMs && this.action !== next) next.fadeIn(fadeMs / 1000);
-    next.play();
-    this.action = next;
-  }
-
-  private playBase(fadeMs: number) {
-    const pose = this.asleep ? 'pose_bassinet' : 'pose_bouncer';
-    const loop = this.asleep ? 'sleep' : 'idle';
-    this.play(this.actions.has(loop) ? loop : pose, fadeMs);
+  get reactionPath(): ReactionPath | null {
+    return this.state
+      ? this.clips.has(this.state.key)
+        ? 'clip'
+        : 'procedural'
+      : null;
   }
 
   setAsleep(asleep: boolean, now: number) {
+    if (this.asleep === asleep) return;
     this.asleep = asleep;
-    this.activity = this.cheek = this.fallback = null;
-    this.mixer.stopAllAction();
-    this.action = undefined;
-    this.headGaze.identity();
-    for (const gaze of this.eyeGaze) gaze.identity();
-    this.blinkAt = nextBlinkAt(now, this.rng);
-    this.playBase(0);
-    this.update(0, now);
-  }
-
-  react(key: AwakeReaction, now: number) {
-    if (this.asleep || (this.activeCry(now) && key !== 'cry')) return;
-    const clip = this.actions.get(key)?.getClip();
-    const fallback = key === 'laugh' || key === 'giggle' || key === 'cry';
-    this.fallback =
-      !clip && fallback ? startReaction(this.fallback, key, now) : null;
-    const duration = clip
-      ? clip.duration * 1000
-      : fallback
-        ? reactions[key].durationMs
-        : 1200;
-    this.activity = { key, start: now, end: now + duration };
-    if (clip) this.play(key, blendMs, true);
-    else this.playBase(blendMs);
-  }
-
-  pet(side: Side, now: number) {
-    if (this.asleep || this.activeCry(now)) return;
-    if (this.activity?.key === 'pet' && this.activity.end === Infinity) return;
-    this.activity = { key: 'pet', start: now, end: Infinity, side };
-    this.fallback = null;
-    const clip = side === 'R' ? 'pet_right' : 'pet';
-    if (this.actions.has(clip)) this.play(clip);
-    else this.playBase(blendMs);
-  }
-
-  releasePet(now: number) {
-    if (this.activity?.key === 'pet' && this.activity.end === Infinity)
-      this.activity.end = now + reopenMs;
-  }
-
-  tapCheek(side: Side, now: number) {
-    this.cheek = { side, start: now };
-  }
-
-  stir(now: number) {
-    if (!this.asleep) return;
-    const clip = this.actions.get('sleep_stir')?.getClip();
-    this.activity = {
-      key: 'sleep_stir',
-      start: now,
-      end: now + (clip ? clip.duration * 1000 : stirMs),
-    };
-    if (clip) this.play('sleep_stir', blendMs, true);
-  }
-
-  private activeCry(now: number) {
-    return this.activity?.key === 'cry' && now < this.activity.end;
-  }
-
-  private aim(
-    bone: Bone,
-    target: Vector3,
-    rotation: Quaternion,
-    fraction: number,
-  ) {
-    bone.getWorldPosition(this.direction);
-    bone.getWorldQuaternion(this.inverseRotation).invert();
-    this.direction
-      .subVectors(target, this.direction)
-      .applyQuaternion(this.inverseRotation);
-    const { x, y, z } = this.direction;
-    const yaw = MathUtils.clamp(Math.atan2(x, z), -0.61, 0.61) * fraction;
-    const pitch =
-      -MathUtils.clamp(Math.atan2(y, Math.hypot(x, z)), -0.35, 0.35) * fraction;
-    rotation.setFromAxisAngle(up, yaw);
-    this.pitchRotation.setFromAxisAngle(right, pitch);
-    rotation.multiply(this.pitchRotation);
-  }
-
-  private updateGaze(target: Vector3 | undefined, dt: number, closed: boolean) {
-    const blend = 1 - Math.exp(-dt / 0.075);
-    const aimAt = target && !this.asleep && !closed ? target : undefined;
-    for (const [index, bone] of [this.head, ...this.eyes].entries()) {
-      const gaze = index === 0 ? this.headGaze : this.eyeGaze[index - 1];
-      if (aimAt) {
-        // Eye bone rest axes differ from the face's axes. Aim in the head frame,
-        // then convert the offset into each eye's animated local frame.
-        this.aim(this.head, aimAt, this.desiredGaze, index === 0 ? 0.65 : 0.8);
-        if (index !== 0) {
-          this.inverseRotation.copy(bone.quaternion).invert();
-          this.desiredGaze
-            .premultiply(this.inverseRotation)
-            .multiply(bone.quaternion);
-        }
-      } else this.desiredGaze.identity();
-      gaze.slerp(this.desiredGaze, blend);
-      bone.quaternion.multiply(gaze);
-    }
-  }
-
-  update(deltaMs: number, now: number, gazeTarget?: Vector3) {
-    const dt = deltaMs / 1000;
-    if (this.activity && now >= this.activity.end) {
-      if (this.activity.key !== 'sleep_stir' || this.actions.has('sleep_stir'))
-        this.playBase(blendMs);
-      this.activity = this.fallback = null;
-    }
-
-    // Restore the previous mixer pose before sampling, then apply the runtime layers.
-    for (const { bone, rotation, scale } of this.layers) {
+    for (const { bone, rotation, scale } of this.bones.values()) {
       bone.quaternion.copy(rotation);
       bone.scale.copy(scale);
     }
-    this.mixer.update(dt);
-    for (const { bone, rotation, scale } of this.layers) {
+    this.mixer.uncacheRoot(this.mixer.getRoot());
+    this.fading.clear();
+    this.action = this.clipState = this.state = null;
+    this.gaze = { yaw: 0, pitch: 0 };
+    this.squash =
+      this.jiggle =
+      this.hair =
+      this.tilt =
+        { value: 0, velocity: 0 };
+    this.tiltTarget = 0;
+    this.blinkAt = nextBlinkAt(now, this.rng);
+    this.secondBlink = false;
+    this.idleAt = nextIdleAt(now, this.rng);
+    if (asleep) this.react('sleep', now);
+    this.updateClip(0, true);
+    for (const { bone, rotation, scale } of this.bones.values()) {
+      rotation.copy(bone.quaternion);
+      scale.copy(bone.scale);
+    }
+    this.morphs.clear();
+    if (asleep) this.morph('eyes_closed', 1, 'blink');
+    else this.morph('smile', 0.22);
+    this.applyMorphs();
+  }
+
+  releasePet(now: number) {
+    if (activeReaction(this.state, now)?.key === 'pet' && this.state)
+      this.state.endsAt = now + reactions.pet.durationMs;
+  }
+
+  react(
+    key: Reaction,
+    now: number,
+    contact?: Contact,
+    priority?: number,
+  ): boolean {
+    const next = startReaction(this.state, key, now, contact?.zone, priority);
+    if (next === this.state) return false;
+    this.state = next;
+    if (key === 'pet') {
+      const rightCheek = contact?.zone === 'cheek_R';
+      const cheek = contact?.zone === 'cheek_L' || rightCheek;
+      const rightSide = cheek
+        ? rightCheek
+        : contact?.point &&
+          this.head
+            .worldToLocal(this.localPoint.copy(contact.point))
+            .applyQuaternion(this.offset.copy(this.basis).invert()).x < 0;
+      this.petClip =
+        rightSide && this.clips.has('pet_right') ? 'pet_right' : 'pet';
+    }
+    const clip = this.clips.get(key);
+    if (next && clip) {
+      next.authored = true;
+      if (!isLoop(key)) next.endsAt = now + clip.duration / secondsPerMs;
+    }
+    const point = contact?.point;
+    const path = this.reactionPath;
+    if (!path) return false;
+    this.events.emit('reactionStarted', {
+      key,
+      path,
+      zone: contact?.zone ?? null,
+      point: point ? [point.x, point.y, point.z] : null,
+      time: now,
+    });
+    if (
+      contact &&
+      (key === 'laugh' || key === 'giggle' || key === 'kick') &&
+      CHARACTER.hapticMs > 0
+    )
+      globalThis.navigator?.vibrate?.(CHARACTER.hapticMs);
+    return true;
+  }
+
+  stroke(
+    now: number,
+    contact: Contact,
+    directionX: number,
+    live = false,
+  ): boolean {
+    const continuing = activeReaction(this.state, now)?.key === 'pet';
+    if (!continuing && !this.react('pet', now, contact)) return false;
+    if (directionX) this.tiltTarget = -Math.sign(directionX) * stroke.tilt;
+    if (this.state && live) this.state.endsAt = Infinity;
+    else if (continuing && this.state)
+      this.state.endsAt = Math.max(this.state.endsAt, now + stroke.lingerMs);
+    return true;
+  }
+
+  headPoint(out: Vector3): Vector3 {
+    return this.head.localToWorld(out.applyQuaternion(this.basis));
+  }
+
+  gazeOrigin(out: Vector3): Vector3 {
+    return this.headPoint(out.set(0, look.headCenter, 0));
+  }
+
+  update(
+    deltaMs: number,
+    now: number,
+    stats: BabyState,
+    gazePoint: Vector3,
+    followingFinger: boolean,
+  ): void {
+    this.setAsleep(stats.asleep, now);
+    this.state = activeReaction(this.state, now);
+    const needs = derive(stats);
+    const need = stats.asleep
+      ? 'sleep'
+      : needs.sick
+        ? 'sick'
+        : needs.hungry
+          ? 'hungry'
+          : null;
+    if (
+      this.state?.priority === reactions.sleep.priority &&
+      this.state.key !== need
+    )
+      this.state = null;
+    if (need && (!this.state || this.state.priority < reactions[need].priority))
+      this.react(need, now);
+    if (!this.state && now >= this.idleAt) {
+      const key = chooseIdle(stats.energy, this.rng);
+      this.react(key, now, undefined, reactions.look_around.priority);
+      this.idleAt = nextIdleAt(now, this.rng);
+    }
+
+    // Restore the mixer pose before advancing. Additive offsets must never
+    // accumulate on bones that have no authored animation tracks.
+    for (const { bone, rotation, scale } of this.bones.values()) {
+      bone.quaternion.copy(rotation);
+      bone.scale.copy(scale);
+    }
+    this.updateClip(deltaMs);
+    for (const { bone, rotation, scale } of this.bones.values()) {
       rotation.copy(bone.quaternion);
       scale.copy(bone.scale);
     }
 
-    const activity = this.activity;
-    const key = activity?.key ?? (this.asleep ? 'sleep' : 'idle');
-    const expression: Expression =
-      key in faces ? faces[key as keyof typeof faces] : faces.idle;
-    let amount = activity
-      ? MathUtils.smoothstep(now - activity.start, 0, blendMs)
-      : 1;
-    if (activity && key !== 'sleep_stir')
-      amount *= MathUtils.smoothstep(
-        activity.end - now,
-        0,
-        key === 'pet' ? reopenMs : blendMs,
-      );
-    if (this.asleep) amount = 1;
-    const blink = sampleBlink(this.blinkAt, now, this.rng);
-    this.blinkAt = blink.startedAt;
-
-    const cheek = this.cheek;
-    const cheekAge = cheek ? Math.max(0, now - cheek.start) : Infinity;
-    const press = cheekAge < 240 ? Math.sin((Math.PI * cheekAge) / 240) : 0;
-    if (cheekAge >= 240) this.cheek = null;
-
-    const fallback = sampleReaction(this.fallback, now).pose;
-    this.head.rotateX(fallback.angle);
-    if (key === 'pet' && activity && !this.actions.has('pet'))
-      this.head.rotateZ((activity.side === 'R' ? 1 : -1) * amount * 0.12);
-    if (key === 'sleep_stir' && activity && !this.actions.has(key)) {
-      const progress = MathUtils.clamp((now - activity.start) / stirMs, 0, 1);
-      this.head.rotateX(
-        0.11 * Math.sin(2 * Math.PI * progress) * Math.sin(Math.PI * progress),
-      );
-    }
-    if (press)
-      this.head.scale.multiplyScalar(
-        1 - 0.04 * Math.sin(cheekAge / 22) * press,
-      );
-
-    const closed = (expression.eyes_closed ?? 0) * amount;
-    this.updateGaze(
-      gazeTarget,
-      dt,
-      closed > 0.4 || key === 'pet' || key === 'look_around',
+    const layers = sampleReaction(this.state, now);
+    const seconds = deltaMs * secondsPerMs;
+    const elapsed = now - (this.state?.startedAt ?? now);
+    const impulse =
+      this.state && elapsed < spring.anticipationMs
+        ? -reactions[this.state.key].squash
+        : 0;
+    this.squash = stepSpring(this.squash, impulse, seconds, spring);
+    this.jiggle = stepSpring(
+      this.jiggle,
+      this.squash.value * spring.headRecoil,
+      seconds,
+      spring,
     );
-    const morphBlend =
-      this.asleep || deltaMs === 0 ? 1 : 1 - Math.exp(-dt / 0.045);
-    for (const [name, index] of Object.entries(this.indices)) {
-      const neutral = name === 'smile' && !this.asleep ? faces.idle.smile : 0;
-      let weight = MathUtils.lerp(neutral, expression[name] ?? 0, amount);
-      if (name === 'blink') weight = key === 'idle' ? blink.weight : 0;
-      if (cheek && name === `cheek_squish_${cheek.side}`) weight = press;
-      this.weights[index] = MathUtils.lerp(
-        this.weights[index],
-        weight,
-        morphBlend,
-      );
+    this.hair = stepSpring(
+      this.hair,
+      this.jiggle.value * spring.hairRecoil,
+      seconds,
+      spring,
+    );
+    this.tilt = stepSpring(
+      this.tilt,
+      this.reaction === 'pet' ? this.tiltTarget : 0,
+      seconds,
+      spring,
+    );
+
+    const period = stats.asleep ? breath.sleepPeriodMs : breath.periodMs;
+    const breathing = breath.depth * Math.sin((2 * Math.PI * now) / period);
+    this.scale('head', this.squash.value * spring.headShare);
+    const torso = this.bones.has('chest') ? 'chest' : 'spine';
+    this.scale(torso, this.squash.value * spring.chestShare - breathing);
+    this.bones.get(torso)?.bone.rotateX(this.jiggle.value * spring.chestRecoil);
+    this.bones.get('hair_tuft')?.bone.rotateX(this.hair.value);
+
+    this.rotateInBasis(
+      this.head,
+      this.basis,
+      this.jiggle.value,
+      0,
+      this.tilt.value,
+    );
+    this.morphs.clear();
+    for (const layer of layers) this.applyLayer(layer);
+
+    if (this.asleep) this.morph('eyes_closed', 1, 'blink');
+    else if (!this.morphs.has('smile')) this.morph('smile', 0.22);
+    this.applyGaze(gazePoint, deltaMs, followingFinger, layers);
+
+    const blink = sampleBlink(this.blinkAt, now, this.rng, this.secondBlink);
+    this.blinkAt = blink.startedAt;
+    this.secondBlink = blink.second;
+    const splitBlink =
+      this.morphTargets.has('blink_L') && this.morphTargets.has('blink_R');
+    const closure = Math.max(
+      this.morphs.get('blink') ?? 0,
+      this.asleep || (this.morphs.get('eyes_closed') ?? 0) > 0.4
+        ? 0
+        : blink.weight,
+    );
+    if (splitBlink) this.morphs.delete('blink');
+    for (const name of splitBlink ? ['blink_L', 'blink_R'] : ['blink']) {
+      if (this.morphTargets.has(name)) this.morphs.set(name, closure);
+    }
+    this.applyMorphs();
+  }
+
+  private applyMorphs() {
+    for (const name of this.previousMorphs) {
+      for (const { weights, index } of this.morphTargets.get(name) ?? [])
+        weights[index] = 0;
+    }
+    this.previousMorphs.clear();
+    const active = [...this.morphs].filter(([, weight]) => weight > 0);
+    if (active.length > CHARACTER.maxActiveMorphs)
+      active.sort((a, b) => b[1] - a[1]);
+    for (const [name, weight] of active.slice(0, CHARACTER.maxActiveMorphs)) {
+      for (const target of this.morphTargets.get(name) ?? []) {
+        target.weights[target.index] = Math.min(1, weight);
+        this.previousMorphs.add(name);
+      }
+    }
+  }
+
+  private updateClip(deltaMs: number, immediate = false) {
+    this.mixer.update(deltaMs * secondsPerMs);
+    for (const [action, end] of this.fading) {
+      if (this.mixer.time < end) continue;
+      this.fading.delete(action);
+      this.mixer.uncacheAction(action.getClip());
+    }
+
+    const key = this.state?.key === 'pet' ? this.petClip : this.state?.key;
+    const base = this.asleep ? 'sleep' : 'idle';
+    const clip =
+      this.clips.get(key ?? '') ??
+      this.clips.get(base) ??
+      this.clips.get(this.asleep ? 'pose_bassinet' : this.pose);
+    const previous = this.action;
+    const restarting =
+      clip &&
+      this.state !== this.clipState &&
+      clip.name === key &&
+      (this.state?.key !== 'sleep' || this.clipState?.key === 'sleep');
+    this.clipState = this.state;
+    if (previous?.getClip().name === clip?.name && !restarting) return;
+
+    const duration = blendMs * secondsPerMs;
+    const action = clip
+      ? this.mixer.clipAction(
+          new AnimationClip(
+            clip.name,
+            clip.duration,
+            clip.tracks,
+            clip.blendMode,
+          ),
+        )
+      : null;
+    if (action && clip) {
+      const repeat =
+        clip.name === base ||
+        (clip.name === key && this.state !== null && isLoop(this.state.key));
+      action.setLoop(repeat ? LoopRepeat : LoopOnce, repeat ? Infinity : 1);
+
+      action.clampWhenFinished = true;
+      action.play();
+    }
+
+    if (
+      previous &&
+      action &&
+      this.fading.size === 0 &&
+      previous.getEffectiveWeight() >= 1
+    ) {
+      previous.crossFadeTo(action, duration, false);
+      this.fading.set(previous, this.mixer.time + duration);
+    } else {
+      // Preserve the current weights if a touch interrupts an unfinished fade.
+      // Giving every outgoing action the same release keeps the mix continuous.
+      if (previous) this.fading.set(previous, 0);
+      for (const outgoing of this.fading.keys()) {
+        outgoing
+          .setEffectiveWeight(outgoing.getEffectiveWeight())
+          .fadeOut(duration);
+        this.fading.set(outgoing, this.mixer.time + duration);
+      }
+      if (action && !immediate && (this.fading.size || clip?.name !== base))
+        action.fadeIn(duration);
+    }
+    this.action = action;
+    this.mixer.update(0);
+  }
+
+  private configureGaze(root: Object3D) {
+    // The newborn lies face up in model space. Convert crown and face axes
+    // into each bone's bind space so gaze is independent of Blender bone roll.
+    const rootRotation = root.getWorldQuaternion(new Quaternion());
+    const inverseHead = this.head.getWorldQuaternion(new Quaternion()).invert();
+    const headFrame = inverseHead.multiply(rootRotation);
+    const right = new Vector3(1, 0, 0).applyQuaternion(headFrame);
+    const up = new Vector3(0, 0, -1).applyQuaternion(headFrame);
+    const forward = new Vector3(0, 1, 0).applyQuaternion(headFrame);
+    this.basis.setFromRotationMatrix(
+      new Matrix4().makeBasis(right, up, forward),
+    );
+    for (const side of sides) {
+      const eye = this.bones.get('eye_' + side)?.bone;
+      if (eye)
+        this.eyeBases.set(
+          eye.name,
+          eye
+            .getWorldQuaternion(new Quaternion())
+            .invert()
+            .multiply(this.head.getWorldQuaternion(new Quaternion()))
+            .multiply(this.basis),
+        );
+    }
+  }
+
+  private applyGaze(
+    point: Vector3,
+    deltaMs: number,
+    finger: boolean,
+    layers: AnimationLayer[],
+  ) {
+    this.head
+      .getWorldQuaternion(this.worldRotation)
+      .multiply(this.basis)
+      .invert();
+    this.gazeOrigin(this.localPoint);
+    this.localPoint.sub(point).negate().applyQuaternion(this.worldRotation);
+    const { x, y, z } = this.localPoint;
+    const glance = finger
+      ? 0
+      : (layers.find(({ key }) => key === 'look_around')?.motion ?? 0);
+    const desired = targetLook([
+      x + glance * look.glanceYaw * Math.abs(z),
+      y + glance * look.glancePitch * Math.abs(z),
+      z,
+    ]);
+    const resting =
+      this.asleep ||
+      this.reaction === 'pet' ||
+      (this.morphs.get('eyes_closed') ?? 0) > 0.4 ||
+      (!finger &&
+        this.reaction === 'look_around' &&
+        this.reactionPath === 'clip');
+    this.gaze = smoothLook(
+      this.gaze,
+      resting ? { yaw: 0, pitch: 0 } : desired,
+      deltaMs,
+    );
+    const share = this.eyeBases.size ? look.headShare : 1;
+    this.rotateInBasis(
+      this.head,
+      this.basis,
+      -this.gaze.pitch * share,
+      this.gaze.yaw * share,
+    );
+    for (const [name, basis] of this.eyeBases) {
+      const eye = this.bones.get(name)?.bone;
+      if (eye)
+        this.rotateInBasis(
+          eye,
+          basis,
+          -this.gaze.pitch * (1 - share),
+          this.gaze.yaw * (1 - share),
+        );
+    }
+  }
+
+  private rotateInBasis(
+    bone: Bone,
+    basis: Quaternion,
+    pitch: number,
+    yaw: number,
+    roll = 0,
+  ) {
+    this.euler.set(pitch, yaw, roll);
+    this.offset.setFromEuler(this.euler).premultiply(basis);
+    // Quaternion inversion for a unit quaternion is conjugation.
+    basis.conjugate();
+    bone.quaternion.multiply(this.offset.multiply(basis));
+    basis.conjugate();
+  }
+
+  private scale(name: string, stretch: number) {
+    const scale = this.bones.get(name)?.bone.scale;
+    if (!scale) return;
+    const [x, y, z] = volumeScale(stretch);
+    scale.set(scale.x * x, scale.y * y, scale.z * z);
+  }
+
+  private morph(
+    name: string,
+    weight: number,
+    alternative = name,
+    fallbackWeight = weight,
+  ) {
+    const present = this.morphTargets.has(name);
+    const key = present ? name : alternative;
+    const value = present ? weight : fallbackWeight;
+    if (value > 0 && this.morphTargets.has(key))
+      this.morphs.set(key, (this.morphs.get(key) ?? 0) + value);
+  }
+
+  private applyLayer({ key, zone, strength, motion }: AnimationLayer) {
+    const clip = this.clips.has(key);
+    const faceWeight =
+      clip && reactions[key].morph ? strength / reactions[key].morph : strength;
+    const move = clip ? 0 : motion;
+    const angle = clip ? 0 : reactions[key].angle * strength;
+    const side = zone?.endsWith('_L') ? 'L' : 'R';
+    const sign = side === 'L' ? 1 : -1;
+    const pitch = (value: number) =>
+      this.rotateInBasis(this.head, this.basis, value, 0);
+    const yaw = (value: number) =>
+      this.rotateInBasis(this.head, this.basis, 0, value);
+    const bend = (name: string, value: number) =>
+      this.bones.get(name)?.bone.rotateX(value);
+    switch (key) {
+      case 'laugh':
+      case 'giggle':
+        this.morph(
+          'smile_open',
+          clip ? faceWeight * (key === 'laugh' ? 0.9 : 0.65) : strength,
+          'smile',
+        );
+        this.morph(
+          'eyes_happy',
+          clip ? faceWeight * (key === 'laugh' ? 0.8 : 0.75) : strength,
+          'blink',
+          strength * fallback.happyBlink,
+        );
+        pitch(move);
+        if (key === 'giggle' && (zone === 'chest' || zone === 'belly')) {
+          const curl = reactions[key].angle * strength + motion;
+          bend('spine', curl);
+          for (const leg of sides) bend('thigh_' + leg, -curl);
+        }
+        if (zone === 'cheek_L' || zone === 'cheek_R') {
+          const squish = Math.min(
+            1,
+            Math.max(0, -this.squash.value * spring.cheekGain),
+          );
+          this.morph(
+            'cheek_squish_' + side,
+            Math.max(strength * strength, squish),
+          );
+          this.rotateInBasis(
+            this.head,
+            this.basis,
+            0,
+            0,
+            sign * spring.cheekRoll * Math.max(strength, squish),
+          );
+        }
+        break;
+      case 'grasp': {
+        this.morph('smile', strength);
+        const finger = 'finger_' + side;
+        bend(
+          'hand_' + side,
+          angle * (this.bones.has(finger) ? grasp.wristShare : 1),
+        );
+        bend(finger, angle);
+        bend('thumb_' + side, angle * grasp.thumbShare);
+        break;
+      }
+      case 'kick':
+        this.morph(
+          clip ? 'smile_open' : 'smile',
+          clip ? faceWeight * 0.65 : strength,
+          'smile',
+        );
+        for (const leg of zone ? [side] : sides) {
+          bend('thigh_' + leg, -angle + move);
+          bend('shin_' + leg, angle - move);
+        }
+        break;
+      case 'wave_arms':
+        this.morph('smile', strength);
+        for (const arm of sides) {
+          bend('upperarm_' + arm, arm === 'L' ? move : -move);
+          bend('forearm_' + arm, angle);
+        }
+        break;
+      case 'refuse':
+        this.morph(
+          'pout',
+          clip ? faceWeight * 0.8 : strength,
+          'cry',
+          strength * fallback.poutCry,
+        );
+        this.morph('brows_sad', clip ? faceWeight * 0.3 : strength / 3);
+        yaw(move);
+        break;
+      case 'cry':
+        this.morph('cry', strength);
+        this.morph('brows_sad', clip ? strength * 0.85 : strength);
+        bend('chest', move);
+        pitch(move);
+        break;
+      case 'pet':
+        this.morph('eyes_closed', strength / reactions.pet.morph, 'blink');
+        this.morph('smile', strength);
+        pitch(move);
+        break;
+      case 'soothe':
+        this.morph(
+          'eyes_sleepy',
+          strength,
+          'blink',
+          strength * fallback.sleepyBlink,
+        );
+        yaw(move);
+        break;
+      case 'sleep':
+      case 'yawn':
+      case 'sleep_stir':
+        this.morph(
+          'eyes_closed',
+          clip && key === 'yawn' ? faceWeight * 0.9 : strength,
+          'blink',
+        );
+        if (key === 'yawn') {
+          this.morph('mouth_open', clip ? faceWeight * 0.95 : strength);
+          if (!this.morphTargets.has('mouth_open'))
+            bend('jaw', strength * fallback.mouth);
+        }
+        pitch(move);
+        break;
+      case 'look_around':
+        break;
+      case 'hungry':
+      case 'eat':
+        this.morph('mouth_suck', strength);
+        bend('jaw', move);
+        break;
+      case 'sick':
+        this.morph('brows_sad', strength, 'cry', strength * fallback.poutCry);
+        pitch(move);
+        break;
+      case 'bath':
+        this.morph('smile', strength);
+        bend('upperarm_L', move);
+        bend('upperarm_R', -move);
+        break;
     }
   }
 }

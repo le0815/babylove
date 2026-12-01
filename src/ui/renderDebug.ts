@@ -1,6 +1,6 @@
 import type { WebGLRenderer } from 'three';
 import { RENDER } from '../config/render';
-import type { BabyReaction } from '../game/baby/BabyController';
+import type { Reaction } from '../core/animState';
 import { averageFps } from '../core/display';
 
 import type { RoutedGesture } from '../game/InputRouter';
@@ -9,7 +9,7 @@ export function createRenderDebug(
   ui: HTMLElement,
   renderer: WebGLRenderer,
   getLastGesture: () => RoutedGesture | null,
-  getReaction: () => BabyReaction | null,
+  getReaction: () => Reaction | null,
   getLampOn: () => boolean,
 ) {
   const { labels, refreshIntervalMs, dprDecimals } = RENDER.debug;

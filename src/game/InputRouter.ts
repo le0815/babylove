@@ -1,7 +1,8 @@
-import { Raycaster, Vector2, Vector3 } from 'three';
+import { Plane, Raycaster, Vector2, Vector3 } from 'three';
 import type { Camera, Object3D } from 'three';
 import { LAYOUT } from '../config/ui';
 import {
+  activeStroke,
   advanceGestureTime,
   classifyGesture,
   createGestureState,
@@ -12,13 +13,8 @@ export type RoutedGesture = {
   gesture: Gesture;
   target: string | null;
   point: Vector3 | null;
-};
-
-export type PointerActivity = {
-  type: PointerSample['type'];
-  time: number;
-  gaze: Vector3 | null;
-  strokeTarget: { name: string; point: Vector3 } | null;
+  live?: boolean;
+  directionX?: number;
 };
 
 type Subscriber = (event: RoutedGesture) => void;
@@ -29,11 +25,37 @@ export class InputRouter {
   private readonly subscribers = new Set<Subscriber>();
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
+  private readonly plane = new Plane();
+  private readonly planeNormal = new Vector3();
+  private readonly colliderCenter = new Vector3();
+  private pressHit: ReturnType<InputRouter['hitTest']> | undefined;
+  private previousStrokeX = 0;
+
+  private get camera() {
+    return typeof this.getCamera === 'function'
+      ? this.getCamera()
+      : this.getCamera;
+  }
+
+  pointerWorldPoint(
+    planeOrigin: Vector3,
+    offset: number,
+    out: Vector3,
+  ): Vector3 | null {
+    const pointer = this.state.active;
+    if (!pointer) return null;
+    const hit = this.hitTest(pointer.last);
+    if (hit) return out.copy(hit.point);
+    this.camera.getWorldDirection(this.planeNormal);
+    this.plane.setFromNormalAndCoplanarPoint(this.planeNormal, planeOrigin);
+    this.plane.constant += offset;
+    return this.raycaster.ray.intersectPlane(this.plane, out);
+  }
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly getCamera: () => Camera,
-    private readonly onPointer: (activity: PointerActivity) => void,
+    private readonly getCamera: Camera | (() => Camera),
+    private readonly onRelease?: (now: number) => void,
   ) {
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', (event) =>
@@ -91,74 +113,101 @@ export class InputRouter {
       id,
       type,
       x:
-        ((event.clientX - bounds.left) / (bounds.width || 1)) *
-        LAYOUT.designWidth,
+        (event.clientX - bounds.left) *
+        (LAYOUT.designWidth / (bounds.width || 1)),
       y:
-        ((event.clientY - bounds.top) / (bounds.height || 1)) *
-        LAYOUT.designHeight,
+        (event.clientY - bounds.top) *
+        (LAYOUT.designHeight / (bounds.height || 1)),
       t: event.timeStamp,
     };
-    const draggable =
-      type === 'down' &&
-      this.hitTest(sample)?.object.userData.draggable === true;
-    if (type === 'down') this.canvas.setPointerCapture(id);
-    this.apply(classifyGesture(this.state, sample, draggable));
-
-    const active = this.state.active;
-    let strokeTarget: PointerActivity['strokeTarget'] = null;
-    if (
-      type === 'move' &&
-      active?.phase === 'tracking' &&
-      active.pathDistance >= LAYOUT.strokeMinDistance &&
-      active.pathDistance < LAYOUT.strokeMaxSpeed * (sample.t - active.start.t)
-    ) {
-      const hit = this.hitTest(sample) ?? this.hitTest(active.start);
-      if (hit) strokeTarget = { name: hit.object.name, point: hit.point };
+    if (type === 'down') {
+      this.pressHit = this.hitTest(sample);
+      this.previousStrokeX = sample.x;
+      this.canvas.setPointerCapture(id);
     }
-
-    const gaze =
-      type === 'down' || type === 'move' ? this.pointOnRay(sample) : null;
-    this.onPointer({ type, time: sample.t, gaze, strokeTarget });
+    this.apply(
+      classifyGesture(
+        this.state,
+        sample,
+        this.pressHit?.object.userData.draggable === true,
+      ),
+    );
+    if (type === 'move' && !this.state.active?.draggable) {
+      const stroke = activeStroke(this.state);
+      if (stroke) this.dispatch(stroke, true);
+      this.previousStrokeX = sample.x;
+    }
+    if (type === 'up' || type === 'cancel') {
+      this.pressHit = undefined;
+      this.onRelease?.(sample.t);
+    }
   }
 
-  private setRay({ x, y }: { x: number; y: number }) {
-    const camera = this.getCamera();
-    camera.updateWorldMatrix(true, false);
+  private hitTest({ x, y }: { x: number; y: number }) {
     this.ndc.set(
       (x / LAYOUT.designWidth) * 2 - 1,
       1 - (y / LAYOUT.designHeight) * 2,
     );
+    const camera = this.camera;
+    camera.updateWorldMatrix(true, false);
     this.raycaster.setFromCamera(this.ndc, camera);
-  }
-
-  private pointOnRay(sample: PointerSample) {
-    this.setRay(sample);
-    return this.raycaster.ray.at(0.65, new Vector3());
-  }
-
-  private hitTest(position: { x: number; y: number }) {
-    this.setRay(position);
     for (const target of this.targets) target.updateWorldMatrix(true, false);
-    return this.raycaster.intersectObjects([...this.targets], false)[0];
+    const hits = this.raycaster.intersectObjects([...this.targets], false);
+    const first = hits[0];
+    if (first?.object.name === 'hit_head') {
+      // A small cheek collider can sit partly inside the head collider.
+      return (
+        hits.find(({ object }) => object.name.startsWith('hit_cheek_')) ?? first
+      );
+    }
+    if (
+      first?.object.name === 'hit_chest' ||
+      first?.object.name === 'hit_belly'
+    ) {
+      const other =
+        first.object.name === 'hit_chest' ? 'hit_belly' : 'hit_chest';
+      const second = hits.find(({ object }) => object.name === other);
+      if (second) {
+        // The chest and belly overlap in the bedroom's oblique view.
+        const distance = (object: Object3D) => {
+          object.getWorldPosition(this.colliderCenter).project(camera);
+          return Math.hypot(
+            this.ndc.x - this.colliderCenter.x,
+            this.ndc.y - this.colliderCenter.y,
+          );
+        };
+        if (distance(second.object) < distance(first.object)) return second;
+      }
+    }
+    return first;
   }
 
   private apply(update: ReturnType<typeof classifyGesture>): void {
     this.state = update.state;
-    for (const gesture of update.gestures) {
-      const hit =
-        this.hitTest(
-          gesture.type === 'swipe' || gesture.type === 'drag-start'
-            ? gesture.start
-            : gesture,
-        ) ??
-        (gesture.type === 'stroke' ? this.hitTest(gesture.start) : undefined);
-      const name: unknown = hit?.object.userData.targetName;
-      const event = {
-        gesture,
-        target: typeof name === 'string' ? name : hit?.object.name || null,
-        point: hit?.point ?? null,
-      };
-      for (const subscriber of this.subscribers) subscriber(event);
-    }
+    for (const gesture of update.gestures) this.dispatch(gesture, false);
+  }
+
+  private dispatch(gesture: Gesture, live: boolean): void {
+    const hit =
+      gesture.type === 'stroke' ||
+      gesture.type === 'hold' ||
+      gesture.type === 'swipe' ||
+      gesture.type === 'drag-start' ||
+      gesture.type === 'tap' ||
+      gesture.type === 'spam'
+        ? this.pressHit
+        : this.hitTest(gesture);
+    const name: unknown = hit?.object.userData.targetName;
+    const event = {
+      gesture,
+      target: typeof name === 'string' ? name : hit?.object.name || null,
+      point:
+        gesture.type === 'stroke'
+          ? (this.hitTest(gesture)?.point ?? hit?.point ?? null)
+          : (hit?.point ?? null),
+      live,
+      directionX: Math.fround(gesture.x - this.previousStrokeX),
+    };
+    for (const subscriber of this.subscribers) subscriber(event);
   }
 }

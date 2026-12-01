@@ -1,12 +1,22 @@
 import './style.css';
 import { Vector3, type WebGLRenderer } from 'three';
+import { CHARACTER } from './config/character';
 import { RENDER } from './config/render';
-import { createBaby } from './core/babyState';
-import { interaction } from './core/interaction';
-import { BabyController, type BabyReaction } from './game/baby/BabyController';
+import {
+  emptyTouches,
+  resolveTouch,
+  zoneOf,
+  type Reaction,
+} from './core/animState';
+import { createBaby, tick } from './core/babyState';
+import { interaction, rewardTouch } from './core/interaction';
+import type { ReactionPath } from './game/baby/characterEvents';
+import { BabyController } from './game/baby/BabyController';
 import { loadBedroom } from './game/Bedroom';
 import { InputRouter, type RoutedGesture } from './game/InputRouter';
 import { startGameLoop } from './game/GameLoop';
+import type { ParticleKind } from './game/fx/Particles';
+import { ReactionFx } from './game/fx/ReactionFx';
 import { createRenderer } from './game/renderer';
 import { t } from './i18n/vi';
 import { createRenderDebug } from './ui/renderDebug';
@@ -19,10 +29,13 @@ declare global {
       readonly frameCount: number;
       readonly coreTickCount: number;
       readonly ready: boolean;
-      readonly reaction: BabyReaction | null;
+      readonly reaction: Reaction | null;
+      readonly reactionPath: ReactionPath | null;
       readonly lampOn: boolean;
       readonly asleep: boolean;
       readonly camera: string | null;
+      readonly particleCount: number;
+      emit(kind: ParticleKind): void;
       screenPointOf(name: string): { x: number; y: number } | null;
     };
   }
@@ -33,15 +46,21 @@ const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const ui = document.querySelector<HTMLElement>('#ui');
 if (!stage || !canvas || !ui) throw new Error('Stage, canvas, or UI missing');
 
-const { renderer, setCamera, syncDpr } = createRenderer(stage, canvas);
+const { renderer, setCamera, syncDpr, maxParticles } = createRenderer(
+  stage,
+  canvas,
+);
 let active:
   | {
       bedroom: Awaited<ReturnType<typeof loadBedroom>>;
       baby: BabyController;
       input: InputRouter;
-      gaze: () => Vector3;
+      reactionFx: ReactionFx;
     }
   | undefined;
+let babyState = createBaby(Date.now());
+const gazeOrigin = new Vector3();
+const gazePoint = new Vector3();
 let lastGesture: RoutedGesture | null = null;
 let frameCount = 0;
 let coreTickCount = 0;
@@ -73,6 +92,9 @@ if (import.meta.env.DEV) {
     get reaction() {
       return getReaction();
     },
+    get reactionPath() {
+      return active?.baby.reactionPath ?? null;
+    },
     get lampOn() {
       return getLampOn();
     },
@@ -81,6 +103,20 @@ if (import.meta.env.DEV) {
     },
     get camera() {
       return active?.bedroom.camera.name ?? null;
+    },
+    get particleCount() {
+      return active?.bedroom.particles.count ?? 0;
+    },
+    emit(kind) {
+      const bedroom = active?.bedroom;
+      const headTop = bedroom?.baby.scene.getObjectByName('head_top');
+      if (headTop) {
+        bedroom?.particles.emit(
+          kind,
+          headTop.getWorldPosition(new Vector3()),
+          RENDER.particles.debugCount,
+        );
+      }
     },
     screenPointOf(name) {
       const bedroom = active?.bedroom;
@@ -99,10 +135,20 @@ if (import.meta.env.DEV) {
   };
 }
 
-void loadBedroom()
+void loadBedroom(renderer, maxParticles)
   .then((bedroom) => {
     const baby = new BabyController(bedroom.baby, performance.now());
-    let babyState = createBaby(Date.now());
+    const reactionFx = new ReactionFx(
+      baby,
+      bedroom.baby.scene,
+      bedroom.particles,
+      bedroom.camera,
+      () => bedroom.lighting.lampOn,
+      () => bedroom.camera,
+    );
+    let touches = emptyTouches;
+    let rewards: readonly number[] = [];
+    let rewardedStroke: number | undefined;
     setCamera(bedroom.camera);
     const lampButton = document.createElement('button');
     lampButton.type = 'button';
@@ -111,21 +157,13 @@ void loadBedroom()
     lampButton.hidden = true;
     ui.append(lampButton);
 
-    let pointerGaze: Vector3 | null = null;
-    let petDuringStroke = false;
-    const cameraPosition = new Vector3();
-    const head = bedroom.baby.scene.getObjectByName('head');
-    const pet = (point: Vector3, now: number) => {
-      if (head)
-        baby.pet(head.worldToLocal(point.clone()).x < 0 ? 'R' : 'L', now);
-    };
     const toggleLamp = (now: number) => {
       bedroom.lighting.toggle();
       const asleep = !bedroom.lighting.lampOn;
       bedroom.placeBaby(asleep);
+      babyState = { ...babyState, asleep };
       baby.setAsleep(asleep, now);
-      pointerGaze = null;
-      petDuringStroke = false;
+      touches = emptyTouches;
       lampButton.hidden = !asleep;
       setCamera(bedroom.camera);
     };
@@ -136,22 +174,7 @@ void loadBedroom()
     const input = new InputRouter(
       canvas,
       () => bedroom.camera,
-      (pointer) => {
-        pointerGaze = pointer.gaze;
-        const stroke = pointer.strokeTarget;
-        if (
-          stroke &&
-          bedroom.babyColliders.has(stroke.name) &&
-          !petDuringStroke
-        ) {
-          pet(stroke.point, pointer.time);
-          petDuringStroke = baby.reaction === 'pet';
-        }
-        if (pointer.type === 'up' || pointer.type === 'cancel') {
-          baby.releasePet(pointer.time);
-          petDuringStroke = false;
-        }
-      },
+      (now) => baby.releasePet(now),
     );
     for (const collider of [
       ...bedroom.roomColliders.values(),
@@ -167,36 +190,53 @@ void loadBedroom()
         return;
       }
       if (!target || !bedroom.babyColliders.has(target)) return;
-      if (bedroom.asleep) {
-        if (gesture.type === 'tap') baby.stir(gesture.t);
+      const zone = zoneOf(target);
+      if (zone && gesture.type === 'swipe' && !babyState.asleep) {
+        baby.react('wave_arms', gesture.t, { zone, point: event.point });
         return;
       }
-
       if (
-        gesture.type === 'tap' ||
-        gesture.type === 'stroke' ||
-        gesture.type === 'spam'
+        !zone ||
+        (gesture.type !== 'tap' &&
+          gesture.type !== 'stroke' &&
+          gesture.type !== 'hold')
       )
-        babyState = interaction(babyState, gesture.type === 'spam');
-
-      if (gesture.type === 'spam') baby.react('cry', gesture.t);
-      if (gesture.type === 'tap') {
-        if (target === 'hit_cheek_L' || target === 'hit_cheek_R')
-          baby.tapCheek(target === 'hit_cheek_L' ? 'L' : 'R', gesture.t);
-        if (target.startsWith('hit_foot_')) baby.react('kick', gesture.t);
-        else baby.react(target === 'hit_head' ? 'laugh' : 'giggle', gesture.t);
+        return;
+      const { key, mood, history } = resolveTouch(
+        touches,
+        gesture.type,
+        zone,
+        gesture.t,
+        baby.reaction,
+        babyState.asleep,
+      );
+      touches = history;
+      if (!key) return;
+      const contact = { zone, point: event.point };
+      const accepted =
+        key === 'pet'
+          ? baby.stroke(gesture.t, contact, event.directionX ?? 0, event.live)
+          : baby.react(key, gesture.t, contact);
+      if (!accepted) return;
+      if (
+        key === 'pet' &&
+        gesture.type === 'stroke' &&
+        event.live &&
+        event.point
+      )
+        reactionFx.stroke(event.point, gesture.t, gesture.start.t);
+      if (mood === 'spam') babyState = interaction(babyState, true);
+      if (
+        mood === 'gain' &&
+        (gesture.type !== 'stroke' || rewardedStroke !== gesture.start.t)
+      ) {
+        const reward = rewardTouch(babyState, rewards, gesture.t);
+        babyState = reward.state;
+        rewards = reward.touches;
+        if (gesture.type === 'stroke') rewardedStroke = gesture.start.t;
       }
-      if (gesture.type === 'swipe') baby.react('wave_arms', gesture.t);
-      if (gesture.type === 'stroke' && !petDuringStroke && event.point)
-        pet(event.point, gesture.t);
     });
-    active = {
-      bedroom,
-      baby,
-      input,
-      gaze: () =>
-        pointerGaze ?? bedroom.camera.getWorldPosition(cameraPosition),
-    };
+    active = { bedroom, baby, input, reactionFx };
   })
   .catch((error: unknown) => {
     console.error(error);
@@ -210,11 +250,23 @@ startGameLoop(
   (deltaMs, timestamp) => {
     syncDpr();
     if (active) {
-      const { bedroom, baby, input } = active;
+      const { bedroom, baby, input, reactionFx } = active;
       input.advanceTime(timestamp);
-      baby.update(deltaMs, timestamp, active.gaze());
-      bedroom.updateEffects(deltaMs);
+      const finger = input.pointerWorldPoint(
+        baby.gazeOrigin(gazeOrigin),
+        CHARACTER.look.pointerPlaneOffset,
+        gazePoint,
+      );
+      baby.update(
+        deltaMs,
+        timestamp,
+        babyState,
+        finger ?? bedroom.camera.getWorldPosition(gazePoint),
+        finger !== null,
+      );
       bedroom.lighting.update(deltaMs);
+      reactionFx.update(timestamp, deltaMs, babyState.asleep);
+      bedroom.particles.update(deltaMs);
       renderer.render(bedroom.scene, bedroom.camera);
     } else {
       renderer.clear();
@@ -223,6 +275,7 @@ startGameLoop(
     updateDebug?.(deltaMs);
   },
   () => {
+    if (active) babyState = tick(babyState, Date.now(), { offline: false });
     if (import.meta.env.DEV) coreTickCount++;
   },
 );

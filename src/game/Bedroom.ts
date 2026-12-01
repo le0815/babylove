@@ -1,23 +1,21 @@
 import {
   Color,
-  DataTexture,
   DirectionalLight,
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  MeshToonMaterial,
-  NearestFilter,
   PerspectiveCamera,
   PointLight,
-  RedFormat,
   Scene,
   MathUtils,
 } from 'three';
-import type { Object3D } from 'three';
+import type { Object3D, WebGLRenderer } from 'three';
 import { RENDER } from '../config/render';
 import { AssetLoader } from './assets/AssetLoader';
-import { createContactShadow, createSleepParticles } from './bedroomEffects';
+import { createContactShadow } from './fx/ContactShadow';
+import { Particles } from './fx/Particles';
+import { createSoftMaterials } from './materials';
 
 function registerColliders(root: Object3D) {
   const colliders = new Map<string, Mesh>();
@@ -27,43 +25,6 @@ function registerColliders(root: Object3D) {
     colliders.set(node.name, node);
   });
   return colliders;
-}
-
-function applyToonMaterials(baby: Object3D) {
-  const gradient = new DataTexture(
-    Uint8Array.from(RENDER.toonGradient),
-    RENDER.toonGradient.length,
-    1,
-    RedFormat,
-  );
-  gradient.minFilter = gradient.magFilter = NearestFilter;
-  gradient.needsUpdate = true;
-  const materials = new Map<MeshStandardMaterial, MeshToonMaterial>();
-  baby.traverse((node) => {
-    if (!(node instanceof Mesh) || !node.visible) return;
-    const convert = (source: MeshStandardMaterial) => {
-      if (source.name === 'baby_eye') return source;
-      let toon = materials.get(source);
-      if (!toon) {
-        toon = new MeshToonMaterial({
-          name: source.name,
-          color: source.color,
-          map: source.map,
-          side: source.side,
-          vertexColors: source.vertexColors,
-          gradientMap: gradient,
-        });
-        materials.set(source, toon);
-      }
-      return toon;
-    };
-    if (node.material instanceof MeshStandardMaterial)
-      node.material = convert(node.material);
-    else if (Array.isArray(node.material))
-      node.material = node.material.map((material) =>
-        material instanceof MeshStandardMaterial ? convert(material) : material,
-      );
-  });
 }
 
 function applyBakedMaterials(room: Object3D, shade: Mesh) {
@@ -107,27 +68,38 @@ function applyBakedMaterials(room: Object3D, shade: Mesh) {
 function createLighting(
   scene: Scene,
   shade: Mesh,
-  bakedMaterials: ReturnType<typeof applyBakedMaterials>,
+  updateMaterials: (daylight: number) => void,
 ) {
-  const { day, night, keyPosition, lampColor, lampRange, transitionMs } =
-    RENDER.lighting;
+  const {
+    day,
+    night,
+    keyPosition,
+    fillPosition,
+    lampColor,
+    lampRange,
+    transitionMs,
+  } = RENDER.lighting;
   const sky = new HemisphereLight();
   const key = new DirectionalLight();
+  const fill = new DirectionalLight();
   const point = new PointLight(lampColor, day.lamp, lampRange);
   const daytime = {
     sky: new Color(day.sky),
     ground: new Color(day.ground),
     key: new Color(day.keyColor),
+    fill: new Color(day.fillColor),
   };
   const nighttime = {
     sky: new Color(night.sky),
     ground: new Color(night.ground),
     key: new Color(night.keyColor),
+    fill: new Color(night.fillColor),
   };
 
   key.position.set(...keyPosition);
+  fill.position.set(...fillPosition);
   shade.getWorldPosition(point.position);
-  scene.add(sky, key, point);
+  scene.add(sky, key, fill, point);
 
   let lampOn = true;
   let daylight = 1;
@@ -140,11 +112,12 @@ function createLighting(
     sky.color.lerpColors(nighttime.sky, daytime.sky, daylight);
     sky.groundColor.lerpColors(nighttime.ground, daytime.ground, daylight);
     key.color.lerpColors(nighttime.key, daytime.key, daylight);
+    fill.color.lerpColors(nighttime.fill, daytime.fill, daylight);
+    fill.intensity = MathUtils.lerp(night.fill, day.fill, daylight);
     sky.intensity = MathUtils.lerp(night.hemisphere, day.hemisphere, daylight);
     key.intensity = MathUtils.lerp(night.key, day.key, daylight);
     point.intensity = MathUtils.lerp(night.lamp, day.lamp, daylight);
-    for (const { material, dayColor, nightColor } of bakedMaterials)
-      material.color.lerpColors(nightColor, dayColor, daylight);
+    updateMaterials(daylight);
   }
   update(0);
   return {
@@ -158,7 +131,10 @@ function createLighting(
   };
 }
 
-export async function loadBedroom() {
+export async function loadBedroom(
+  renderer: WebGLRenderer,
+  maxParticles: number,
+) {
   const loader = new AssetLoader();
   await loader.preload();
   const [room, baby] = await Promise.all([
@@ -190,27 +166,36 @@ export async function loadBedroom() {
   const babyColliders = registerColliders(baby.scene);
   if (!roomColliders.has('hit_lamp'))
     throw new Error('Bedroom requires hit_lamp');
-  const lighting = createLighting(
-    scene,
-    shade,
-    applyBakedMaterials(room.scene, shade),
-  );
-  applyToonMaterials(baby.scene);
+  const bakedMaterials = applyBakedMaterials(room.scene, shade);
+  const softMaterials = createSoftMaterials(renderer);
+  softMaterials.apply(baby.scene, 'character');
 
-  const seatShadow = createContactShadow(seat, bouncer, 0.13, 0.17, 0.03, 0.42);
-  const bedShadow = createContactShadow(
-    mattress,
-    bassinet,
-    0.17,
-    0.27,
-    0.04,
-    0.35,
-  );
-  seatShadow.name = 'contact_shadow_bouncer';
-  bedShadow.name = 'contact_shadow_bassinet';
-  const particles = createSleepParticles();
-  const head = baby.scene.getObjectByName('head');
-  scene.add(seatShadow, bedShadow, particles.group);
+  const seatShadow = createContactShadow(baby.scene, seat, {
+    mesh: bouncer,
+    radiusX: 0.13,
+    radiusZ: 0.17,
+    offsetZ: 0.03,
+    opacity: 0.42,
+  });
+  const bedShadow = createContactShadow(baby.scene, mattress, {
+    mesh: bassinet,
+    radiusX: 0.17,
+    radiusZ: 0.27,
+    offsetZ: 0.04,
+    opacity: 0.35,
+  });
+  seatShadow.mesh.name = 'contact_shadow_bouncer';
+  bedShadow.mesh.name = 'contact_shadow_bassinet';
+  const particles = new Particles(maxParticles);
+  scene.add(seatShadow.mesh, bedShadow.mesh, particles.mesh);
+
+  const lighting = createLighting(scene, shade, (daylight) => {
+    softMaterials.update(daylight);
+    seatShadow.setDaylight(daylight);
+    bedShadow.setDaylight(daylight);
+    for (const { material, dayColor, nightColor } of bakedMaterials)
+      material.color.lerpColors(nightColor, dayColor, daylight);
+  });
 
   const anchors = { seat, mattress };
   let asleep = false;
@@ -224,10 +209,8 @@ export async function loadBedroom() {
       baby.scene.quaternion,
       baby.scene.scale,
     );
-    seatShadow.visible = !sleeping;
-    bedShadow.visible = sleeping;
-    particles.group.visible = sleeping;
-    particles.reset();
+    seatShadow.mesh.visible = !sleeping;
+    bedShadow.mesh.visible = sleeping;
   }
   placeBaby(false);
 
@@ -244,12 +227,6 @@ export async function loadBedroom() {
     babyColliders,
     lighting,
     placeBaby,
-    updateEffects(deltaMs: number) {
-      if (asleep) {
-        if (head) head.getWorldPosition(particles.group.position);
-        else particles.group.position.copy(baby.scene.position);
-        particles.update(deltaMs);
-      }
-    },
+    particles,
   };
 }
