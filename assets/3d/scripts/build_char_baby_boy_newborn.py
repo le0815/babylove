@@ -1,7 +1,10 @@
 """A3.0c: newborn boy v3 (char_baby_boy_newborn), soft-3D, built entirely by script.
 (v2 = A3.0b; v3 adds real hands with fingers + per-finger rig, feet with toes, modelled ears,
 a closed soft mouth, a slimmer jaw / defined chin, exact left-right symmetry, a soft hair curl
-with painted fuzz, and painted skin depth.)
+with painted fuzz, and painted skin depth. Round 2: chubby short fingers with palm pads and a low
+thumb, toes melted into the foot mass, smoother ears, a plump comma curl lying on the scalp, a
+soft chin fold instead of the neck ledge, soft brow bulges, and triangles moved from the head /
+torso to the hands, feet and ears.)
 
 Run (from the repo root):
   flatpak run org.blender.Blender -b --factory-startup \
@@ -17,7 +20,8 @@ How the body is made (organic, seamless, deterministic):
   1. An implicit surface: smooth-union (polynomial smin) of soft primitives -- ellipsoids and
      round cones for head, jowls, chin, cheeks, torso, chubby limbs, hands (palm, four
      two-segment fingers, thumb, knuckle dimples), feet (sole pads, five toes), ears (plate,
-     helix rim, antihelix + crus, concha bowl, tragus, lobe) and the hair curl. Small blend radii give the newborn creases (neck, wrists, ankles); extra ring
+     helix rim, antihelix + crus, concha bowl, tragus, lobe); the comma-shaped hair curl
+     (the one asymmetric part) is polygonised on its own and joined into the body mesh. Small blend radii give the newborn creases (neck, wrists, ankles); extra ring
      terms add knee / thigh-roll grooves and the romper hems. The eye sockets and the mouth
      (slit + inner cavity + tongue) are carved into the same field.
   2. The x >= 0 half of the field is sampled on a 0.9 mm grid and polygonised with OpenVDB
@@ -184,12 +188,12 @@ def masked(P, d, box, fn):
 
 # fingers, index -> pinky: (offset across the knuckle line, length, base / tip radius, splay deg)
 FINGERS = ["finger_index", "finger_middle", "finger_ring", "finger_pinky"]
-FINGER_SPEC = ((0.0152, 0.0152, 0.0050, 0.0044, 9), (0.0051, 0.0166, 0.0052, 0.0046, 3),
-               (-0.0051, 0.0156, 0.0049, 0.0043, -4), (-0.0149, 0.0128, 0.0045, 0.0039, -11))
+FINGER_SPEC = ((0.0158, 0.0138, 0.0057, 0.0051, 13), (0.0054, 0.0150, 0.0059, 0.0053, 4),
+               (-0.0052, 0.0142, 0.0056, 0.0050, -5), (-0.0150, 0.0118, 0.0051, 0.0046, -15))
 HAND_SCALE = 1.12
 # toes, big -> little: (lateral offset (- = toward the midline), set-back, radius, lift)
-TOE_SPEC = ((-0.0122, 0.0, 0.0063, 0.0030), (-0.0030, 0.0014, 0.0046, 0.0040), (0.0049, 0.0036, 0.0043, 0.0034),
-            (0.0120, 0.0064, 0.0040, 0.0022), (0.0183, 0.0098, 0.0037, 0.0008))
+TOE_SPEC = ((-0.0130, 0.0, 0.0068, 0.0034), (-0.0034, 0.0004, 0.0050, 0.0040), (0.0040, 0.0020, 0.0046, 0.0035),
+            (0.0106, 0.0042, 0.0042, 0.0026), (0.0163, 0.0070, 0.0038, 0.0015))
 
 
 class BabyShape:
@@ -202,12 +206,13 @@ class BabyShape:
         self.JOWL_C, self.JOWL_R = V(0, -0.033, 0.251), (0.055, 0.048, 0.038)
         self.CHEEK_C, self.CHEEK_R = (0.046, -0.050, 0.263), (0.034, 0.031, 0.030)
         self.CHIN = (V(0, -0.061, 0.226), (0.016, 0.011, 0.010))
-        self.k_neck = 0.010
+        self.k_neck = 0.022
         # torso (romper + diaper volume)
         self.PELVIS = (V(0, 0.006, 0.056), (0.077, 0.069, 0.058))
         self.BELLY = (V(0, -0.008, 0.110), (0.081, 0.075, 0.068))
         self.CHEST = (V(0, 0.004, 0.168), (0.066, 0.058, 0.046))
-        self.NECK = (V(0, 0.008, 0.188), V(0, 0.008, 0.226), 0.044, 0.040)
+        self.NECK = (V(0, 0.008, 0.188), V(0, 0.004, 0.226), 0.050, 0.047)
+        self.CHIN_ROLL = (V(0, -0.016, 0.214), (0.050, 0.042, 0.017))  # soft chubby fold under the chin
         self.COLLAR_Z = 0.203
         # arms (A-pose, 35 deg from vertical, a little forward) + real hands
         self.arm = {}
@@ -235,14 +240,15 @@ class BabyShape:
                 d2 = turn(d, n, 20)                 # relaxed: a little curl at rest
                 t = m + d2 * (0.52 * L - 0.3 * r1)
                 fingers.append(dict(B=b, M=m, T=t, r0=r0, rm=0.5 * (r0 + r1), r1=r1, d=d, d2=d2, L=L))
-            ta = W + (a * 0.0085 + w * 0.0140 + n * 0.0045) * hs
-            dt = (a * 0.50 + w * 0.55 + n * 0.45).normalized()
-            tm = ta + dt * (0.0090 * hs)
-            dt2 = turn(dt, a, 28)
-            tb = tm + dt2 * (0.0078 * hs)
-            hbox = bbox_of([W, H, Kc, ta, tm, tb] + [f["T"] for f in fingers], 0.014)
+            ta = W + (a * 0.0105 + w * 0.0145 + n * 0.0060) * hs
+            dt = (a * 0.55 + w * 0.40 + n * 0.55).normalized()
+            tm = ta + dt * (0.0086 * hs)
+            dt2 = turn(dt, a, 10)
+            tb = tm + dt2 * (0.0070 * hs)
+            thenar = W + (a * 0.0105 + w * 0.0105 + n * 0.0070) * hs
+            hbox = bbox_of([W, H, Kc, ta, tm, tb, thenar] + [f["T"] for f in fingers], 0.024)
             self.arm[side] = dict(S=S, E=E, W=W, H=H, dA=dA, dF=dF, n=n, w=w, Kc=Kc, fingers=fingers,
-                                  ta=ta, tm=tm, tb=tb, dt=dt, dt2=dt2, s=s, rot=cols(w, n, a), hbox=hbox)
+                                  ta=ta, tm=tm, tb=tb, dt=dt, dt2=dt2, s=s, thenar=thenar, rot=cols(w, n, a), hbox=hbox)
         # legs (hip flexed 35 deg forward, splayed, knees soft) + feet with toes
         self.leg = {}
         for s, side in ((1, "L"), (-1, "R")):
@@ -259,7 +265,7 @@ class BabyShape:
             F = A + V(s * 0.003, -0.019, -0.012)
             heel = F - f * 0.016 - u * 0.001
             ball = F + f * 0.011 - u * 0.0055
-            toes = [dict(c=F + f * (0.0272 - back) + l * lat + u * h, r=r) for lat, back, r, h in TOE_SPEC]
+            toes = [dict(c=F + f * (0.0216 - back) + l * lat + u * h, r=r) for lat, back, r, h in TOE_SPEC]
             toe = A + V(s * 0.006, -0.050, -0.014)
             fbox = bbox_of([A, F, heel] + [t["c"] for t in toes], 0.03)
             self.leg[side] = dict(H=Hp, K=K, A=A, F=F, toe=toe, dT=dT, dS=dS, s=s, f=f, u=u, l=l, heel=heel,
@@ -275,10 +281,10 @@ class BabyShape:
             if a.y > 0:
                 a = -a                              # +a: toward the face
             pt = lambda ea, eb, ec=0.0, E=E, a=a, b=b, c=c: E + a * ea + b * eb + c * ec
-            th = np.radians(np.linspace(62, 258, 11))
+            th = np.radians(np.linspace(62, 258, 29))
             helix = [pt(0.0104 * math.cos(t), 0.0152 * math.sin(t), 0.0016) for t in th]
-            helix_r = list(np.interp(np.degrees(th), [62, 110, 200, 258], [0.0018, 0.0026, 0.0026, 0.0021]))
-            th2 = np.radians(np.linspace(95, 235, 7))
+            helix_r = list(np.interp(np.degrees(th), [62, 110, 200, 258], [0.0021, 0.0029, 0.0029, 0.0024]))
+            th2 = np.radians(np.linspace(95, 235, 17))
             anti = [pt(-0.0006 + 0.0060 * math.cos(t), 0.0005 + 0.0090 * math.sin(t), 0.0016) for t in th2]
             anti_r = list(np.interp(np.degrees(th2), [95, 165, 235], [0.0016, 0.0021, 0.0016]))
             self.ear[s] = dict(
@@ -290,9 +296,7 @@ class BabyShape:
                 tragus=(pt(0.0082, -0.0034, 0.0020), 0.0021),
                 box=bbox_of([E], 0.026))
         # hair: one soft curl on the crown (hair_tuft bone) + fine wisps lying on the scalp
-        self.CURL = [V(0, 0.016, 0.372), V(0, 0.011, 0.386), V(0, 0.002, 0.395), V(0, -0.009, 0.399),
-                     V(0, -0.018, 0.396), V(0, -0.022, 0.389), V(0, -0.0205, 0.3835)]
-        self.CURL_R = [0.0050, 0.0044, 0.0037, 0.0030, 0.0023, 0.0017, 0.0012]
+        self.CURL_R = [0.0068, 0.0070, 0.0066, 0.0060, 0.0052, 0.0044, 0.0036, 0.0029, 0.0023, 0.0018]
         self.HAIR_BOX = ([-0.07, -0.07, 0.33], [0.07, 0.075, 0.41])
         self._features()
 
@@ -309,6 +313,7 @@ class BabyShape:
         d = sd_ellipsoid(P, self.HEAD_C, self.HEAD_R)
         d = smin(d, sd_ellipsoid(P, self.JOWL_C, self.JOWL_R), 0.025)
         d = smin(d, sd_ellipsoid(P, *self.CHIN), 0.008)
+        d = smin(d, sd_ellipsoid(P, *self.CHIN_ROLL), 0.010)
         cx, cy, cz = self.CHEEK_C
         for s in (1, -1):
             d = smin(d, sd_ellipsoid(P, V(s * cx, cy, cz), self.CHEEK_R), 0.02)
@@ -317,19 +322,20 @@ class BabyShape:
         return d
 
     def g_head(self, P):
-        return smin(self.g_head_only(P), self.g_tuft(P), 0.0025)
+        # (the hair curl is asymmetric: it is not part of the mirrored body field, see build_curl)
+        return self.g_head_only(P)
 
     def g_head_only(self, P):
         d = self.g_head_base(P)
         d = smin(d, sd_ellipsoid(P, self.NOSE_C, (0.0085, 0.006, 0.0062)), 0.005)
         for s in (1, -1):
-            d = masked(P, d, self.ear[s]["box"], lambda Q, dq, s=s: smin(dq, self.g_ear(Q, s), 0.0035))
+            d = masked(P, d, self.ear[s]["box"], lambda Q, dq, s=s: smin(dq, self.g_ear(Q, s), 0.0048))
         return d
 
     def g_ear(self, P, s):
         e = self.ear[s]
         d = sd_ellipsoid(P, e["E"], (0.0118, 0.0168, 0.0032), e["rot"])
-        d = smin(d, chain_sd(P, e["helix"], e["helix_r"], 0.001), 0.0012)
+        d = smin(d, chain_sd(P, e["helix"], e["helix_r"], 0.0015), 0.0018)
         a_, b_, r1, r2 = e["crus"]
         d = smin(d, sd_round_cone(P, a_, b_, r1, r2), 0.0010)
         d = smin(d, sd_ellipsoid(P, e["lobe"][0], e["lobe"][1], e["rot"]), 0.003)
@@ -346,8 +352,7 @@ class BabyShape:
     def g_curl(self, P):
         """Main curl: a flattened ribbon (wider across the head than it is thick)."""
         c = np.asarray(self.CURL[0])
-        Q = (P - c) * np.array([0.70, 1.0, 1.0]) + c
-        return chain_sd(Q, self.CURL, self.CURL_R, 0.002)
+        return chain_sd(P, self.CURL, self.CURL_R, 0.003)
 
     def g_side_curls(self, P):
         d = np.full(len(P), 0.05)
@@ -367,13 +372,13 @@ class BabyShape:
 
     def sd_finger(self, P, f):
         return smin(sd_round_cone(P, f["B"], f["M"], f["r0"], f["rm"]),
-                    sd_round_cone(P, f["M"], f["T"], f["rm"], f["r1"]), 0.0012)
+                    sd_round_cone(P, f["M"], f["T"], f["rm"], f["r1"]), 0.0020)
 
     def sd_thumb(self, P, side):
         a = self.arm[side]
         hs = HAND_SCALE
-        return smin(sd_round_cone(P, a["ta"], a["tm"], 0.0068 * hs, 0.0058 * hs),
-                    sd_round_cone(P, a["tm"], a["tb"], 0.0058 * hs, 0.0050 * hs), 0.0015)
+        return smin(sd_round_cone(P, a["ta"], a["tm"], 0.0068 * hs, 0.0062 * hs),
+                    sd_round_cone(P, a["tm"], a["tb"], 0.0062 * hs, 0.0055 * hs), 0.0020)
 
     def sd_palm(self, P, side):
         a = self.arm[side]
@@ -381,12 +386,19 @@ class BabyShape:
 
     def g_hand(self, P, d, side):
         a = self.arm[side]
+        hs = HAND_SCALE
         dp = smin(d, self.sd_palm(P, side), 0.007)
-        out = smin(dp, self.sd_thumb(P, side), 0.0045)
+        # fleshy pads: thenar (thumb base), hypothenar (heel on the pinky side), under the knuckles
+        dp = smin(dp, sd_ellipsoid(P, a["thenar"], (0.0105 * hs, 0.0075 * hs, 0.0125 * hs), a["rot"]), 0.005)
+        dp = smin(dp, sd_ellipsoid(P, a["W"] + (a["dF"] * 0.0120 - a["w"] * 0.0110 + a["n"] * 0.0055) * hs,
+                                   (0.0090 * hs, 0.0065 * hs, 0.0120 * hs), a["rot"]), 0.005)
+        dp = smin(dp, sd_ellipsoid(P, a["Kc"] + (a["n"] * 0.0045 - a["dF"] * 0.0035) * hs,
+                                   (0.0185 * hs, 0.0062 * hs, 0.0060 * hs), a["rot"]), 0.004)
+        out = smin(dp, self.sd_thumb(P, side), 0.0060)
         for f in a["fingers"]:
-            out = np.minimum(out, smin(dp, self.sd_finger(P, f), 0.0026))
+            out = np.minimum(out, smin(dp, self.sd_finger(P, f), 0.0034))
         for c in a.get("dimples", []):  # soft knuckle dimples on the back of the hand
-            out = smax(out, -sd_sphere(P, c, 0.0017), 0.0010)
+            out = smax(out, -sd_sphere(P, c, 0.0016), 0.0014)
         return out
 
     def g_arm(self, P, side):
@@ -398,17 +410,24 @@ class BabyShape:
     def sd_toe(self, P, side, t):
         L = self.leg[side]
         r = t["r"]
-        return sd_ellipsoid(P, t["c"], (r * 0.84, r * 0.86, r * 1.25), L["rot"])
+        return sd_ellipsoid(P, t["c"], (r * 0.94, r * 0.88, r * 1.32), L["rot"])
 
     def g_foot(self, P, d, side):
         L = self.leg[side]
-        body = sd_ellipsoid(P, L["F"], (0.0205, 0.0160, 0.0215), L["rot"])
+        body = sd_ellipsoid(P, L["F"], (0.0205, 0.0160, 0.0195), L["rot"])
         body = smin(body, sd_ellipsoid(P, L["heel"], (0.0155, 0.0150, 0.0140), L["rot"]), 0.006)
-        body = smin(body, sd_ellipsoid(P, L["ball"], (0.0185, 0.0110, 0.0150), L["rot"]), 0.006)
+        body = smin(body, sd_ellipsoid(P, L["ball"], (0.0185, 0.0110, 0.0120), L["rot"]), 0.006)
+        # fat pad on top of the foot
+        body = smin(body, sd_ellipsoid(P, L["F"] + L["u"] * 0.0060 + L["f"] * 0.0010, (0.0165, 0.0095, 0.0150), L["rot"]), 0.008)
         df = smin(d, body, 0.006)
-        out = df
-        for t in L["toes"]:
-            out = np.minimum(out, smin(df, self.sd_toe(P, side, t), 0.0022))
+        # big toe: its own soft lobe; the four small toes melt into one another (soft bumps of
+        # the same mass, progressively smaller and tucked)
+        t0 = L["toes"][0]
+        out = np.minimum(df, smin(df, self.sd_toe(P, side, t0), 0.0034 + 0.22 * t0["r"]))
+        small = self.sd_toe(P, side, L["toes"][1])
+        for t in L["toes"][2:]:
+            small = smin(small, self.sd_toe(P, side, t), 0.0026)
+        out = np.minimum(out, smin(df, small, 0.0045))
         return out
 
     def g_leg(self, P, side):
@@ -485,13 +504,15 @@ class BabyShape:
             for xy, r0 in ():  # (no raised strands: the scalp hair is painted)
                 pts = [self.top_point(s * x, y, 0.0004) for x, y in xy]
                 self.WISPS.append((pts, [r0, r0 * 0.85, r0 * 0.66, r0 * 0.45]))
-        # two small side curls (mirrored) beside the main one, curling out and forward
-        self.SIDE_CURLS = []
-        for s in (1, -1):
-            pts = [self.top_point(s * x, y, lift) for x, y, lift in
-                   ((0.0060, 0.0120, -0.0008), (0.0105, 0.0060, 0.0016), (0.0140, -0.0010, 0.0020),
-                    (0.0150, -0.0085, 0.0015), (0.0125, -0.0140, 0.0009))]
-            self.SIDE_CURLS.append((pts, [0.0019, 0.0017, 0.0014, 0.0011, 0.0008]))
+        # one plump comma curl lying on the crown: a thick root mostly sunk in the scalp (only a
+        # low soft ridge shows), sweeping forward and curling round to the baby's left. It is
+        # the one asymmetric part: a separate closed piece joined into the body mesh (build_curl)
+        self.CURL = [self.top_point(x, y, lift) for x, y, lift in
+                     ((0.000, 0.026, -0.0040), (0.000, 0.016, -0.0026), (0.0010, 0.006, -0.0014),
+                      (0.0030, -0.0035, -0.0006), (0.0065, -0.0105, 0.0001), (0.0115, -0.0135, 0.0006),
+                      (0.0160, -0.0110, 0.0010), (0.0175, -0.0055, 0.0013), (0.0152, -0.0012, 0.0016),
+                      (0.0115, -0.0010, 0.0017))]
+        self.SIDE_CURLS = []  # (no thin strands)
         # knuckle dimple centres: just outside the back of each knuckle
         for side in "LR":
             a = self.arm[side]
@@ -552,6 +573,11 @@ class BabyShape:
                 lo, hi = pad(c, reach + 0.01)
                 out.append((lo, hi, lambda P, d, c=c, ax=ax, dep=dep, wid=wid, reach=reach:
                             d + ring(P, c, ax, dep, wid, reach)))
+        # forehead structure: very soft brow bulges over the eyes
+        for s in (1, -1):
+            bc = np.array([s * 0.036, self.surface_y(s * 0.036, 0.318), 0.318])
+            lo, hi = pad(bc, 0.04)
+            out.append((lo, hi, lambda P, d, bc=bc: d - 0.0015 * np.exp(-np.sum(((P - bc) / np.array([0.020, 0.012, 0.009])) ** 2, 1))))
         c = V(0, 0.008, self.COLLAR_Z)
         lo, hi = pad(c, 0.07)
         out.append((lo, hi, lambda P, d: d + ring(P, c, (0, 0, 1), -0.0010, 0.0017, 0.058)))
@@ -657,6 +683,63 @@ def polygonize(shape, vs, name):
     return ob
 
 
+class _CurlField:
+    """eval_points adapter so project_relax can pull the curl mesh onto the curl's own field."""
+
+    def __init__(self, shape):
+        self.shape = shape
+
+    def eval_points(self, P):
+        return self.shape.g_curl(np.asarray(P, dtype=np.float64))
+
+
+def build_curl(shape, body, vs=0.0004, target_tris=440):
+    """The hair curl: polygonised on its own (full x range, it curls to one side), decimated,
+    projected onto its field, the part buried in the scalp removed, then joined into the body
+    mesh (same material; the painted hair shadow round the root hides the junction)."""
+    pts = np.array([p[:] for p in shape.CURL])
+    lo = pts.min(0) - 0.010
+    hi = pts.max(0) + 0.010
+    n = np.ceil((hi - lo) / vs).astype(int) + 1
+    axes = [lo[i] + vs * np.arange(n[i]) for i in range(3)]
+    g = np.meshgrid(*axes, indexing="ij")
+    P = np.stack([a.ravel() for a in g], axis=1)
+    D = shape.g_curl(P).reshape(tuple(n)).astype(np.float32)
+    grid = openvdb.FloatGrid(0.05)
+    grid.copyFromArray(D)
+    v, tris, quads = grid.convertToPolygons(isovalue=0.0, adaptivity=0.0)
+    v = v.astype(np.float64) * vs + lo
+    me = bpy.data.meshes.new("curl")
+    me.from_pydata(v.tolist(), [], [tuple(q) for q in quads.tolist()] + [tuple(t) for t in tris.tolist()])
+    me.update()
+    ob = bpy.data.objects.new("curl", me)
+    bpy.context.scene.collection.objects.link(ob)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=vs * 0.05)
+    # (kept closed: an open skirt would be one more mesh boundary next to the eye-hole loops)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.view_layer.objects.active = ob
+    m = ob.modifiers.new("dec", "DECIMATE")
+    m.decimate_type = "COLLAPSE"
+    m.ratio = min(1.0, target_tris / max(1, sum(len(p.vertices) - 2 for p in me.polygons)))
+    m.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier="dec")
+    project_relax(ob, _CurlField(shape), iters=3)
+    ob.data.polygons.foreach_set("use_smooth", [True] * len(ob.data.polygons))
+    nt = C.tri_count(ob)[0]
+    # join into the body
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    ob.select_set(True)
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    return nt
+
+
 def mirror_x(ob):
     """Snap the open seam onto x = 0, mirror the half and weld: an exactly symmetric body."""
     bm = bmesh.new()
@@ -718,10 +801,14 @@ def project_relax(ob, shape, iters=3, lam=0.35):
     me.update()
 
 
+DEC_FACTOR = 7.0
+DW = dict(body=0.08, head=0.13, face=0.45, hand=0.7, foot=0.65, ear=0.9, tip=1.0)
+
+
 def detail_weights(shape, P):
     """Decimation protection: face features 1, hands/ears/feet less, body 0."""
-    w = 0.22 * sstep(0.17, 0.21, P[:, 2])  # whole head: keep the silhouette round
-    f = np.exp(-(((P[:, 0]) / 0.075) ** 2 + ((P[:, 2] - 0.27) / 0.055) ** 2)) * (P[:, 1] < -0.02)
+    w = np.maximum(DW["head"] * sstep(0.17, 0.21, P[:, 2]), DW["body"])  # head: keep the silhouette round
+    f = DW["face"] * np.exp(-(((P[:, 0]) / 0.075) ** 2 + ((P[:, 2] - 0.27) / 0.055) ** 2)) * (P[:, 1] < -0.02)
     w = np.maximum(w, f)
     for side in "LR":
         c = shape.eye[side]
@@ -729,11 +816,13 @@ def detail_weights(shape, P):
     w = np.maximum(w, np.exp(-(_len(P - np.asarray(shape.MOUTH_C + V(0, 0.008, -0.003))) / 0.022) ** 2))
     for side in "LR":
         a, l = shape.arm[side], shape.leg[side]
-        w = np.maximum(w, 0.55 * np.exp(-(_len(P - np.asarray(a["H"])) / 0.03) ** 2))
-        w = np.maximum(w, 1.0 * np.exp(-(_len(P - np.asarray(a["Kc"] + a["dF"] * 0.007)) / 0.022) ** 2))
-        w = np.maximum(w, 0.85 * np.exp(-(_len(P - np.asarray(l["F"] + l["f"] * 0.024)) / 0.018) ** 2))
+        w = np.maximum(w, DW["hand"] * sstep(0.040, 0.026, _len(P - np.asarray(a["H"] + a["dF"] * 0.006))))
+        w = np.maximum(w, DW["foot"] * sstep(0.034, 0.020, _len(P - np.asarray(l["F"] + l["f"] * 0.012))))
+        for f in a["fingers"]:  # rounded fingertips: densest
+            w = np.maximum(w, DW["tip"] * sstep(0.008, 0.004, _len(P - np.asarray(f["T"]))))
+        w = np.maximum(w, DW["tip"] * sstep(0.008, 0.004, _len(P - np.asarray(a["tb"]))))
     for s in (1, -1):
-        w = np.maximum(w, 1.0 * np.exp(-(_len(P - np.asarray(shape.ear[s]["E"])) / 0.022) ** 2))
+        w = np.maximum(w, DW["ear"] * sstep(0.024, 0.016, _len(P - np.asarray(shape.ear[s]["E"]))))
     hb = in_box(P, *shape.HAIR_BOX)
     if hb.any():
         w[hb] = np.maximum(w[hb], 0.8 * sstep(0.003, 0.0, shape.g_tuft(P[hb])))
@@ -751,6 +840,15 @@ def decimate_to(ob, shape, target_tris, factor=6.0):
         vg.add([int(i)], float(w[i]), "REPLACE")
     bpy.context.view_layer.objects.active = ob
     tris0 = sum(len(p.vertices) - 2 for p in me.polygons)
+    if tris0 > target_tris * 8:
+        # uniform pre-pass (still ~4x denser than the target everywhere): the weighted pass
+        # below then never has to collapse the unprotected areas by 99 % in one go
+        m = ob.modifiers.new("pre", "DECIMATE")
+        m.decimate_type = "COLLAPSE"
+        m.ratio = target_tris * 8 / tris0
+        m.use_collapse_triangulate = True
+        bpy.ops.object.modifier_apply(modifier="pre")
+        tris0 = sum(len(p.vertices) - 2 for p in me.polygons)
     ratio = target_tris / tris0
     for attempt in range(4):
         m = ob.modifiers.new("dec", "DECIMATE")
@@ -865,39 +963,45 @@ def layout_uvs(ob, shape):
     planar = face_planar_mask(shape, cent, nrm, gd["head"], other)
     if not me.uv_layers:
         me.uv_layers.new(name="UVMap")
-    # smart project the rest
-    me.polygons.foreach_set("select", (~planar).tolist())
-    bpy.context.view_layer.objects.active = ob
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_mode(type="FACE")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(55), island_margin=0.002, area_weight=0.0,
-                             correct_aspect=False, scale_to_bounds=False)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bm.faces.ensure_lookup_table()
-    uv = bm.loops.layers.uv.active
-    fu0, fv0, fu1, fv1 = FACE_UV
-    for f in bm.faces:
-        if planar[f.index]:
-            for l in f.loops:
-                x, z = l.vert.co.x, l.vert.co.z
-                l[uv].uv = (fu0 + (x - FACE_X[0]) / (FACE_X[1] - FACE_X[0]) * (fu1 - fu0),
-                            fv0 + (z - FACE_Z[0]) / (FACE_Z[1] - FACE_Z[0]) * (fv1 - fv0))
-    # Blender's island packer fills the REST box (islands pre-stretched in v, packed into the unit
-    # square without rotation, then squashed back); faces whose smart-project UVs fold over
-    # other faces get one cell each in a strip at the bottom; the hidden lid lining samples one
-    # flat skin patch (its tiny islands would bleed neighbouring colours at low mip levels)
-    R = shape.EYE_R + shape.EYE_M
+    # smart project the rest (the angle limit is retried when an island folds over itself badly)
+    for angle in (55, 50, 60, 45, 66):
+        me.polygons.foreach_set("select", (~planar).tolist())
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_mode(type="FACE")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=0.002, area_weight=0.0,
+                                 correct_aspect=False, scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        uv = bm.loops.layers.uv.active
+        fu0, fv0, fu1, fv1 = FACE_UV
+        for f in bm.faces:
+            if planar[f.index]:
+                for l in f.loops:
+                    x, z = l.vert.co.x, l.vert.co.z
+                    l[uv].uv = (fu0 + (x - FACE_X[0]) / (FACE_X[1] - FACE_X[0]) * (fu1 - fu0),
+                                fv0 + (z - FACE_Z[0]) / (FACE_Z[1] - FACE_Z[0]) * (fv1 - fv0))
+        # Blender's island packer fills the REST box (islands pre-stretched in v, packed into the unit
+        # square without rotation, then squashed back); faces whose smart-project UVs fold over
+        # other faces get one cell each in a strip at the bottom; the hidden lid lining samples one
+        # flat skin patch (its tiny islands would bleed neighbouring colours at low mip levels)
+        R = shape.EYE_R + shape.EYE_M
 
-    def lining(f):
-        c = f.calc_center_median()
-        return any((c - shape.eye[s]).length < R + 0.0015 and -(c.y - shape.eye[s].y) < shape.EYE_DEPTH - 0.0004
-                   for s in "LR")
-    rest = [f for f in bm.faces if not planar[f.index]]
-    lin = {f.index for f in rest if lining(f)}
-    rest = [f for f in rest if f.index not in lin]
-    lone = uv_overlaps(rest, uv)
+        def lining(f):
+            c = f.calc_center_median()
+            return any((c - shape.eye[s]).length < R + 0.0015 and -(c.y - shape.eye[s].y) < shape.EYE_DEPTH - 0.0004
+                       for s in "LR")
+        rest = [f for f in bm.faces if not planar[f.index]]
+        lin = {f.index for f in rest if lining(f)}
+        rest = [f for f in rest if f.index not in lin]
+        lone = uv_overlaps(rest, uv)
+        cap = 4 * int((REST_UV[2] - REST_UV[0]) / (LONE_STRIP / 4))
+        if len(lone) <= cap:
+            break
+        print("uv: %d folded faces at %d deg, retrying" % (len(lone), angle))
+        bm.free()
     u0, v0, u1, v1 = REST_UV
     H = v1 - v0 - LONE_STRIP
     packed = [f for f in rest if f.index not in lone]
@@ -959,7 +1063,7 @@ def hexc(h):
 
 SKIN, SKIN_D, CLOTH, CLOTH_D = "f8dec8", "f1b99a", "b8e0ff", "85c1f2"
 HAIR, CHEEK, BROW, LASH = "c99a6b", "ffb3c7", "c98a68", "5a3b3a"
-HAIR_HI, FUZZ, HILITE, ROSE, NAIL, LIP = "e6c79c", "e6c79c", "fff4e0", "d9a0b0", "ffe9f0", "ffb3c7"
+HAIR_HI, FUZZ, HILITE, ROSE, NAIL, LIP = "e6c79c", "c99a6b", "fff4e0", "d9a0b0", "ffe9f0", "ffb3c7"
 MOUTH_IN, TONGUE, WHITE = "b23e4b", "ff8faf", "ffffff"
 IRIS_RING, IRIS_TOP, IRIS_LOW, SCLERA_SH = "5a3b3a", "5a3b3a", "9c6248", "c9b6f0"
 
@@ -1065,7 +1169,7 @@ def paint_colour(shape, P):
     for side in "LR":
         a, l = shape.arm[side], shape.leg[side]
         zone = np.maximum(zone, sstep(0.034, 0.024, _len(P - np.asarray(a["H"] + a["dF"] * 0.010))))
-        zone = np.maximum(zone, sstep(0.042, 0.030, _len(P - np.asarray(l["F"]))))
+        zone = np.maximum(zone, 0.55 * sstep(0.042, 0.030, _len(P - np.asarray(l["F"]))))
     for s in (1, -1):
         zone = np.maximum(zone, sstep(0.028, 0.020, _len(P - np.asarray(shape.ear[s]["E"]))))
     o = np.clip(occ, 0, 1) ** 0.8 * lidfree * zone
@@ -1078,6 +1182,9 @@ def paint_colour(shape, P):
     for s in (1, -1):
         hl = np.maximum(hl, 0.30 * g((s * 0.050, fy(s * 0.050, 0.274), 0.274), (0.012, 0.012, 0.007)) * lidfree)
         col = mix(col, hexc(SKIN_D)[None, :] * np.ones((n, 1)), 0.22 * g((s * 0.076, -0.045, 0.312), (0.02, 0.03, 0.03)) * hw * skin)
+        # forehead structure: soft temple shading, a faint highlight on each brow bulge
+        col = mix(col, hexc(SKIN_D)[None, :] * np.ones((n, 1)), 0.13 * g((s * 0.066, fy(s * 0.066, 0.322), 0.322), (0.012, 0.02, 0.022)) * hw * skin)
+        hl = np.maximum(hl, 0.22 * g((s * 0.036, fy(s * 0.036, 0.321), 0.321), (0.014, 0.012, 0.006)) * front)
     hl = np.maximum(hl, 0.25 * g((0, fy(0, 0.226), 0.226), (0.008, 0.01, 0.005)))
     col = mix(col, np.tile(hexc(HILITE), (n, 1)), hl * hw * skin)
     # soft shadow tints: philtrum / under the nose, under the lower lip, eye-socket crease
@@ -1104,7 +1211,7 @@ def paint_colour(shape, P):
         warm = np.maximum(warm, 0.18 * g(a["H"] + a["n"] * 0.012, (0.016, 0.016, 0.016)))  # palm
         warm = np.maximum(warm, 0.22 * g(a["E"] + (a["dA"] - a["dF"]).normalized() * 0.024, (0.012, 0.012, 0.012)))
         for t in l["toes"]:
-            warm = np.maximum(warm, 0.32 * g(t["c"] + l["f"] * t["r"] * 0.6, (t["r"], t["r"], t["r"])))
+            warm = np.maximum(warm, 0.18 * g(t["c"] + l["f"] * t["r"] * 0.6, (t["r"], t["r"], t["r"])))
         warm = np.maximum(warm, 0.30 * g(l["heel"] - l["f"] * 0.012, (0.012, 0.012, 0.012)))
         sole = sstep(-0.004, -0.010, (P - np.asarray(l["F"])) @ np.asarray(l["u"])) * g(l["F"], (0.035, 0.035, 0.035))
         warm = np.maximum(warm, 0.30 * sole)
@@ -1126,21 +1233,21 @@ def paint_colour(shape, P):
             r0 = t["r"]
             fw, up, lat = q @ np.asarray(l["f"]), q @ np.asarray(l["u"]), q @ np.asarray(l["l"])
             r = np.sqrt(((fw - 0.45 * r0) / (0.62 * r0)) ** 2 + (lat / (0.58 * r0)) ** 2)
-            nail = np.maximum(nail, sstep(1.0, 0.8, r) * sstep(0.15 * r0, 0.5 * r0, up))
+            nail = np.maximum(nail, 0.4 * sstep(1.0, 0.8, r) * sstep(0.15 * r0, 0.5 * r0, up))
     col = mix(col, np.tile(hexc(ROSE), (n, 1)), 0.22 * sstep(0.0, 0.5, nail) * sstep(1.0, 0.6, nail) * skin)
-    col = mix(col, np.tile(hexc(NAIL), (n, 1)), 0.55 * sstep(0.55, 0.95, nail) * skin)
+    col = mix(col, np.tile(hexc(NAIL), (n, 1)), 0.32 * sstep(0.55, 0.95, nail) * skin)
     # crease / cavity shading (fingers, toes, ear, neck, wrists, under the chin)
     col = mix(col, np.tile(hexc(SKIN_D), (n, 1)), np.clip(o * 1.6, 0, 1) * 0.85 * skin * np.maximum(mouthfree, 0.4))
     col = mix(col, np.tile(hexc(BROW), (n, 1)), np.clip(o * 1.6 - 0.55, 0, 1) * 0.45 * skin * mouthfree)
     col = mix(col, np.tile(hexc(CLOTH_D), (n, 1)), np.clip(o * 1.4, 0, 1) * 0.55 * cloth)
     # ---- hair: main curl + side curls + wisps (honey brown, lighter streaks), fuzzy scalp tint
-    hair = sstep(-0.0006, 0.0006, gd["head"] - gd["tuft"]) * (z > 0.33)
+    hair = sstep(-0.0018, 0.0008, gd["head"] - gd["tuft"]) * (z > 0.33)
     hc = np.asarray(shape.HEAD_C)
-    whorl = np.asarray(shape.CURL[0])
-    q = P - whorl
-    th = np.arctan2(q[:, 0], q[:, 1])
-    streak = 0.5 + 0.5 * np.sin(th * 110 + 2.5 * vnoise(P, 0.010, 3))
-    hcol = mix(np.tile(hexc(HAIR), (n, 1)), np.tile(hexc(HAIR_HI), (n, 1)), 0.45 * streak)
+    # soft light-brown curl: a touch darker at the root, light (translucent-looking) toward the
+    # tip and on the upper side, a broad low-frequency sheen (no fibre streaks)
+    tip = sstep(0.026, -0.012, P[:, 1])
+    sheen = vnoise(P, 0.008, 3)
+    hcol = mix(np.tile(hexc(HAIR), (n, 1)), np.tile(hexc(HAIR_HI), (n, 1)), np.clip(0.25 + 0.45 * tip + 0.2 * sheen, 0, 1))
     col = mix(col, hcol, hair)
     r_ = _len(P - hc)
     el = np.arcsin(np.clip((z - hc[2]) / np.maximum(r_, 1e-9), -1, 1))
@@ -1152,7 +1259,7 @@ def paint_colour(shape, P):
         ear_out = np.minimum(ear_out, sstep(0.012, 0.022, _len(P - np.asarray(shape.ear[s]["E"]))))
     fuzz = sstep(-0.02, 0.16, edge) * ear_out * hw * skin * (1 - hair)
     mott = vnoise(P, 0.012, 9)  # low-frequency mottling (a fine pattern would alias and bloat the PNG)
-    col = mix(col, np.tile(hexc(FUZZ), (n, 1)), fuzz * (0.22 + 0.10 * mott))
+    col = mix(col, np.tile(hexc(FUZZ), (n, 1)), fuzz * (0.11 + 0.06 * mott))
     # ---- face paint
     head = hw * skin
     for s, side in ((1, "L"), (-1, "R")):
@@ -1520,7 +1627,7 @@ def compute_weights(shape, B, P):
             add(nm + "_" + side, hw_ * mem[:, i] * s1 * s2)
             rest -= mem[:, i] * s1
         tt, _ = seg_param(P, a["ta"], a["tb"])
-        s1 = sstep(-0.05, 0.45, tt)
+        s1 = sstep(0.05, 0.50, tt)  # the thenar pad stays with the hand
         add("thumb_" + side, hw_ * mem[:, 4] * s1)
         rest -= mem[:, 4] * s1
         add("hand_" + side, hw_ * rest)
@@ -2498,8 +2605,9 @@ def grasp(amt=1.0):
     for nm, f, deg in zip(FINGERS, a["fingers"], (82, 88, 92, 96)):
         pose[nm] = e(f["d2"].cross(a["n"]), deg)
     dt = (a["tb"] - a["ta"]).normalized()
-    tgt = (a["Kc"] + a["n"] * (0.0105 * HAND_SCALE) - a["w"] * 0.002 - a["ta"]).normalized()
-    pose["thumb"] = e(dt.cross(tgt), math.degrees(dt.angle(tgt)) * 0.8)
+    # the thumb folds over the curled index / middle fingers (in front of the fist)
+    tgt = (a["Kc"] + (a["n"] * 0.0190 + a["dF"] * 0.0030 - a["w"] * 0.0010) * HAND_SCALE - a["ta"]).normalized()
+    pose["thumb"] = e(dt.cross(tgt), math.degrees(dt.angle(tgt)))
     return P(**pose)
 
 
@@ -2833,7 +2941,7 @@ def prune_morph_normals(path, eps=1e-3, fix=None, eps_other=None):
 
 # ---------------------------------------------------------------- main
 VOXEL = 0.0009
-BODY_TRIS = 11800
+BODY_TRIS = 11800  # (+ ~440 for the separate hair curl)
 TRI_BUDGET = 14000  # A3.0c: 12k + up to 2k for real hands, feet and ears (LEAD approved range)
 TEX = 1024
 
@@ -2848,19 +2956,24 @@ def main():
     body = polygonize(shape, VOXEL, NAME + "_body")
     dense = len(body.data.polygons) * 2
     print("SDF half mesh: %d faces (%.0f s)" % (dense // 2, time.time() - t0))
-    decimate_to(body, shape, BODY_TRIS // 2, factor=7.0)
+    decimate_to(body, shape, BODY_TRIS // 2, factor=DEC_FACTOR)
+    print("REGION TRIS (half)", region_tris(body, shape))
     seam_off, seam_open = mirror_x(body)
     assert seam_off < VOXEL * 0.5 and seam_open == 0, (seam_off, seam_open)
     print("decimated + mirrored: %d tris (seam offset %.2e) (%.0f s)" % (C.tri_count(body)[0], seam_off, time.time() - t0))
     project_relax(body, shape, iters=3)
+    print("REGION TRIS", region_tris(body, shape))
     if "--shape-only" in sys.argv:
-        shape_preview(shape, body, paths["previews"])
+        build_curl(shape, body)
+        if previews:
+            shape_preview(shape, body, paths["previews"])
         return
     n_wall = open_eye_holes(body, shape)
     n_lid = refine_lids(body, shape)
     n_mouth = refine_mouth(body, shape)
     tuck_lids(body, shape)
     lid_edges(body, shape)
+    n_curl = build_curl(shape, body)  # after the eye-hole steps (they drop loose pieces)
     body.data.polygons.foreach_set("use_smooth", [True] * len(body.data.polygons))
     n_planar, n_islands, n_lone = layout_uvs(body, shape)
     img = bake_texture(body, shape, TEX, os.path.join(paths["src"], NAME + "_base.png"))
@@ -2985,7 +3098,8 @@ def detail_cameras(shape):
     hc = a["H"] + a["dF"] * 0.012
     fc = l["F"] + l["f"] * 0.006
     cams = {}
-    for nm, d in (("palm", V(-0.35, -1.0, 0.15)), ("back", -a["n"] * 0.8 + V(0, -0.5, 0.25))):
+    for nm, d in (("palm", V(-0.35, -1.0, 0.15)), ("back", -a["n"] * 0.8 + V(0, -0.5, 0.25)),
+                  ("side", a["w"] * 1.0 - a["n"] * 0.3 + a["dF"] * 0.4)):
         cams["hand_" + nm] = (hc + d.normalized() * 1.5, hc, 0.072)
     for nm, d in (("top", V(0.25, -1.0, 0.75)), ("front", l["f"] + l["u"] * 0.45 + l["l"] * 0.15),
                   ("sole", -l["u"] * 0.85 + l["f"] * 0.5 + l["l"] * 0.1)):
@@ -2994,6 +3108,11 @@ def detail_cameras(shape):
         cams["ear_" + nm] = (e["E"] + d.normalized() * 1.5, e["E"], 0.052)
     ht = shape.HEAD_C + V(0, -0.01, 0.075)
     cams["ear_hair"] = (ht + V(0.45, -0.9, 0.9).normalized() * 1.5, ht, 0.13)
+    nk = V(0, -0.02, 0.212)
+    cams["neck_front"] = (nk + V(0, -1, -0.05).normalized() * 1.5, nk, 0.12)
+    cams["neck_34"] = (nk + V(0.7, -0.8, -0.1).normalized() * 1.5, nk, 0.12)
+    cams["hair_front"] = (ht + V(0, -1.0, 0.12).normalized() * 1.5, ht, 0.10)
+    cams["hair_top"] = (ht + V(0, -0.35, 1.0).normalized() * 1.5, ht, 0.10)
     return cams
 
 
@@ -3006,18 +3125,24 @@ def render_details(sc, shape, out, poses=None, size=512):
     for pose in (["open", "grasp"] if poses else ["open"]):
         if poses:
             poses[pose]()
-        for v in ("palm", "back"):
+        for v in ("palm", "back", "side"):
             tiles.append(C.render_tile(sc, cams["hand_" + v], "%s %s" % (pose, v), size,
                                        os.path.join(out, "_tile_hand_%s_%s.png" % (pose, v)), samples=32))
     if poses:
         poses["open"]()
-    C.contact_sheet(tiles, 2, f("hands"))
+    C.contact_sheet(tiles, 3, f("hands"))
     tiles = [C.render_tile(sc, cams["foot_" + v], v, size, os.path.join(out, "_tile_foot_%s.png" % v), samples=32)
              for v in ("top", "front", "sole")]
     C.contact_sheet(tiles, 3, f("feet"))
     tiles = [C.render_tile(sc, cams["ear_" + v], v, size, os.path.join(out, "_tile_ear_%s.png" % v), samples=32)
              for v in ("side", "back34", "hair")]
     C.contact_sheet(tiles, 3, f("ear"))
+    tiles = [C.render_tile(sc, cams[v], v, size, os.path.join(out, "_tile_%s.png" % v), samples=32)
+             for v in ("hair_front", "hair_top")]
+    C.contact_sheet(tiles, 2, f("hair"))
+    tiles = [C.render_tile(sc, cams[v], v, size, os.path.join(out, "_tile_%s.png" % v), samples=32)
+             for v in ("neck_front", "neck_34")]
+    C.contact_sheet(tiles, 2, f("neck"))
     fcam = C.add_camera("cu_face", (0, -2, 0.276), (0, 0, 0.276), ortho_scale=0.2)
     C.render_still(sc, fcam, f("face"), 1024, 1024, samples=48)
 
@@ -3058,6 +3183,24 @@ def preview_fixes(sc):
     for ob in sc.objects:
         if ob.type == "LIGHT":
             ob.data.use_shadow = False
+
+
+def region_tris(ob, shape):
+    """Triangle count per region (density check: hands / feet / ears vs the big smooth parts)."""
+    me = ob.data
+    cen = np.array([p.center[:] for p in me.polygons])
+    nt = np.array([len(p.vertices) - 2 for p in me.polygons])
+    reg = np.full(len(cen), "body", dtype=object)
+    reg[cen[:, 2] > 0.205] = "head"
+    for s in (1, -1):
+        reg[_len(cen - np.asarray(shape.ear[s]["E"])) < 0.024] = "ears"
+    for side in "LR":
+        a, l = shape.arm[side], shape.leg[side]
+        reg[_len(cen - np.asarray(a["H"] + a["dF"] * 0.006)) < 0.034] = "hands"
+        reg[_len(cen - np.asarray(l["F"] + l["f"] * 0.004)) < 0.036] = "feet"
+    face = (reg == "head") & (cen[:, 1] < -0.03) & (np.abs(cen[:, 0]) < 0.07) & (cen[:, 2] < 0.33)
+    reg[face] = "face"
+    return {k: int(nt[reg == k].sum()) for k in ("face", "head", "ears", "hands", "feet", "body")}
 
 
 def shape_preview(shape, body, out):
