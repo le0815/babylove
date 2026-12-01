@@ -16,11 +16,13 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RENDER } from '../config/render';
 
 const { character, room, eye } = RENDER.materials;
+const { skinScatter } = character;
 type Profile =
   keyof Pick<typeof RENDER.materials, 'character' | 'room'> | 'eye';
 
 export function createSoftMaterials(renderer: WebGLRenderer) {
   const accents = { value: RENDER.lighting.day.accents as number };
+  const saturation = { value: 1 };
   const eyes = new Set<MeshStandardMaterial>();
   let eyeEnvironment: WebGLRenderTarget | undefined;
 
@@ -46,6 +48,9 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
     hasAO: boolean,
   ) {
     const isEye = profile === 'eye';
+    const isCharacter = profile !== 'room';
+    const hasSkinScatter =
+      profile === 'character' && source.name.toLowerCase() === 'baby_skin';
     const style = profile === 'room' ? room : character;
     const hasRim = !isEye && style.rimStrength > 0;
     const hasCatchlight = isEye && eye.catchlightStrength > 0;
@@ -61,7 +66,8 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
       eyes.add(material);
     }
 
-    material.customProgramCacheKey = () => `soft:${profile}:${hasAO}`;
+    material.customProgramCacheKey = () =>
+      `soft:${profile}:${hasAO}:${hasSkinScatter}`;
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
         softWrap: { value: style.wrap },
@@ -72,6 +78,7 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
         softRimPower: { value: style.rimPower },
         softRimStrength: { value: style.rimStrength },
         softAccents: accents,
+        softSaturation: saturation,
         catchlightColor: { value: new Color(eye.catchlightColor) },
         catchlightDirection: {
           value: new Vector3(...eye.catchlightDirection).normalize(),
@@ -79,6 +86,14 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
         catchlightPower: { value: eye.catchlightPower },
         catchlightStrength: { value: eye.catchlightStrength },
       });
+      if (hasSkinScatter) {
+        Object.assign(shader.uniforms, {
+          skinScatterColor: { value: new Color(skinScatter.color) },
+          skinScatterStrength: { value: skinScatter.strength },
+          skinScatterWidth: { value: skinScatter.bandWidth },
+          skinScatterShadow: { value: skinScatter.shadowStrength },
+        });
+      }
 
       // Keep Three's normal, skinning, morphing, and specular paths. Wrap only
       // direct diffuse so the eye reflections and GGX highlights stay crisp.
@@ -87,7 +102,17 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
         `float facing = dot(geometryNormal, directLight.direction);
          float wrapped = saturate((facing + softWrap) / (1.0 + softWrap));
          vec3 tint = mix(vec3(1.0), softShadowTint, softShadowStrength * (1.0 - dotNL));
-         reflectedLight.directDiffuse += wrapped * directLight.color * tint * diffuseBRDF * (1.0 - F);`,
+         vec3 diffuseWeight = wrapped * tint;
+         ${
+           hasSkinScatter
+             ? `
+           float terminator = 1.0 - smoothstep(0.0, skinScatterWidth, abs(facing));
+           float scatter = terminator * wrapped + skinScatterShadow * (1.0 - dotNL);
+           diffuseWeight += scatter * skinScatterStrength * skinScatterColor;
+         `
+             : ''
+         }
+         reflectedLight.directDiffuse += directLight.color * diffuseWeight * diffuseBRDF * (1.0 - F);`,
       );
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <lights_physical_pars_fragment>',
@@ -95,10 +120,20 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
          uniform vec3 softShadowTint;
          uniform float softShadowStrength;
          uniform float softAccents;
+         ${hasSkinScatter ? 'uniform vec3 skinScatterColor; uniform float skinScatterStrength, skinScatterWidth, skinScatterShadow;' : ''}
          ${hasRim ? 'uniform vec3 softRimColor; uniform float softRimPower, softRimStrength;' : ''}
          ${hasCatchlight ? 'uniform vec3 catchlightColor, catchlightDirection; uniform float catchlightPower, catchlightStrength;' : ''}
          ${lighting}`,
       );
+      if (isCharacter) {
+        shader.fragmentShader =
+          `uniform float softSaturation;\n${shader.fragmentShader}`.replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
+             float surfaceLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+             diffuseColor.rgb = mix(vec3(surfaceLuma), diffuseColor.rgb, softSaturation);`,
+          );
+      }
 
       if (hasAO) {
         shader.vertexShader =
@@ -187,6 +222,9 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
       });
     },
     update(daylight: number) {
+      saturation.value =
+        RENDER.lighting.night.characterSaturation +
+        (1 - RENDER.lighting.night.characterSaturation) * daylight;
       accents.value =
         RENDER.lighting.night.accents +
         (RENDER.lighting.day.accents - RENDER.lighting.night.accents) *
