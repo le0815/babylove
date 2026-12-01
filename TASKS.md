@@ -28,6 +28,14 @@ Quyết định: 3D mềm (không viền), không micro, sơ sinh ngồi ghế r
 - [done] [LEAD] Test trình duyệt 390×844 + 1920×1080: chạm đầu/má/bụng/tay/chân, vuốt ve, chạm dồn → khóc, tắt đèn → ngủ; 9–10 draw call, 27,5k tam giác. Android: chưa test lại (máy không kết nối 2026-12-01).
 - [review] [LEAD] Gửi chủ dự án duyệt M3D-0b.
 
+## M3D-0c — Chuyển sang mô hình bên thứ ba (chủ dự án 2026-12-01, GDD v2.4 §17 mục 13–14)
+- [done] [LEAD] Tạo 10 bé bằng Tripo (trai/gái × chuẩn + 4 kiểu tóc) và auto-rig biped; file gốc ở `assets/3d/source/tripo/`.
+- [doing] [ART] A3.T1 Kiểm tra rig: dáng ngồi ghế rung, giơ tay, nắm tay, quay đầu; đánh giá trọng số.
+- [todo] [ART] A3.T2 Script xử lý: đổi tên xương sang chuẩn ART_3D §4 (hoặc đổi contract), bỏ xương twist nếu thừa, chuẩn hoá chiều cao, chỉnh màu áo, xoá mắt/miệng vẽ sẵn và gắn lớp biểu cảm (atlas mắt/miệng), thêm `hit_*`, clip P0.
+- [todo] [DEV] T3.T3 Contract mới trong `config/assets.ts` + test (bỏ morph, thêm atlas biểu cảm, 10 kiểu bé trong manifest), BabyController đổi biểu cảm bằng UV.
+- [todo] [DEV] T3.T4 Lưu kiểu bé trong `profile` (bump `SAVE.version`, migration mặc định `v1`), màn chọn kiểu ở T3.10.
+- [todo] [LEAD] Phòng + đồ vật từ thư viện CC0, ghi nguồn vào `assets/LICENSES.md`.
+
 ## M3D-1 — Lõi 3D Sơ sinh
 - [todo] [ART] A3.1 Bé sơ sinh trai + gái hoàn chỉnh (mô hình, texture, rig, morph P0, clip P0) — ART_3D §3–6.
 - [todo] [ART] A3.2 Phòng ngủ (ngày/đêm), Bếp, Phòng tắm (+ `cam_changing`) — ART_3D §8.
