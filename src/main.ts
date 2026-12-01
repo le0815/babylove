@@ -1,10 +1,9 @@
 import './style.css';
 import { Vector3, type WebGLRenderer } from 'three';
 import { RENDER } from './config/render';
-import type { Reaction } from './core/animState';
 import { createBaby } from './core/babyState';
 import { interaction } from './core/interaction';
-import { BabyController } from './game/baby/BabyController';
+import { BabyController, type BabyReaction } from './game/baby/BabyController';
 import { loadBedroom } from './game/Bedroom';
 import { InputRouter, type RoutedGesture } from './game/InputRouter';
 import { startGameLoop } from './game/GameLoop';
@@ -20,8 +19,10 @@ declare global {
       readonly frameCount: number;
       readonly coreTickCount: number;
       readonly ready: boolean;
-      readonly reaction: Reaction | null;
+      readonly reaction: BabyReaction | null;
       readonly lampOn: boolean;
+      readonly asleep: boolean;
+      readonly camera: string | null;
       screenPointOf(name: string): { x: number; y: number } | null;
     };
   }
@@ -38,6 +39,7 @@ let active:
       bedroom: Awaited<ReturnType<typeof loadBedroom>>;
       baby: BabyController;
       input: InputRouter;
+      gaze: () => Vector3;
     }
   | undefined;
 let lastGesture: RoutedGesture | null = null;
@@ -74,6 +76,12 @@ if (import.meta.env.DEV) {
     get lampOn() {
       return getLampOn();
     },
+    get asleep() {
+      return active?.bedroom.asleep ?? false;
+    },
+    get camera() {
+      return active?.bedroom.camera.name ?? null;
+    },
     screenPointOf(name) {
       const bedroom = active?.bedroom;
       const node = bedroom?.scene.getObjectByName(name);
@@ -96,7 +104,55 @@ void loadBedroom()
     const baby = new BabyController(bedroom.baby, performance.now());
     let babyState = createBaby(Date.now());
     setCamera(bedroom.camera);
-    const input = new InputRouter(canvas, bedroom.camera);
+    const lampButton = document.createElement('button');
+    lampButton.type = 'button';
+    lampButton.className = 'sleep-lamp';
+    lampButton.textContent = t('lightOn');
+    lampButton.hidden = true;
+    ui.append(lampButton);
+
+    let pointerGaze: Vector3 | null = null;
+    let petDuringStroke = false;
+    const cameraPosition = new Vector3();
+    const head = bedroom.baby.scene.getObjectByName('head');
+    const pet = (point: Vector3, now: number) => {
+      if (head)
+        baby.pet(head.worldToLocal(point.clone()).x < 0 ? 'R' : 'L', now);
+    };
+    const toggleLamp = (now: number) => {
+      bedroom.lighting.toggle();
+      const asleep = !bedroom.lighting.lampOn;
+      bedroom.placeBaby(asleep);
+      baby.setAsleep(asleep, now);
+      pointerGaze = null;
+      petDuringStroke = false;
+      lampButton.hidden = !asleep;
+      setCamera(bedroom.camera);
+    };
+    lampButton.addEventListener('click', (event) =>
+      toggleLamp(event.timeStamp),
+    );
+
+    const input = new InputRouter(
+      canvas,
+      () => bedroom.camera,
+      (pointer) => {
+        pointerGaze = pointer.gaze;
+        const stroke = pointer.strokeTarget;
+        if (
+          stroke &&
+          bedroom.babyColliders.has(stroke.name) &&
+          !petDuringStroke
+        ) {
+          pet(stroke.point, pointer.time);
+          petDuringStroke = baby.reaction === 'pet';
+        }
+        if (pointer.type === 'up' || pointer.type === 'cancel') {
+          baby.releasePet(pointer.time);
+          petDuringStroke = false;
+        }
+      },
+    );
     for (const collider of [
       ...bedroom.roomColliders.values(),
       ...bedroom.babyColliders.values(),
@@ -106,22 +162,41 @@ void loadBedroom()
     input.subscribe((event) => {
       lastGesture = event;
       const { gesture, target } = event;
-      if (target === 'hit_lamp' && gesture.type === 'tap')
-        bedroom.lighting.toggle();
+      if (target === 'hit_lamp' && gesture.type === 'tap') {
+        toggleLamp(gesture.t);
+        return;
+      }
       if (!target || !bedroom.babyColliders.has(target)) return;
+      if (bedroom.asleep) {
+        if (gesture.type === 'tap') baby.stir(gesture.t);
+        return;
+      }
 
       if (
         gesture.type === 'tap' ||
         gesture.type === 'stroke' ||
         gesture.type === 'spam'
-      ) {
+      )
         babyState = interaction(babyState, gesture.type === 'spam');
-      }
+
       if (gesture.type === 'spam') baby.react('cry', gesture.t);
-      if (gesture.type === 'tap')
-        baby.react(target === 'hit_head' ? 'laugh' : 'giggle', gesture.t);
+      if (gesture.type === 'tap') {
+        if (target === 'hit_cheek_L' || target === 'hit_cheek_R')
+          baby.tapCheek(target === 'hit_cheek_L' ? 'L' : 'R', gesture.t);
+        if (target.startsWith('hit_foot_')) baby.react('kick', gesture.t);
+        else baby.react(target === 'hit_head' ? 'laugh' : 'giggle', gesture.t);
+      }
+      if (gesture.type === 'swipe') baby.react('wave_arms', gesture.t);
+      if (gesture.type === 'stroke' && !petDuringStroke && event.point)
+        pet(event.point, gesture.t);
     });
-    active = { bedroom, baby, input };
+    active = {
+      bedroom,
+      baby,
+      input,
+      gaze: () =>
+        pointerGaze ?? bedroom.camera.getWorldPosition(cameraPosition),
+    };
   })
   .catch((error: unknown) => {
     console.error(error);
@@ -137,7 +212,8 @@ startGameLoop(
     if (active) {
       const { bedroom, baby, input } = active;
       input.advanceTime(timestamp);
-      baby.update(deltaMs, timestamp);
+      baby.update(deltaMs, timestamp, active.gaze());
+      bedroom.updateEffects(deltaMs);
       bedroom.lighting.update(deltaMs);
       renderer.render(bedroom.scene, bedroom.camera);
     } else {

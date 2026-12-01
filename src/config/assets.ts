@@ -16,6 +16,9 @@ export const babyBones = [
   'neck',
   'head',
   'jaw',
+  'eye_L',
+  'eye_R',
+  'hair_tuft',
   'shoulder_L',
   'upperarm_L',
   'forearm_L',
@@ -37,8 +40,12 @@ export const babyBones = [
 ];
 
 export const babyMorphs = {
-  required: ['blink', 'smile', 'cry'],
-  later: [
+  required: [
+    'blink',
+    'blink_L',
+    'blink_R',
+    'smile',
+    'cry',
     'eyes_happy',
     'eyes_sleepy',
     'eyes_closed',
@@ -49,32 +56,40 @@ export const babyMorphs = {
     'mouth_suck',
     'chew',
     'brows_sad',
+    'brows_up',
+    'eyes_wide',
+    'mouth_o',
+    'cheek_squish_L',
+    'cheek_squish_R',
   ],
 };
 
 export const babyClips = {
-  required: [],
-  later: [
+  required: [
+    'pose_bouncer',
     'idle',
-    'yawn',
-    'look_around',
-    'wave_arms',
     'laugh',
     'giggle',
     'cry',
-    'eat',
+    'pet',
+    'kick',
+    'wave_arms',
+    'look_around',
+    'yawn',
     'refuse',
+    'pose_bassinet',
     'sleep',
+  ],
+  later: [
+    'eat',
     'sleep_stir',
     'wake',
-    'pet',
     'bath',
     'soothe',
     'hungry',
     'sick',
     'celebrate',
     'scared',
-    'pose_bassinet',
     'pose_tub',
     'pose_changing',
     'pose_highchair',
@@ -114,7 +129,13 @@ export const roomNodes = new Map<
   string,
   { required: readonly string[]; later?: readonly string[] }
 >([
-  ['bedroom', { required: ['hit_lamp'], later: ['anchor_lamp'] }],
+  [
+    'bedroom',
+    {
+      required: ['hit_lamp', 'anchor_bassinet', 'cam_sleep', 'lamp_shade'],
+      later: ['anchor_lamp'],
+    },
+  ],
   ['bathroom', { required: ['cam_changing', 'anchor_shower', 'hit_shower'] }],
   ['kitchen', { required: ['hit_fridge'] }],
   ['playroom', { required: ['hit_toy_shelf'] }],

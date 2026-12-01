@@ -20,7 +20,6 @@ export const RENDER = {
       keyColor: 0xfffaf3,
       key: 1.15,
       lamp: 0.4,
-      glow: 0.45,
     },
     night: {
       sky: 0x9daaff,
@@ -29,10 +28,8 @@ export const RENDER = {
       keyColor: 0x91a8ff,
       key: 0.25,
       lamp: 0,
-      glow: 0,
     },
     lampColor: 0xffcb87,
-    glowColor: 0xffbe55,
     lampRange: 2,
   },
   babyAnimation: {

@@ -22,6 +22,7 @@ const strings = {
   sleeping: 'Bé đang ngủ',
   bathroomPlaceholder: 'bathroom (placeholder)',
   light: 'Đèn',
+  lightOn: 'Bật đèn',
   food: 'Ăn',
   hygiene: 'Vệ sinh',
   toy: 'Đồ chơi',
