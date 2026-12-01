@@ -27,7 +27,11 @@ function registerColliders(root: Object3D) {
   return colliders;
 }
 
-function applyBakedMaterials(room: Object3D, shade: Mesh) {
+function applyBakedMaterials(
+  room: Object3D,
+  shade: Mesh,
+  contrast: { value: number },
+) {
   const materials = new Map<MeshStandardMaterial, MeshBasicMaterial>();
   room.traverse((node) => {
     if (!(node instanceof Mesh) || !node.visible) return;
@@ -45,6 +49,19 @@ function applyBakedMaterials(room: Object3D, shade: Mesh) {
           alphaTest: source.alphaTest,
           depthWrite: source.depthWrite,
         });
+        material.onBeforeCompile = (shader) => {
+          shader.uniforms.bakedContrast = contrast;
+          shader.uniforms.bakedContrastPivot = {
+            value: RENDER.materials.room.bakedContrastPivot,
+          };
+          shader.fragmentShader =
+            `uniform float bakedContrast, bakedContrastPivot;\n${shader.fragmentShader}`.replace(
+              '#include <opaque_fragment>',
+              `float bakedLuma = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+               outgoingLight *= 1.0 + bakedContrast * (bakedLuma - bakedContrastPivot);
+               #include <opaque_fragment>`,
+            );
+        };
         materials.set(source, material);
       }
       return material;
@@ -56,12 +73,15 @@ function applyBakedMaterials(room: Object3D, shade: Mesh) {
         material instanceof MeshStandardMaterial ? convert(material) : material,
       );
   });
+  const { roomMultiplier, shadeMultiplier } = RENDER.lighting.night;
+  const roomTint = new Color(roomMultiplier);
+  const shadeTint = new Color(shadeMultiplier);
   return [...materials.values()].map((material) => ({
     material,
     dayColor: material.color.clone(),
     nightColor: material.color
       .clone()
-      .multiply(new Color(material === shade.material ? 0x6a5e74 : 0x929ac8)),
+      .multiply(material === shade.material ? shadeTint : roomTint),
   }));
 }
 
@@ -83,6 +103,8 @@ function createLighting(
   const key = new DirectionalLight();
   const fill = new DirectionalLight();
   const point = new PointLight(lampColor, day.lamp, lampRange);
+  const lampDayColor = point.color.clone();
+  const lampBounceColor = new Color(night.lampBounceColor);
   const daytime = {
     sky: new Color(day.sky),
     ground: new Color(day.ground),
@@ -90,10 +112,10 @@ function createLighting(
     fill: new Color(day.fillColor),
   };
   const nighttime = {
-    sky: new Color(night.sky),
-    ground: new Color(night.ground),
-    key: new Color(night.keyColor),
-    fill: new Color(night.fillColor),
+    sky: new Color(night.characterSky),
+    ground: new Color(night.characterGround),
+    key: new Color(night.characterKey),
+    fill: new Color(night.characterFill),
   };
 
   key.position.set(...keyPosition);
@@ -113,10 +135,13 @@ function createLighting(
     sky.groundColor.lerpColors(nighttime.ground, daytime.ground, daylight);
     key.color.lerpColors(nighttime.key, daytime.key, daylight);
     fill.color.lerpColors(nighttime.fill, daytime.fill, daylight);
-    fill.intensity = MathUtils.lerp(night.fill, day.fill, daylight);
-    sky.intensity = MathUtils.lerp(night.hemisphere, day.hemisphere, daylight);
-    key.intensity = MathUtils.lerp(night.key, day.key, daylight);
-    point.intensity = MathUtils.lerp(night.lamp, day.lamp, daylight);
+    // The room's baked materials ignore these lights and have their own night tint.
+    const brightness = MathUtils.lerp(night.characterBrightness, 1, daylight);
+    fill.intensity = day.fill * brightness;
+    sky.intensity = day.hemisphere * brightness;
+    key.intensity = day.key * brightness;
+    point.color.lerpColors(lampBounceColor, lampDayColor, daylight);
+    point.intensity = MathUtils.lerp(night.lampBounce, day.lamp, daylight);
     updateMaterials(daylight);
   }
   update(0);
@@ -166,7 +191,10 @@ export async function loadBedroom(
   const babyColliders = registerColliders(baby.scene);
   if (!roomColliders.has('hit_lamp'))
     throw new Error('Bedroom requires hit_lamp');
-  const bakedMaterials = applyBakedMaterials(room.scene, shade);
+  const roomContrast = {
+    value: RENDER.materials.room.bakedDayContrast as number,
+  };
+  const bakedMaterials = applyBakedMaterials(room.scene, shade, roomContrast);
   const softMaterials = createSoftMaterials(renderer);
   softMaterials.apply(baby.scene, 'character');
 
@@ -190,6 +218,7 @@ export async function loadBedroom(
   scene.add(seatShadow.mesh, bedShadow.mesh, particles.mesh);
 
   const lighting = createLighting(scene, shade, (daylight) => {
+    roomContrast.value = RENDER.materials.room.bakedDayContrast * daylight;
     softMaterials.update(daylight);
     seatShadow.setDaylight(daylight);
     bedShadow.setDaylight(daylight);
