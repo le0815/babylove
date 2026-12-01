@@ -65,7 +65,7 @@ describe('gesture classification', () => {
     ]);
     expect(input.tick(11 + LAYOUT.holdMs)).toEqual([]);
     expect(
-      input.send('up', 12 + LAYOUT.holdMs, LAYOUT.strokeMinDistance),
+      input.send('up', 12 + LAYOUT.holdMs, LAYOUT.strokeStartDistance),
     ).toEqual([]);
     expect(release(0, LAYOUT.holdMs)).toEqual(['hold']);
   });
@@ -89,19 +89,58 @@ describe('gesture classification', () => {
     expect(release(LAYOUT.swipeMinDistance, LAYOUT.swipeMaxMs)).toEqual([]);
   });
 
-  it('recognizes stroke at the minimum path length and strictly below the speed limit', () => {
-    const distance = LAYOUT.strokeMinDistance;
-    const speedBoundaryMs = distance / LAYOUT.strokeMaxSpeed;
-    expect(release(distance, speedBoundaryMs + 1)).toEqual(['stroke']);
-    expect(release(distance, speedBoundaryMs)).toEqual(['swipe']);
-    expect(release(distance - 1, LAYOUT.swipeMaxMs)).toEqual([]);
+  it.each(['up', 'cancel'] as const)(
+    'starts a stroke at the exact accumulated distance and ends it on %s',
+    (end) => {
+      const input = stream();
+      const distance = LAYOUT.strokeStartDistance;
+      input.send('down', 0);
+      expect(input.send('move', 40, distance / 2)).toEqual([]);
+      expect(input.send('move', 80, 1)).toEqual([]);
+      expect(input.send('move', 81)).toMatchObject([
+        { type: 'stroke-start', x: 0 },
+      ]);
+      const interval = LAYOUT.strokeMoveIntervalMs;
+      expect(input.send('move', 81 + interval - 1, 1)).toEqual([]);
+      expect(input.send('move', 81 + interval, 2)).toMatchObject([
+        { type: 'stroke-move', x: 2 },
+      ]);
+      expect(input.tick(LAYOUT.holdMs)).toEqual([]);
+      expect(input.send(end, LAYOUT.holdMs + 1, 3)).toMatchObject([
+        { type: 'stroke-end', x: end === 'up' ? 3 : 2 },
+      ]);
+      expect(input.send('up', LAYOUT.holdMs + 2)).toEqual([]);
+    },
+  );
 
+  it('uses a strict speed limit and never starts a stroke on release', () => {
     const input = stream();
+    const distance = LAYOUT.strokeStartDistance;
+    const boundary = distance / LAYOUT.strokeMaxSpeed;
     input.send('down', 0);
-    input.send('move', 100, distance / 2);
-    expect(input.send('up', 200).map((gesture) => gesture.type)).toEqual([
-      'stroke',
+    expect(input.send('move', boundary, distance)).toEqual([]);
+    expect(input.send('move', boundary + 1, distance + 1)).toMatchObject([
+      { type: 'stroke-start' },
     ]);
+    expect(release(distance, LAYOUT.swipeMaxMs)).toEqual([]);
+  });
+
+  it('averages over the recent window and ends at the speed boundary even between move emissions', () => {
+    const input = stream();
+    const window = LAYOUT.strokeSpeedWindowMs;
+    const interval = LAYOUT.strokeMoveIntervalMs;
+    input.send('down', 0);
+    expect(input.send('move', window, 40)).toMatchObject([
+      { type: 'stroke-start' },
+    ]);
+    // The initial speed spike is below the limit when averaged over the window.
+    expect(input.send('move', window + 1, 50)).toEqual([]);
+    const distance = LAYOUT.strokeMaxSpeed * window;
+    expect(
+      input.send('move', window + interval - 1, distance + (interval - 1) / 2),
+    ).toMatchObject([{ type: 'stroke-end' }]);
+    expect(input.send('move', 2 * window, 130)).toEqual([]);
+    expect(input.send('up', 2 * window + 1, 160)).toEqual([]);
   });
 
   it('starts a drag at the exact threshold only for a draggable press', () => {

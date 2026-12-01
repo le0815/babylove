@@ -86,6 +86,7 @@ export class BabyController {
   private hair = { value: 0, velocity: 0 };
   private tilt = { value: 0, velocity: 0 };
   private tiltTarget = 0;
+  private petAwaySince: number | undefined;
   private gaze = { yaw: 0, pitch: 0 };
 
   constructor(
@@ -137,6 +138,10 @@ export class BabyController {
     this.applyMorphs();
   }
 
+  get petting(): boolean {
+    return this.state?.key === 'pet' && this.state.endsAt === Infinity;
+  }
+
   get reaction(): Reaction | null {
     return this.state?.key ?? null;
   }
@@ -166,6 +171,7 @@ export class BabyController {
       this.tilt =
         { value: 0, velocity: 0 };
     this.tiltTarget = 0;
+    this.petAwaySince = undefined;
     this.blinkAt = nextBlinkAt(now, this.rng);
     this.secondBlink = false;
     this.idleAt = nextIdleAt(now, this.rng);
@@ -182,8 +188,23 @@ export class BabyController {
   }
 
   releasePet(now: number) {
-    if (activeReaction(this.state, now)?.key === 'pet' && this.state)
+    this.petAwaySince = undefined;
+    if (this.petting && this.state)
       this.state.endsAt = now + reactions.pet.durationMs;
+  }
+
+  trackPetContact(now: number, touching: boolean) {
+    if (!this.petting) return;
+    if (
+      this.petAwaySince !== undefined &&
+      now - this.petAwaySince > stroke.leaveGraceMs
+    ) {
+      this.releasePet(this.petAwaySince + stroke.leaveGraceMs);
+    } else if (touching) {
+      this.petAwaySince = undefined;
+    } else {
+      this.petAwaySince ??= now;
+    }
   }
 
   react(
@@ -195,6 +216,7 @@ export class BabyController {
     const next = startReaction(this.state, key, now, contact?.zone, priority);
     if (next === this.state) return false;
     this.state = next;
+    this.petAwaySince = undefined;
     if (key === 'pet') {
       const rightCheek = contact?.zone === 'cheek_R';
       const cheek = contact?.zone === 'cheek_L' || rightCheek;
@@ -231,18 +253,13 @@ export class BabyController {
     return true;
   }
 
-  stroke(
-    now: number,
-    contact: Contact,
-    directionX: number,
-    live = false,
-  ): boolean {
+  stroke(now: number, contact: Contact, directionX: number): boolean {
+    this.trackPetContact(now, true);
     const continuing = activeReaction(this.state, now)?.key === 'pet';
     if (!continuing && !this.react('pet', now, contact)) return false;
+    if (!this.state) return false;
     if (directionX) this.tiltTarget = -Math.sign(directionX) * stroke.tilt;
-    if (this.state && live) this.state.endsAt = Infinity;
-    else if (continuing && this.state)
-      this.state.endsAt = Math.max(this.state.endsAt, now + stroke.lingerMs);
+    this.state.endsAt = Infinity;
     return true;
   }
 
@@ -498,8 +515,9 @@ export class BabyController {
     ]);
     const resting =
       this.asleep ||
-      this.reaction === 'pet' ||
-      (this.morphs.get('eyes_closed') ?? 0) > 0.4 ||
+      this.petting ||
+      (this.reaction !== 'pet' &&
+        (this.morphs.get('eyes_closed') ?? 0) > 0.4) ||
       (!finger &&
         this.reaction === 'look_around' &&
         this.reactionPath === 'clip');

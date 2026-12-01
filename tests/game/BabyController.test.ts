@@ -91,9 +91,35 @@ describe('newborn character with the bedroom camera', () => {
     expect(starts).toBe(1);
     expect(baby.reaction).toBe('pet');
     expect(baby.reactionPath).toBe('clip');
-    const afterRelease = 1200 + CHARACTER.stroke.lingerMs + 1;
+    expect(baby.petting).toBe(true);
+    baby.releasePet(1200);
+    expect(baby.petting).toBe(false);
+    const afterRelease = 1200 + CHARACTER.reactions.pet.durationMs;
     baby.update(afterRelease - 1200, afterRelease, stats, point, false);
     expect(baby.reaction).toBeNull();
+  });
+
+  it('keeps petting through brief misses and releases after the contact grace period', async () => {
+    const asset = await load('char_baby_boy_newborn.glb');
+    const baby = new BabyController(asset, 0, () => 0.5);
+    const stats = createBaby(0);
+    const point = new Vector3();
+    const grace = CHARACTER.stroke.leaveGraceMs;
+    baby.stroke(0, { zone: 'chest', point }, 1);
+    baby.trackPetContact(100, false);
+    baby.trackPetContact(100 + grace, true);
+    expect(baby.petting).toBe(true);
+    baby.trackPetContact(300, false);
+    baby.trackPetContact(300 + grace, false);
+    expect(baby.petting).toBe(true);
+    baby.trackPetContact(301 + grace, false);
+    expect(baby.petting).toBe(false);
+    expect(baby.reaction).toBe('pet');
+    const reopenedAt = 300 + grace + CHARACTER.reactions.pet.durationMs;
+    baby.update(16, reopenedAt, stats, point, true);
+    expect(baby.reaction).toBeNull();
+    baby.stroke(reopenedAt + 1, { zone: 'belly', point }, -1);
+    expect(baby.petting).toBe(true);
   });
 
   it('preserves the mixer pose through rapid clip interruptions', async () => {
@@ -260,13 +286,18 @@ describe('newborn character with the bedroom camera', () => {
       gesture: { type: 'hold' },
     });
     pointer('up', x, y, 2001);
-    pointer('down', x, y);
-    pointer('move', x + 125, y, 160);
+    pointer('down', x + 125, y);
+    pointer('move', x, y, 160);
     expect(routed.at(-1)).toMatchObject({
       target: 'hit_head',
-      live: true,
-      directionX: 125,
-      gesture: { type: 'stroke' },
+      directionX: -125,
+      gesture: { type: 'stroke-start' },
+    });
+    pointer('move', x - 125, y, 160);
+    expect(routed.at(-1)).toMatchObject({
+      target: null,
+      directionX: -125,
+      gesture: { type: 'stroke-move' },
     });
     expect(
       router.pointerWorldPoint(
@@ -275,7 +306,8 @@ describe('newborn character with the bedroom camera', () => {
         new Vector3(),
       ),
     ).not.toBeNull();
-    pointer('cancel', x + 125, y);
+    pointer('cancel', x - 125, y);
+    expect(routed.at(-1)?.gesture.type).toBe('stroke-end');
     expect(
       router.pointerWorldPoint(new Vector3(), 0.13, new Vector3()),
     ).toBeNull();

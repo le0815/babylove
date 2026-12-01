@@ -13,7 +13,9 @@ export type Gesture =
         | 'tap'
         | 'hold'
         | 'swipe'
-        | 'stroke'
+        | 'stroke-start'
+        | 'stroke-move'
+        | 'stroke-end'
         | 'drag-start'
         | 'drag-move'
         | 'spam';
@@ -21,14 +23,18 @@ export type Gesture =
     })
   | (Position & { type: 'drag-end'; start: Position; canceled: boolean });
 
+type Motion = { from: number; to: number; distance: number };
+
 type ActivePointer = {
   id: number;
   start: Position;
   last: Position;
   pathDistance: number;
+  motion: Motion[];
+  strokeEmittedAt: number;
   outsideSlop: boolean;
   draggable: boolean;
-  phase: 'tracking' | 'held' | 'dragging';
+  phase: 'tracking' | 'held' | 'dragging' | 'stroking' | 'stroke-ended';
 };
 
 export type GestureState = {
@@ -59,17 +65,37 @@ export function advanceGestureTime(state: GestureState, t: number): Update {
   };
 }
 
-export function activeStroke(state: GestureState): Gesture | undefined {
-  const active = state.active;
-  if (
-    !active ||
-    active.phase !== 'tracking' ||
-    active.pathDistance < LAYOUT.strokeMinDistance ||
-    active.pathDistance >=
-      LAYOUT.strokeMaxSpeed * (active.last.t - active.start.t)
-  )
-    return undefined;
-  return { ...active.last, start: active.start, type: 'stroke' };
+function trackStroke(active: ActivePointer, next: ActivePointer): Gesture[] {
+  const { last, start } = next;
+  const cutoff = Math.max(start.t, last.t - LAYOUT.strokeSpeedWindowMs);
+  next.motion = active.motion.filter(({ to }) => to >= cutoff);
+  next.motion.push({
+    from: active.last.t,
+    to: last.t,
+    distance: next.pathDistance - active.pathDistance,
+  });
+  // Prorate the segment that crosses the edge of the speed window.
+  const recentDistance = next.motion.reduce(
+    (sum, { from, to, distance }) =>
+      sum + distance * (from < cutoff ? (to - cutoff) / (to - from) : 1),
+    0,
+  );
+  const slow = recentDistance < LAYOUT.strokeMaxSpeed * (last.t - cutoff);
+  const event = { ...last, start };
+
+  if (next.phase === 'stroking') {
+    if (!slow) {
+      next.phase = 'stroke-ended';
+      return [{ ...event, type: 'stroke-end' }];
+    }
+    if (last.t - next.strokeEmittedAt < LAYOUT.strokeMoveIntervalMs) return [];
+    next.strokeEmittedAt = last.t;
+    return [{ ...event, type: 'stroke-move' }];
+  }
+  if (!slow || next.pathDistance < LAYOUT.strokeStartDistance) return [];
+  next.phase = 'stroking';
+  next.strokeEmittedAt = last.t;
+  return [{ ...event, type: 'stroke-start' }];
 }
 
 // The caller marks a down sample as draggable when it starts on an item.
@@ -92,6 +118,8 @@ export function classifyGesture(
                 start: position,
                 last: position,
                 pathDistance: 0,
+                motion: [],
+                strokeEmittedAt: t,
                 outsideSlop: false,
                 draggable,
                 phase: 'tracking',
@@ -106,6 +134,28 @@ export function classifyGesture(
   const start = active.start;
   const event = { ...position, start };
   const idle = { taps: state.taps };
+  if (type !== 'move' && active.phase === 'stroking') {
+    return {
+      state: idle,
+      gestures: [
+        {
+          ...(type === 'cancel' ? active.last : position),
+          t,
+          start,
+          type: 'stroke-end',
+        },
+      ],
+    };
+  }
+  if (active.phase === 'stroke-ended') {
+    return {
+      state:
+        type === 'move'
+          ? { ...state, active: { ...active, last: position } }
+          : idle,
+      gestures: [],
+    };
+  }
   if (type === 'cancel') {
     return {
       state: idle,
@@ -142,6 +192,16 @@ export function classifyGesture(
     return { state: { ...state, active: next }, gestures };
   }
 
+  if (
+    type === 'move' &&
+    !next.draggable &&
+    (next.phase === 'tracking' || next.phase === 'stroking')
+  ) {
+    gestures.push(...trackStroke(active, next));
+    if (next.phase !== 'tracking')
+      return { state: { ...state, active: next }, gestures };
+  }
+
   const timed = advanceGestureTime({ ...state, active: next }, t);
   if (type === 'move') return timed;
   if (timed.state.active?.phase === 'held') {
@@ -157,10 +217,7 @@ export function classifyGesture(
     return { state: { taps }, gestures };
   }
 
-  const stroke = activeStroke(timed.state);
-  if (stroke) {
-    gestures.push(stroke);
-  } else if (
+  if (
     displacement >=
       Math.max(LAYOUT.swipeMinDistance, LAYOUT.swipeMinSpeed * duration) &&
     duration < LAYOUT.swipeMaxMs

@@ -121,7 +121,7 @@ test('decodes and exercises both newborn views', async () => {
     fx.update(300, 16, false);
     expect(room.camera.fov).toBeLessThan(awakeFov);
     expect(room.particles.count).toBeGreaterThan(0);
-    baby.stroke(300, { zone: 'cheek_L', point: null }, 0, true);
+    baby.stroke(300, { zone: 'cheek_L', point: null }, 0);
     update(0, 300);
     update(300, 600);
     const leftTilt = head.quaternion.y;
@@ -130,7 +130,7 @@ test('decodes and exercises both newborn views', async () => {
     update(750, 1350);
     update(150, 1500);
     expect(weight('eyes_closed')).toBeLessThan(0.01);
-    baby.stroke(1500, { zone: 'cheek_R', point: null }, 0, true);
+    baby.stroke(1500, { zone: 'cheek_R', point: null }, 0);
     update(0, 1500);
     update(300, 1800);
     expect(head.quaternion.y * leftTilt).toBeLessThan(0);

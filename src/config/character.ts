@@ -44,7 +44,7 @@ export const CHARACTER = {
     cheekGain: 15,
     cheekRoll: 0.085,
   },
-  stroke: { lingerMs: 450, tilt: 0.18 },
+  stroke: { leaveGraceMs: 120, tilt: 0.18 },
   grasp: { thumbShare: 0.4, wristShare: 0.24 },
   fallback: { mouth: 0.18, sleepyBlink: 0.5, happyBlink: 0.25, poutCry: 0.28 },
   mood: { touchGain: 1, maxTouchesPerHour: 10 },
