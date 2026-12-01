@@ -23,9 +23,10 @@ Quyết định: 3D mềm (không viền), không micro, sơ sinh ngồi ghế r
 - [done] [RESEARCH] Ghi chú kỹ thuật đồ hoạ + nhịp phản ứng từ game tham khảo (docs/REFERENCE_MTT_VISUALS.md).
 - [done] [DEV] Render 3D mềm: wrap diffuse, rim, AO vertex colour, mắt bóng (PMREM), bóng tiếp xúc multiply, hạt 1 draw call, DPR 2 cho máy mạnh.
 - [done] [DEV] Cảm giác nhân vật: spring squash & stretch, look-at ±35°/±20°, phản ứng theo 9 vùng chạm, pet/soothe/pout→cry, lịch hành động rảnh, hạt theo phản ứng, punch-in camera.
-- [doing] [ART] A3.0b Bé sơ sinh v2 (khối hữu cơ, nhãn cầu riêng + xương eye_L/R, morph P0 + cheek_squish, AO vertex colour, clip pose_bouncer/idle/laugh/giggle/cry/pet/kick/...) + ghế rung trong Phòng ngủ (`anchor_baby` = ghế rung, `anchor_bassinet`, `cam_main` mới). Worktree `~/Documents/babylove-wt/newborn-soft`, nhánh `art/newborn-soft` (chưa merge).
-- [todo] [DEV] Sau A3.0b: cập nhật hợp đồng tên trong `src/config/assets.ts` theo báo cáo ART; tư thế `pose_bouncer`/`pose_bassinet` (ngủ nằm nôi, `cam_sleep`); dùng clip thật thay procedural.
-- [todo] [LEAD] Test trình duyệt (script CDP trong scratchpad: chạm từng vùng, vuốt ≥120 px logic để thử pet, look-at) + test trên Android qua adb (`adb reverse tcp:4173`, `vite preview`), rồi gửi chủ dự án duyệt.
+- [done] [ART] A3.0b Bé sơ sinh v2 3D mềm (11,9k tam giác, glb 1,2 MB, 20 morph, 13 clip, mắt + xương eye_L/R, AO) + ghế rung, nôi, `cam_main` (bé 45% khung), `cam_sleep`; mí mắt nhắm sạch, đường mi hình học.
+- [done] [DEV] Ghép bé v2: hợp đồng tên mới, phòng unlit × ánh sáng nướng, clip thật + morph theo clip, mắt nhìn theo bằng xương, tắt đèn → bé ngủ trong nôi + `cam_sleep` + Zzz, nút "Bật đèn"; vuốt ve liên tục (stroke-start/move/end).
+- [done] [LEAD] Test trình duyệt 390×844 + 1920×1080: chạm đầu/má/bụng/tay/chân, vuốt ve, chạm dồn → khóc, tắt đèn → ngủ; 9–10 draw call, 27,5k tam giác. Android: chưa test lại (máy không kết nối 2026-12-01).
+- [review] [LEAD] Gửi chủ dự án duyệt M3D-0b.
 
 ## M3D-1 — Lõi 3D Sơ sinh
 - [todo] [ART] A3.1 Bé sơ sinh trai + gái hoàn chỉnh (mô hình, texture, rig, morph P0, clip P0) — ART_3D §3–6.
