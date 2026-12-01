@@ -22,9 +22,13 @@ How the body is made (organic, seamless, deterministic):
   3. UVs: the face is a planar front projection (25 % of the atlas), the rest is smart
      projected and shelf packed; the eye texture gets its own quadrant. The base colour is
      painted per texel from the same 3D region functions (palette colours, soft edges).
-  4. Face morphs are displacement fields (eyelids rotate over the eyeball, the mouth opens
-     into the cavity, cheeks squash), AO is sampled against the implicit surface and stored
-     as the vertex colour layer "AO" (exported as COLOR_0).
+  4. Face morphs are displacement fields (eyelids rotate over the eyeball as a smooth shell,
+     the mouth opens into the cavity, cheeks squash), AO is sampled against the implicit
+     surface and stored as the vertex colour layer "AO" (exported as COLOR_0). The upper lash
+     is a thin tapered tube inside the body mesh that rides the lid edge (one crisp dark curve
+     when the eye closes); its UVs sit on a flat lash-coloured patch of the eye quadrant.
+  5. The exported GLB is post-processed: morph-normal deltas below 1e-3 (Blender's float
+     noise) are dropped from the sparse accessors.
 
 Conventions (ART_3D §2, owner decision 2026-11-30): metres, +Z up, face toward -Y, baby's
 left = +X (suffix _L). Bind pose = upright, arms in an A, hips and knees softly bent
@@ -695,16 +699,21 @@ def paint_colour(shape, P):
     rim = np.maximum(sstep(shape.COLLAR_Z - 0.0072, shape.COLLAR_Z - 0.0062, z) * sstep(0.058, 0.054, rn),
                      sstep(0.0455, 0.0475, rn) * sstep(0.0585, 0.0565, rn) * sstep(shape.COLLAR_Z - 0.007, shape.COLLAR_Z, z))
     trim = np.where(tor, rim * (1 - neck), trim)
+    # sleeves / shorts: hem by the limb parameter t; the limb's paint is blended with the
+    # torso's across the arm-pit / groin crease (soft, ~3 texels), so the edge where a lifted
+    # limb meets the romper is a clean line instead of a per-texel group switch
     for side in "LR":
         a, l = shape.arm[side], shape.leg[side]
-        m = grp == "arm_" + side
-        t = limb_t(P, a["S"], a["E"])
-        cloth = np.where(m, sstep(0.565, 0.545, t), cloth)
-        trim = np.where(m, sstep(0.455, 0.475, t) * sstep(0.565, 0.545, t), trim)
-        m = grp == "leg_" + side
-        t = limb_t(P, l["H"], l["K"])
-        cloth = np.where(m, sstep(0.415, 0.395, t), cloth)
-        trim = np.where(m, sstep(0.315, 0.335, t) * sstep(0.415, 0.395, t), trim)
+        for g, (h0, h1), (r0, r1), t in (
+                ("arm_" + side, (0.58, 0.53), (0.44, 0.485), limb_t(P, a["S"], a["E"])),
+                ("leg_" + side, (0.43, 0.385), (0.30, 0.345), limb_t(P, l["H"], l["K"]))):
+            lim = tor | (grp == g)
+            w = sstep(-0.0035, 0.0035, gd["torso"] - gd[g]) * lim
+            cl = sstep(h0, h1, t)
+            tr = sstep(r0, r1, t) * cl
+            base = np.where(grp == g, 1.0, cloth)  # the torso side of the crease is romper
+            cloth = np.where(lim, base * (1 - w) + cl * w, cloth)
+            trim = np.where(lim, trim * (1 - w) + tr * w, trim)
     # romper: light blue with soft white dots, darker blue piping at the hems
     q = P / 0.024
     dots = _len(q - np.round(q)) * 0.024
@@ -720,18 +729,15 @@ def paint_colour(shape, P):
     for s, side in ((1, "L"), (-1, "R")):
         cp = np.asarray(shape.CHEEK_PT[side])
         r = _len((P - cp) / np.array([0.0175, 0.02, 0.0125]))
-        col = mix(col, np.tile(hexc(CHEEK), (n, 1)), sstep(1.0, 0.45, r) * 0.9 * hw)
         e = np.asarray(shape.eye[side])
+        lidfree = sstep(0.0015, 0.0050, _len(P - e) - (shape.EYE_R + shape.EYE_M))  # lower lid travels
+        col = mix(col, np.tile(hexc(CHEEK), (n, 1)), sstep(1.0, 0.45, r) * 0.9 * hw * lidfree)
         bcx, bcz = e[0] + s * 0.002, e[2] + 0.0295
         xn = (P[:, 0] - bcx) / 0.0115
         zc = bcz + 0.0042 * (1 - xn ** 2)
         thick = 0.0014 * np.sqrt(np.clip(1 - xn ** 2, 0, 1)) + 1e-5
         brow = sstep(thick, thick * 0.4, np.abs(z - zc)) * (np.abs(xn) < 1) * (P[:, 1] < e[1])
         col = mix(col, np.tile(hexc(BROW), (n, 1)), brow * 0.78 * hw)
-        dist = _len(P - e) - (shape.EYE_R + shape.EYE_M)
-        lim = np.where(z > e[2] - 0.003, 0.0024, 0.0010)
-        lash = sstep(lim, lim * 0.75, dist) * (P[:, 1] < e[1] + 0.006)
-        col = mix(col, np.tile(hexc(LASH), (n, 1)), lash * hw)
         eb = shape.ear_bowl(P, s)
         col = mix(col, np.tile(hexc(SKIN_D), (n, 1)), sstep(0.0016, 0.0004, eb) * 0.85 * hw)
     nt = _len(P - np.asarray(shape.NOSE_C + V(0, -0.005, 0.001)))
@@ -767,6 +773,8 @@ def paint_eye(img_px, size):
     for cx, cz, cr in ((-0.30 * ri, 0.34 * ri, 0.24 * ri), (0.32 * ri, -0.36 * ri, 0.09 * ri)):
         d = np.sqrt((A - cx) ** 2 + (B - cz) ** 2)
         col = mix(col, flat(WHITE), sstep(cr + aa, cr - aa, d).ravel())
+    # flat lash colour in the unused lower-right corner (LASH_UV; outside the eyeball's disc)
+    col = mix(col, flat(LASH), ((A > 0.72) & (B < -0.72)).ravel().astype(np.float64))
     ox, oy = int(u0 * size), int(v0 * size)
     img_px[oy:oy + w, ox:ox + w, :3] = col.reshape(w, w, 3)
     return ri
@@ -1015,19 +1023,51 @@ def compute_weights(shape, B, P):
             add(bn, gl * wv * (1 - hp))
         add("hips", gl * hp)
     bones = list(out)
-    Wm = np.stack([out[b] for b in bones], 1)
+    return bones, np.stack([out[b] for b in bones], 1)
+
+
+def smooth_weights(ob, Wm, mask, iters=8):
+    """Laplacian smoothing of the weight matrix over the mesh edges, on the vertices in mask
+    (body below the neck): the arm/torso and leg/torso blends follow the surface instead of
+    the voxel-grid group boundary, so hems stay clean when the limbs are lifted."""
+    me = ob.data
+    E = np.zeros(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get("vertices", E)
+    E = E.reshape(-1, 2)
+    n = len(me.vertices)
+    deg = np.bincount(E.ravel(), minlength=n).astype(np.float64)[:, None]
+    m = mask[:, None]
+    for _ in range(iters):
+        acc = np.zeros_like(Wm)
+        np.add.at(acc, E[:, 0], Wm[E[:, 1]])
+        np.add.at(acc, E[:, 1], Wm[E[:, 0]])
+        Wm = np.where(m & (deg > 0), 0.5 * Wm + 0.5 * acc / np.maximum(deg, 1), Wm)
+    return Wm
+
+
+def top4(Wm):
     idx = np.argsort(-Wm, 1)[:, :4]
     top = np.take_along_axis(Wm, idx, 1)
     top[top < 0.01] = 0
     top /= top.sum(1, keepdims=True)
-    return bones, idx, top
+    return idx, top
 
 
 def skin(ob, arm, shape, B):
     n = len(ob.data.vertices)
     P = np.zeros(n * 3)
     ob.data.vertices.foreach_get("co", P)
-    bones, idx, top = compute_weights(shape, B, P.reshape(n, 3))
+    P = P.reshape(n, 3)
+    bones, Wm = compute_weights(shape, B, P)
+    Wm = smooth_weights(ob, Wm, P[:, 2] < 0.198)
+    # arm-pits and groin: a much wider blend, so lifting a limb (pose_bassinet) spreads the
+    # stretch over the shoulder instead of tearing the sleeve / shorts edge along the crease
+    joints = np.zeros(n, bool)
+    for side in "LR":
+        joints |= _len(P - np.asarray(shape.arm[side]["S"])) < 0.038
+        joints |= _len(P - np.asarray(shape.leg[side]["H"])) < 0.040
+    Wm = smooth_weights(ob, Wm, joints & (P[:, 2] < 0.198), iters=40)
+    idx, top = top4(Wm)
     vg = {b: ob.vertex_groups.new(name=b) for b in bones}
     for i in range(n):
         for j in range(4):
@@ -1096,6 +1136,59 @@ def open_eye_holes(ob, shape, keep=0.0013):
     return len(set(kill))
 
 
+def tuck_lids(ob, shape, depth=0.0011):
+    """Curl the kept lid lining (the carved socket wall inside the uncarved head) in toward
+    the eye centre, so the lid edge tucks just under the eyeball surface: no thin shelf of
+    skin floats 0.6 mm above the eyeball (which read as dark specks under the lids)."""
+    R = shape.EYE_R + shape.EYE_M
+    me = ob.data
+    n = len(me.vertices)
+    P = np.zeros(n * 3)
+    me.vertices.foreach_get("co", P)
+    P = P.reshape(n, 3)
+    # first iron out decimation bumps on the rounded rim (a lone vertex sticking out above
+    # the lash line reads as a dark speck): Laplacian smoothing of the ring around each eye
+    E = np.zeros(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get("vertices", E)
+    E = E.reshape(-1, 2)
+    deg = np.bincount(E.ravel(), minlength=n).astype(np.float64)[:, None]
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bnd = np.array([v.is_boundary for v in bm.verts])
+    bm.free()
+    ring_m = np.zeros(n)
+    for side in "LR":
+        dd = _len(P - np.asarray(shape.eye[side])) - R
+        ring_m = np.maximum(ring_m, sstep(0.0045, 0.0025, dd))
+    ring_m[bnd] *= 0.5
+    sel = ring_m > 0
+    for _ in range(0):
+        acc = np.zeros_like(P)
+        np.add.at(acc, E[:, 0], P[E[:, 1]])
+        np.add.at(acc, E[:, 1], P[E[:, 0]])
+        P = P + 0.5 * ring_m[:, None] * (acc / np.maximum(deg, 1) - P)
+        Q = P[sel]  # back onto the implicit surface (smoothing only slides, never shrinks)
+        for _ in range(2):
+            d = shape.eval_points(Q)
+            gr = sdf_gradient(shape, Q)
+            Q = Q - (d / np.maximum(np.einsum("ij,ij->i", gr, gr), 1e-12))[:, None] * gr
+        P[sel] = Q
+    db = shape.g_head_base(P)
+    moved = 0
+    for side in "LR":
+        c = np.asarray(shape.eye[side])
+        q = P - c
+        d = _len(q)
+        m = (d < R + 0.002) & (db < 0)
+        w = sstep(0.0, 0.0012, -db[m])
+        r = d[m] + (R - depth - d[m]) * w
+        P[m] = c + q[m] / d[m, None] * r[:, None]
+        moved += int(m.sum())
+    me.vertices.foreach_set("co", P.ravel())
+    me.update()
+    return moved
+
+
 def refine_lids(ob, shape, radius=0.0115):
     """Split every triangle of the lids once (4 -> 1), so the lid edge has ~twice the
     vertices and the skin that slides over the eyeball has enough rows to bend smoothly;
@@ -1151,6 +1244,7 @@ def lid_edges(ob, shape, reach=0.016):
         adj[a].append((b, L))
         adj[b].append((a, L))
     shape.lid = {}
+    shape.hole_edge = boundary.copy()
     for side in "LR":
         c = np.asarray(shape.eye[side])
         near = _len(co - c) < shape.EYE_R + 0.006
@@ -1163,13 +1257,16 @@ def lid_edges(ob, shape, reach=0.016):
         t = (x - x[i0]) / max(x[i1] - x[i0], 1e-9)
         chord = phi[i0] + (phi[i1] - phi[i0]) * t
         up = phi >= chord
-        chains = {}
+        rq = np.sqrt(q[:, 1] ** 2 + q[:, 2] ** 2)
+        chains, rhos = {}, {}
         for nm, m in (("up", up | (np.arange(len(x)) == i0) | (np.arange(len(x)) == i1)),
                       ("lo", ~up | (np.arange(len(x)) == i0) | (np.arange(len(x)) == i1))):
             o = np.argsort(x[m])
-            xs, ps = x[m][o], phi[m][o]
+            xs, ps, rs = x[m][o], phi[m][o], rq[m][o]
             ps = np.convolve(np.pad(ps, 1, mode="edge"), np.ones(3) / 3, mode="valid")
+            rs = np.convolve(np.pad(rs, 2, mode="edge"), np.ones(5) / 5, mode="valid")
             chains[nm] = (xs, ps)
+            rhos[nm] = (xs, rs)
         def flood(sources):
             dist = np.full(n, np.inf)
             src = np.full(n, -1, dtype=np.int64)
@@ -1194,15 +1291,52 @@ def lid_edges(ob, shape, reach=0.016):
         d_up, s_up = flood(k_all[up | (k_all == i0) | (k_all == i1)])
         d_lo, s_lo = flood(k_all[~up | (k_all == i0) | (k_all == i1)])
         shape.lid[side] = dict(x0=float(x[i0]), x1=float(x[i1]), up=chains["up"], lo=chains["lo"],
+                               rho_up=rhos["up"], rho_lo=rhos["lo"],
                                d_up=d_up, s_up=s_up, d_lo=d_lo, s_lo=s_lo, src_x=x, src_phi=phi)
 
 
+LID_FADE_UP, LID_FADE_LO = 0.0088, 0.0078   # surface distance over which the lid motion fades out
+LID_OV = math.radians(1.2)                  # closed lids overlap by this angle (no sliver of eyeball)
+LASH_N = 22                                 # lash rings per eye (4 vertices each + 2 tips)
+LASH_H, LASH_H_CLOSED, LASH_T = 0.0012, 0.00055, 0.00045  # half height open / closed, half thickness
+LASH_UV = (0.5 + 0.86 * 0.25 + 0.25, 0.5 - 0.86 * 0.25 + 0.25)  # dark patch in a corner of the eye quadrant
+
+
+def lid_motion(L, x, a_up, a_lo, lam):
+    """Smoothed lid edges at x and where each edge lands for travel a_up / a_lo."""
+    phu = np.interp(x, *L["up"])
+    phl = np.interp(x, *L["lo"])
+    xm, hw = (L["x0"] + L["x1"]) / 2, (L["x1"] - L["x0"]) / 2
+    xn = np.clip((x - xm) / hw, -1, 1)
+    phc = phl + (phu - phl) * lam(xn)
+    ov = LID_OV * (0.5 + 0.5 * (1 - xn ** 4))  # less overlap at the corners, where the edges meet
+    tu = phc - ov * max(a_up - 0.5, 0) * 2
+    tl = phc + ov * max(a_lo - 0.5, 0) * 2
+    return phu, phl, tu, tl, xm, hw
+
+
+def lid_radius(R, x, rho, s, upper, dphi, comp):
+    """Lid skin becomes a smooth shell over the eyeball while it closes (the rest-pose rim
+    bumps fade out with the travel, so the closed lid has no streaks); the upper lid rides a
+    little in front of the lower one, so its lash line stays on top, and both puff out a
+    touch mid-way, like a real lid. comp: how much of the rest relief is kept (0..1 -> less)."""
+    off = np.where(upper, 0.0018, 0.0012)
+    # rho is the distance from the eye's x axis: the shell is the sphere R + off at this x
+    shell = np.sqrt(np.maximum((R + off) ** 2 - x ** 2, (0.35 * R) ** 2))
+    puff = np.where(upper, 0.0024, 0.0012) * 4 * s * (1 - s) * sstep(math.radians(4), math.radians(12), np.abs(dphi))
+    w = np.clip(s * (1.0 + comp), 0, 1)
+    return rho + (shell - rho) * w + puff
+
+
 def lid_field(shape, P, side, a_up, a_lo, lam, comp=0.25):
-    """Eyelids slide over the eyeball by rotating about the eye's horizontal axis. Each lid
-    edge vertex travels to the closure line (slightly past it, so closed lids overlap and no
-    sliver of eyeball shows); skin follows its nearest edge vertex, fading out over 9.5 mm
-    (upper) / 6.5 mm (lower) of surface distance. a_up / a_lo: travel (1 = closed, < 0 = opens
-    wider); lam(xn): closure line as a fraction from the lower edge (0) to the upper (1)."""
+    """Eyelids slide over the eyeball by rotating about the eye's horizontal axis. The motion
+    is a smooth function of each vertex's own position (elevation beyond the smoothed lid
+    edge, x past the eye corners), so the closed lid is as smooth as the open skin it comes
+    from (no streaks). Each edge travels to the closure line (slightly past it, so closed lids
+    overlap); skin and lid lining inside the opening snap onto that line, skin further out
+    follows with a linear fade over 10.5 mm (upper) / 7.8 mm (lower) of surface.
+    a_up / a_lo: travel (1 = closed, < 0 = opens wider); lam(xn): closure line as a fraction
+    from the lower edge (0) to the upper (1). The lash tube rides on the upper edge."""
     R = shape.EYE_R + shape.EYE_M
     c = np.asarray(shape.eye[side])
     L = shape.lid[side]
@@ -1210,39 +1344,122 @@ def lid_field(shape, P, side, a_up, a_lo, lam, comp=0.25):
     x, f, z = q[:, 0], -q[:, 1], q[:, 2]
     rho = np.sqrt(f * f + z * z)
     phi = np.arctan2(z, f)
-    # upper / lower lid by the vertex's own elevation against the opening's mid line
-    mid = (np.interp(x, *L["up"]) + np.interp(x, *L["lo"])) / 2
-    upper = phi > mid
-    src = np.where(upper, L["s_up"], L["s_lo"])
-    ok = src >= 0
-    sx = np.where(ok, L["src_x"][np.maximum(src, 0)], 0.0)
-    sphi = np.where(ok, L["src_phi"][np.maximum(src, 0)], 0.0)
-    phu = np.interp(sx, *L["up"])
-    phl = np.interp(sx, *L["lo"])
-    xm, hw = (L["x0"] + L["x1"]) / 2, (L["x1"] - L["x0"]) / 2
-    xn = np.clip((sx - xm) / hw, -1, 1)
-    phc = phl + (phu - phl) * lam(xn)
-    ov = math.radians(1.2)
-    # skin moves with the smoothed edge; within 1.5 mm of the edge a correction makes every
-    # edge vertex land exactly on the closure line (clean lash line, no sawtooth)
-    dist0 = np.where(ok, np.where(upper, L["d_up"], L["d_lo"]), 1.0)
-    corr = np.where(upper, phu - sphi, phl - sphi) * (1 - sstep(0.0, 0.0015, dist0))
-    d_up = (phc - ov * max(a_up - 0.5, 0) * 2 - phu + corr) * a_up
-    d_lo = (phc + ov * max(a_lo - 0.5, 0) * 2 - phl + corr) * a_lo
-    dist = dist0
-    # linear fall-off spreads the stretch evenly over the band (no long chords that could
-    # dip into the eyeball); the moving skin also puffs out a little, like a real lid
-    g = np.where(upper, np.clip(dist / 0.0105, 0, 1), np.clip(dist / 0.0078, 0, 1))
-    dphi = np.where(upper, d_up, d_lo) * (1 - g) * ok
-    s = np.clip(np.where(upper, a_up, a_lo) * (1 - g), 0, 1) * ok
-    outer = rho > R + 0.0012
-    # the upper lid rides slightly in front of the lower one so its lash line stays visible
-    puff = np.where(upper, 0.0024, 0.0012) * 4 * s * (1 - s) * (np.abs(dphi) > math.radians(8))
-    rfloor = np.where(upper, R + 0.0018, R + 0.0012)
-    rho2 = np.where(outer, np.maximum(R + (rho - R) * (1 - comp * s), rfloor) + puff, rho)
+    phu, phl, tu, tl, xm, hw = lid_motion(L, x, a_up, a_lo, lam)
+    upper = phi > (phu + phl) / 2
+    edge = np.where(upper, phu, phl)
+    tgt = np.where(upper, tu, tl)
+    a = np.where(upper, a_up, a_lo)
+    beyond = np.where(upper, phi - phu, phl - phi)
+    sd = np.maximum(beyond, 0) * rho
+    g = np.clip(sd / np.where(upper, LID_FADE_UP, LID_FADE_LO), 0, 1)
+    fx = sstep(0.0045, 0.0, np.maximum(np.abs(x - xm) - hw, 0))
+    reg = (f > -0.004) & (rho < R + 0.02) & (np.abs(x - xm) < hw + 0.006)
+    # the brow stays put: the upper lid motion fades out below the painted brow line
+    s_ = 1 if side == "L" else -1
+    bxn = (P[:, 0] - (c[0] + s_ * 0.002)) / 0.0115
+    zb = c[2] + 0.0295 + 0.0042 * (1 - np.clip(bxn, -1, 1) ** 2) - 0.0014
+    k = (1 - g) * fx * reg * np.where(upper, sstep(zb - 0.0022, zb - 0.0075, P[:, 2]), 1.0)
+    snap = np.where(beyond < 0, 1.0, np.clip(1 - sd / 0.0010, 0, 1) ** 2 * sstep(hw + 0.0005, hw - 0.002, np.abs(x - xm)))
+    bnd = getattr(shape, "hole_edge", None)
+    if bnd is not None and len(bnd) <= len(P):  # every hole-edge vertex lands on the closure line
+        snap[:len(bnd)] = np.where(bnd, 1.0, snap[:len(bnd)])
+        k[:len(bnd)] = np.where(bnd & reg[:len(bnd)], 1.0, k[:len(bnd)])
+    dphi = ((tgt - edge) + (edge - phi) * snap) * a * k
+    s = np.clip(a, 0, 1) * k
+    rho2 = np.where(k > 0, lid_radius(R, x, rho, s, upper, dphi, comp), rho)
     phi2 = phi + dphi
     new = np.stack([x, -rho2 * np.cos(phi2), rho2 * np.sin(phi2)], 1) + c
-    return (new - P) * ok[:, None]
+    D = (new - P) * reg[:, None]
+    lash = getattr(shape, "lash", None)
+    if lash is not None and len(P) == lash["n_mesh"]:
+        lo, hi = lash[side]["rows"]
+        D[lo:hi] = lash_ring_points(shape, side, a_up, a_lo, lam, comp) - P[lo:hi]
+    return D
+
+
+def lash_ring_points(shape, side, a_up=0.0, a_lo=0.0, lam=lambda xn: np.full_like(xn, 0.3), comp=0.25):
+    """Upper lash: a thin tapered tube (4 vertices per ring, pointed tips) on the smoothed
+    upper lid edge. Rest (all zeros) = open eye; otherwise the edge position and the lash
+    thickness follow the lid travel, so a closed eye reads as one crisp dark curve."""
+    R = shape.EYE_R + shape.EYE_M
+    c = np.asarray(shape.eye[side])
+    L = shape.lid[side]
+    s_ = 1 if side == "L" else -1
+    x0, x1 = L["x0"], L["x1"]
+    tin = np.linspace(0, 1, LASH_N)                    # 0 at the inner (nose) corner
+    span = 0.06 + tin * 0.91                           # stops just short of the inner corner
+    x = x0 + (span if s_ > 0 else 1 - span) * (x1 - x0)
+    taper = 0.22 + 0.78 * np.sin(np.pi * np.clip(tin ** 0.8, 0, 1)) ** 0.55
+    phu, phl, tu, tl, _, _ = lid_motion(L, x, a_up, a_lo, lam)
+    rho = np.sqrt((R + 0.0003) ** 2 - x ** 2)  # on the eyeball, just in front of it
+    dphi = (tu - phu) * a_up
+    s = float(np.clip(a_up, 0, 1))
+    rho2 = lid_radius(R, x, rho, np.full_like(x, s), np.ones_like(x, bool), dphi, comp)
+    # open: centred just inside the edge (covers the rounded rim and its jags, like a liner)
+    lift = -0.0005 * (1 - s)
+    phi2 = phu + dphi + lift / np.maximum(rho2, 1e-6)
+    C_ = np.stack([x, -rho2 * np.cos(phi2), rho2 * np.sin(phi2)], 1)
+    if s > 0:  # closing: ride on the closed-lid surface (the lid sheet is projected there too)
+        C_ = onto_lid_surface(shape, C_ + c, np.full(len(C_), s), offset=0.0002) - c
+    for _ in range(2):  # gentle smoothing of the curve (ends kept)
+        C_[1:-1] = 0.5 * C_[1:-1] + 0.25 * (C_[:-2] + C_[2:])
+    h = (LASH_H + (LASH_H_CLOSED - LASH_H) * s) * taper
+    th = LASH_T * (0.5 + 0.5 * taper)
+    T = np.gradient(C_, axis=0)
+    T /= _len(T)[:, None]
+    # height across the curve as seen from the front (the camera), thickness toward it
+    Tp = T * np.array([1.0, 0.0, 1.0])
+    Tp /= np.maximum(_len(Tp), 1e-9)[:, None]
+    Bv = np.cross(np.array([0.0, 1.0, 0.0]), Tp)
+    Bv *= np.sign(Bv[:, 2:3] + 1e-12)
+    Bv /= _len(Bv)[:, None]
+    Nout = np.cross(T, Bv)
+    Nout *= -np.sign(Nout[:, 1:2] - 1e-12)
+    C_ = C_ + Nout * (th * 0.5)[:, None]
+    rings = [C_ + Nout * th[:, None], C_ + Bv * h[:, None], C_ - Nout * (th * 0.6)[:, None], C_ - Bv * h[:, None]]
+    pts = np.stack(rings, 1).reshape(-1, 3)
+    tips = np.stack([C_[0] - T[0] * h[0] * 0.8, C_[-1] + T[-1] * h[-1] * 0.8])
+    return np.concatenate([pts, tips]) + c
+
+
+def add_lashes(ob, shape):
+    """Append the two lash tubes to the body mesh (same material, UVs on a dark patch of the
+    atlas). Called before skinning and shape keys; returns the new vertex count."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    uv = bm.loops.layers.uv.active
+    shape.lash = {}
+    for side in "LR":
+        pts = lash_ring_points(shape, side)
+        lo = len(bm.verts)
+        vs = [bm.verts.new(p) for p in pts]
+        n = LASH_N
+        ring = lambda i, k: vs[i * 4 + (k % 4)]
+        faces = []
+        for i in range(n - 1):
+            for k in range(4):
+                faces.append((ring(i, k), ring(i, k + 1), ring(i + 1, k + 1), ring(i + 1, k)))
+        t0, t1 = vs[n * 4], vs[n * 4 + 1]
+        for k in range(4):
+            faces.append((ring(0, k + 1), ring(0, k), t0))
+            faces.append((ring(n - 1, k), ring(n - 1, k + 1), t1))
+        for fv in faces:
+            f = bm.faces.new(fv)
+            f.smooth = True
+            f.material_index = 0
+            for l in f.loops:
+                l[uv].uv = LASH_UV
+        shape.lash[side] = dict(rows=(lo, len(bm.verts)))
+    # outward normals (the ring winding depends on the side's tangent direction)
+    bm.verts.ensure_lookup_table()
+    for side in "LR":
+        lo, hi = shape.lash[side]["rows"]
+        bmesh.ops.recalc_face_normals(bm, faces=list({f for v in bm.verts[lo:hi] for f in v.link_faces}))
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    shape.lash["n_mesh"] = len(ob.data.vertices)
+    return 2 * (4 * LASH_N + 2)
 
 
 def mouth_field(shape, P, hw, open_=0.0, up=0.0, corner_z=0.0, corner_x=0.0, pucker=0.0,
@@ -1308,6 +1525,84 @@ MORPHS = ["blink", "blink_L", "blink_R", "eyes_happy", "eyes_sleepy", "eyes_clos
           "brows_sad", "brows_up", "cheek_squish_L", "cheek_squish_R"]
 
 
+LID_MORPHS = ["blink", "blink_L", "blink_R", "eyes_happy", "eyes_closed", "cry"]  # fully closing
+
+
+LID_K = 0.016  # blend radius between the closed-lid shell and the head (soft dome, no walls)
+
+
+def lid_surface(shape, Y):
+    """Closed-eye skin: the uncarved head smoothly united with a shell over each eyeball."""
+    R = shape.EYE_R + shape.EYE_M
+    d = shape.g_head_base(Y)
+    for side in "LR":
+        d = smin(d, sd_sphere(Y, shape.eye[side], R + 0.0015), LID_K)
+    return d
+
+
+def onto_lid_surface(shape, Q, w, offset=0.0, iters=3):
+    """Move points Q (weight w) onto lid_surface (+ offset along its normal)."""
+    h = 0.0002
+    for _ in range(iters):
+        d = lid_surface(shape, Q) - offset
+        gr = np.stack([(lid_surface(shape, Q + np.eye(3)[i] * h) - lid_surface(shape, Q - np.eye(3)[i] * h)) / (2 * h)
+                       for i in range(3)], 1)
+        Q = Q - (w * d / np.maximum(np.einsum("ij,ij->i", gr, gr), 1e-12))[:, None] * gr
+    return Q
+
+
+def relax_lids(shape, P, D, sides="LR", iters=16, lam=0.5):
+    """Laplacian relaxation of the moved lid skin (weighted by how far it travels): the
+    decimated rest mesh is stretched ~3x over the eyeball, which would turn its tiny facets
+    into vertical streaks. The hole edge and the lashes stay as computed; nothing is allowed
+    to sink under the lid shell."""
+    E = getattr(shape, "mesh_edges", None)
+    if E is None or len(P) != shape.lash["n_mesh"]:
+        return D
+    n = len(P)
+    lo = min(shape.lash[s]["rows"][0] for s in "LR")
+    m = np.zeros(n)
+    near = np.zeros(n, bool)
+    for side in "LR":
+        c = np.asarray(shape.eye[side])
+        near |= _len(P - c) < shape.EYE_R + 0.016
+    m[near] = np.clip(_len(D[near]) / 0.0025, 0, 1)
+    R = shape.EYE_R + shape.EYE_M
+    # closed eyes: the rounded socket rim around the eye is relaxed too and then filled up
+    # onto the lid surface (else the lid sheet folds against the rim at the eye corners)
+    fill = np.zeros(n)
+    for side in sides:
+        c = np.asarray(shape.eye[side])
+        dd = _len(P - c)
+        fill = np.maximum(fill, sstep(R + 0.0075, R + 0.0040, dd) * (P[:, 1] < c[1] - 0.004))
+    m = np.maximum(m, fill)
+    m[lo:] = 0.0
+    m[shape.boundary] = 0.0
+    X = P + D
+    deg = np.bincount(E.ravel(), minlength=n).astype(np.float64)[:, None]
+    for _ in range(iters):
+        acc = np.zeros_like(X)
+        np.add.at(acc, E[:, 0], X[E[:, 1]])
+        np.add.at(acc, E[:, 1], X[E[:, 0]])
+        X = X + lam * m[:, None] * (acc / np.maximum(deg, 1) - X)
+    # the moving skin ends on a smooth closed-lid surface: the uncarved head smoothly
+    # united with a shell over the eyeball (no socket ridge, no facet streaks)
+    R = shape.EYE_R + shape.EYE_M
+    w_all = np.maximum(np.clip(_len(D) / 0.0010, 0, 1), fill)
+    w_all[lo:] = 0.0
+    on = w_all > 0
+    Q = X[on]
+    w = w_all[on]
+    X[on] = onto_lid_surface(shape, Q, w)
+    for side in "LR":
+        c = np.asarray(shape.eye[side])
+        q = X - c
+        dd = _len(q)
+        sink = (m > 0) & (dd < R + 0.0011)
+        X[sink] = c + q[sink] / dd[sink, None] * (R + 0.0011)
+    return X - P
+
+
 def morph_fields(shape, P):
     _, gd = shape.eval_points(P, want_groups=True)
     hw = sstep(-0.0015, 0.0025, gd["torso"] - gd["head"])
@@ -1318,7 +1613,7 @@ def morph_fields(shape, P):
     F["blink"] = both(1, 1, flat(0.30))
     F["blink_L"] = lid("L", 1, 1, flat(0.30))
     F["blink_R"] = lid("R", 1, 1, flat(0.30))
-    F["eyes_happy"] = both(1, 1, lambda xn: 0.42 - 0.20 * xn ** 2, 0.35) + mouth_field(shape, P, hw, cheek_up=0.0028)
+    F["eyes_happy"] = both(1, 1, lambda xn: 0.66 - 0.56 * xn ** 2, 0.35) + mouth_field(shape, P, hw, cheek_up=0.0028)
     F["eyes_sleepy"] = both(0.55, 0.12, flat(0.32))
     F["eyes_closed"] = both(1, 1, lambda xn: 0.20 + 0.14 * xn ** 2, 0.6)
     F["eyes_wide"] = both(-0.22, -0.18, flat(0.4))
@@ -1332,7 +1627,7 @@ def morph_fields(shape, P):
                             lip_fwd=0.0016)
     F["cry"] = mouth_field(shape, P, hw, open_=0.0215, up=0.0050, corner_z=-0.0045, corner_x=0.0058, wide=1.4,
                            square=1.0, cheek_up=0.0050, cheek_out=0.0012) \
-        + both(1, 1, lambda xn: 0.40 - 0.18 * xn ** 2, 0.6)
+        + both(1, 1, lambda xn: 0.58 - 0.46 * xn ** 2, 0.6)
     F["mouth_open"] = mouth_field(shape, P, hw, open_=0.0165, up=0.0030, corner_x=0.0012, wide=1.45, square=0.45)
     F["mouth_o"] = mouth_field(shape, P, hw, open_=0.0115, up=0.0034, pucker=0.0024, lip_fwd=0.0022, wide=1.35,
                                square=0.3)
@@ -1342,6 +1637,9 @@ def morph_fields(shape, P):
     F["brows_up"] = brow_field(shape, P, hw, lift=0.0060) + both(-0.10, 0, flat(0.4))
     F["cheek_squish_L"] = squish_field(shape, P, hw, "L")
     F["cheek_squish_R"] = squish_field(shape, P, hw, "R")
+    for name in LID_MORPHS:
+        if name != "eyes_sleepy":
+            F[name] = relax_lids(shape, P, F[name], sides={"blink_L": "L", "blink_R": "R"}.get(name, "LR"))
     assert list(F) == MORPHS
     return F
 
@@ -1374,7 +1672,15 @@ def add_shape_keys(ob, shape, P0):
     me.vertices.foreach_get("co", P)
     P = P.reshape(n, 3)
     ob.shape_key_add(name="Basis", from_mix=False)
+    E = np.zeros(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get("vertices", E)
+    shape.mesh_edges = E.reshape(-1, 2)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    shape.boundary = np.array([v.is_boundary for v in bm.verts])
+    bm.free()
     fields = morph_fields(shape, P0)
+    shape.lid_move = np.clip(_len(fields["blink"]) / 0.004, 0, 1)
     for name in MORPHS:
         kb = ob.shape_key_add(name=name, from_mix=False)
         D = fields[name] + ((P0 - P) if name in OPEN_MOUTH else 0.0)
@@ -1421,6 +1727,12 @@ def bake_ao(obs, shape, layer="AO"):
             occ += wv * np.clip((h - d) / h, 0, 1)
         ao = 1.0 - np.clip(occ, 0, 1) ** 0.9
         ao = 0.55 + 0.45 * ao
+        lid = getattr(shape, "lid_move", None)
+        if not self_eye and lid is not None and len(lid) == n:
+            # lid skin and lining slide over the eye when it closes: no socket shadow on them
+            ao = ao + (np.maximum(ao, 0.94) - ao) * lid
+            lo = min(shape.lash[s]["rows"][0] for s in "LR")
+            ao[lo:] = 1.0
         if self_eye:  # eyeballs: soft lid shadow only (low-res sphere -> blur, keep it light)
             E = np.zeros(len(me.edges) * 2, dtype=np.int64)
             me.edges.foreach_get("vertices", E)
@@ -1727,6 +2039,125 @@ def show_clip(arm, name, frame):
     bpy.context.scene.frame_set(frame)
 
 
+# ---------------------------------------------------------------- glb post-pass
+def lid_normal_fix(shape):
+    """Morph-normal override for the closing-lid morphs: the lid skin lies on lid_surface, so
+    its normal is taken from that surface's gradient (smooth shading over the stretched lid,
+    no streaks from long thin triangles). Positions in Blender space."""
+    R = shape.EYE_R + shape.EYE_M
+
+    def fix(name, P, P1, N0):
+        if name not in LID_MORPHS:
+            return None
+        mv = _len(P1 - P)
+        near = np.zeros(len(P), bool)
+        for side in "LR":
+            near |= _len(P1 - np.asarray(shape.eye[side])) < R + 0.012
+        d = lid_surface(shape, P1)
+        w = sstep(0.0005, 0.0001, np.abs(d)) * sstep(0.0001, 0.0006, mv) * near
+        h = 0.0002
+        gr = np.stack([(lid_surface(shape, P1 + np.eye(3)[i] * h) - lid_surface(shape, P1 - np.eye(3)[i] * h)) / (2 * h)
+                       for i in range(3)], 1)
+        gr /= np.maximum(_len(gr), 1e-12)[:, None]
+        return w, gr
+    return fix
+
+
+def prune_morph_normals(path, eps=1e-3, fix=None):
+    """Blender writes a morph-normal delta for every vertex whose recomputed normal differs
+    by float noise (~1e-7) -- about 1100 vertices per target, all over the body. Drop sparse
+    NORMAL entries shorter than eps (0.06 deg) and rewrite the GLB (keeps the file small;
+    the optimiser stores sparse accessors as they are)."""
+    import json
+    import struct
+    with open(path, "rb") as fh:
+        data = fh.read()
+    clen, _ = struct.unpack_from("<II", data, 12)
+    g = json.loads(data[20:20 + clen])
+    off = 20 + clen
+    blen, _ = struct.unpack_from("<II", data, off)
+    binc = data[off + 8:off + 8 + blen]
+    views = g["bufferViews"]
+    blobs = [binc[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]] for v in views]
+    dt = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32}
+    before = after = fixed = 0
+    to_bl = lambda a: np.stack([a[:, 0], -a[:, 2], a[:, 1]], 1)   # glTF Y-up -> Blender Z-up
+    to_gl = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1)
+
+    def dense(ai):
+        a = g["accessors"][ai]
+        out = np.zeros((a["count"], 3))
+        if "bufferView" in a:
+            out[:] = np.frombuffer(blobs[a["bufferView"]], np.float32, a["count"] * 3, a.get("byteOffset", 0)).reshape(-1, 3)
+        sp = a.get("sparse")
+        if sp:
+            ii, vv = sp["indices"], sp["values"]
+            idx = np.frombuffer(blobs[ii["bufferView"]], dt[ii["componentType"]], sp["count"], ii.get("byteOffset", 0))
+            out[idx] = np.frombuffer(blobs[vv["bufferView"]], np.float32, sp["count"] * 3, vv.get("byteOffset", 0)).reshape(-1, 3)
+        return out
+    for m in g["meshes"]:
+        names = m.get("extras", {}).get("targetNames", [])
+        for p in m["primitives"]:
+            base_p = base_n = None
+            for ti, t in enumerate(p.get("targets", [])):
+                if "NORMAL" not in t:
+                    continue
+                sp = g["accessors"][t["NORMAL"]].get("sparse")
+                if not sp:
+                    continue
+                ii, vv = sp["indices"], sp["values"]
+                idx = np.frombuffer(blobs[ii["bufferView"]], dt[ii["componentType"]], sp["count"], ii.get("byteOffset", 0))
+                val = np.frombuffer(blobs[vv["bufferView"]], np.float32, sp["count"] * 3, vv.get("byteOffset", 0)).reshape(-1, 3)
+                res = None
+                if fix is not None and ti < len(names):
+                    if base_p is None:
+                        base_p, base_n = dense(p["attributes"]["POSITION"]), dense(p["attributes"]["NORMAL"])
+                    P0b = to_bl(base_p)
+                    res = fix(names[ti], P0b, to_bl(base_p + dense(t["POSITION"])), to_bl(base_n))
+                if res is not None:
+                    w, nb = res
+                    full = np.zeros((len(base_p), 3))
+                    full[idx] = val
+                    n1 = base_n + full
+                    n1 = n1 + (to_gl(nb) - n1) * w[:, None]
+                    n1 /= np.maximum(np.sqrt((n1 ** 2).sum(1)), 1e-12)[:, None]
+                    old = np.zeros((len(base_p), 3))
+                    old[idx] = val
+                    full = np.where((w > 0)[:, None], n1 - base_n, old)
+                    fixed += int((w > 0).sum())
+                    nz = np.nonzero(np.abs(full).max(1) > 0)[0]
+                    idx = nz.astype(idx.dtype if len(base_p) < 65536 else np.uint32)
+                    val = full[nz].astype(np.float32)
+                mag = np.sqrt((val.astype(np.float64) ** 2).sum(1))
+                keep = mag >= eps
+                if not keep.any():
+                    keep[np.argmax(mag)] = True  # sparse.count must be >= 1
+                before += len(idx)
+                after += int(keep.sum())
+                blobs[ii["bufferView"]] = idx[keep].tobytes()
+                blobs[vv["bufferView"]] = np.ascontiguousarray(val[keep]).tobytes()
+                ii["byteOffset"] = vv["byteOffset"] = 0
+                ii.pop("byteOffset")
+                vv.pop("byteOffset")
+                sp["count"] = int(keep.sum())
+    out = bytearray()
+    for v, b in zip(views, blobs):
+        out += b"\0" * (-len(out) % 4)
+        v["byteOffset"] = len(out)
+        v["byteLength"] = len(b)
+        out += b
+    out += b"\0" * (-len(out) % 4)
+    g["buffers"][0]["byteLength"] = len(out)
+    js = json.dumps(g, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    total = 12 + 8 + len(js) + 8 + len(out)
+    with open(path, "wb") as fh:
+        fh.write(struct.pack("<III", 0x46546C67, 2, total))
+        fh.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
+        fh.write(struct.pack("<II", len(out), 0x004E4942) + bytes(out))
+    return before, after, fixed
+
+
 # ---------------------------------------------------------------- main
 VOXEL = 0.00115
 BODY_TRIS = 10000
@@ -1744,12 +2175,15 @@ def main():
     project_relax(body, shape, iters=3)
     n_wall = open_eye_holes(body, shape)
     n_lid = refine_lids(body, shape)
+    tuck_lids(body, shape)
     lid_edges(body, shape)
     body.data.polygons.foreach_set("use_smooth", [True] * len(body.data.polygons))
     n_planar, n_islands, n_lone = layout_uvs(body, shape)
     img = bake_texture(body, shape, TEX, os.path.join(paths["src"], NAME + "_base.png"))
     P0 = np.array([v.co[:] for v in body.data.vertices])
     close_mouth_basis(body, shape)  # after painting: colours follow the original surface
+    n_lash = add_lashes(body, shape)  # lash tubes: after painting / UVs, before skinning
+    P0 = np.concatenate([P0, np.array([v.co[:] for v in body.data.vertices[len(P0):]])])
     mat_skin = export_material("baby_skin", img, 0.62)
     mat_eye = export_material("baby_eye", img, 0.12)
     body.data.materials.append(mat_skin)
@@ -1826,6 +2260,7 @@ def main():
     blend = os.path.join(paths["src"], NAME + ".blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
     glb = C.export_glb(os.path.join(paths["build"], NAME + ".glb"), vertex_color="AO")
+    nrm_before, nrm_after, nrm_fixed = prune_morph_normals(glb, fix=lid_normal_fix(shape))
     g = C.glb_stats(glb)
     assert g["morphs"] == sorted(morphs), g["morphs"]
     assert sorted(g["clips"]) == sorted(clips), g["clips"]
@@ -1838,6 +2273,8 @@ def main():
         ("standing length (m)", "%.3f" % (height - low)),
         ("dense SDF mesh", "%d faces (voxel %.2f mm)" % (dense, VOXEL * 1000)),
         ("body", "%d verts, %d tris (%d hidden socket faces removed, %d lid faces split)" % (verts_body, tris_body, n_wall, n_lid)),
+        ("lashes", "%d verts in the body mesh (2 tubes on the upper lid edges)" % n_lash),
+        ("morph normals", "%d sparse entries -> %d after dropping float noise; %d lid normals set from the lid surface" % (nrm_before, nrm_after, nrm_fixed)),
         ("eyes", "%d tris (2 meshes)" % tris_eyes), ("hit_* tris", sum(hit_tris.values())),
         ("total tris", total_tris), ("uv", "%d planar face polys, %d other islands (%d split for overlap)" % (n_planar, n_islands, n_lone)),
         ("materials", mats), ("bones", "%d (%d deform)" % (len(arm.data.bones), sum(b.use_deform for b in arm.data.bones))),
@@ -1890,6 +2327,13 @@ def render_previews(sc, arm, body, eyes, shape, out, quick=False):
             face(**({name: 1.0} if name != "neutral" else {}))
             tiles.append(C.render_tile(sc, fcam, name, 180, os.path.join(out, "_tile_%s.png" % name)))
         C.contact_sheet(tiles, cols, f(sheet))
+    # closed-lid close-ups (512 px tiles): lid surface, lash curve, corners
+    lcam = C.add_camera("prev_lids", (0, -2, 0.284), (0, 0, 0.284), ortho_scale=0.12)
+    tiles = []
+    for name in ("blink", "eyes_closed", "eyes_happy", "cry"):
+        face(**{name: 1.0})
+        tiles.append(C.render_tile(sc, lcam, name, 512, os.path.join(out, "_tile_lids_%s.png" % name)))
+    C.contact_sheet(tiles, 2, f("lids"))
     face()
     arm.data.pose_position = "POSE"
     # one mid-clip pose per clip
