@@ -11,7 +11,10 @@ import {
 import { checkAsset } from '../../src/core/assetCheck';
 import { createGlbIO, summarizeGlb } from './glbSummary';
 
-function makeBaby(morphNames: readonly string[]): Document {
+function makeBaby(
+  morphNames: readonly string[],
+  clipNames: readonly string[],
+): Document {
   const document = new Document();
   const buffer = document.createBuffer();
   const scene = document.createScene();
@@ -38,7 +41,7 @@ function makeBaby(morphNames: readonly string[]): Document {
     .setType('VEC3')
     .setArray(new Float32Array([0, 0, 0, 0, 0.1, 0]))
     .setBuffer(buffer);
-  for (const name of babyClips.required) {
+  for (const name of clipNames) {
     const sampler = document
       .createAnimationSampler()
       .setInput(times)
@@ -95,29 +98,40 @@ function makeBaby(morphNames: readonly string[]): Document {
 }
 
 test.each([
-  { label: 'accepts a complete', names: babyMorphs.required, issues: [] },
+  {
+    label: 'accepts a complete',
+    morphs: babyMorphs.required,
+    clips: babyClips.required,
+    issues: [],
+  },
   {
     label: 'rejects an incomplete',
-    names: babyMorphs.required.filter((name) => name !== 'cry'),
-    issues: ['Missing morphs: cry'],
+    morphs: babyMorphs.required.filter((name) => name !== 'cry'),
+    clips: babyClips.required.filter((name) => name !== 'grasp'),
+    issues: ['Missing morphs: cry', 'Missing clips: grasp'],
   },
-])('$label meshopt-compressed newborn Document', async ({ names, issues }) => {
-  const io = (await createGlbIO()).registerDependencies({
-    'meshopt.encoder': MeshoptEncoder,
-  });
-  await MeshoptEncoder.ready;
-  const source = makeBaby(names);
-  await optimizeDocument(source);
-  const bytes = await io.writeBinary(source);
-  const document = await io.readBinary(bytes);
-  expect(
-    document
-      .getRoot()
-      .listExtensionsRequired()
-      .map((extension) => extension.extensionName),
-  ).toContain('EXT_meshopt_compression');
-  const summary = summarizeGlb(document, bytes.byteLength);
+])(
+  '$label meshopt-compressed newborn Document',
+  async ({ morphs, clips, issues }) => {
+    const io = (await createGlbIO()).registerDependencies({
+      'meshopt.encoder': MeshoptEncoder,
+    });
+    await MeshoptEncoder.ready;
+    const source = makeBaby(morphs, clips);
+    await optimizeDocument(source);
+    const bytes = await io.writeBinary(source);
+    const document = await io.readBinary(bytes);
+    expect(
+      document
+        .getRoot()
+        .listExtensionsRequired()
+        .map((extension) => extension.extensionName),
+    ).toContain('EXT_meshopt_compression');
+    const summary = summarizeGlb(document, bytes.byteLength);
 
-  expect(summary.meshes).toEqual([{ name: 'body', triangles: 1, vertices: 3 }]);
-  expect(checkAsset('char_baby_boy_newborn.glb', summary)).toEqual(issues);
-});
+    expect(summary.meshes).toEqual([
+      { name: 'body', triangles: 1, vertices: 3 },
+    ]);
+    expect(checkAsset('char_baby_boy_newborn.glb', summary)).toEqual(issues);
+  },
+);

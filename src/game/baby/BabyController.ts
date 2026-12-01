@@ -37,6 +37,8 @@ const { blendMs, breath, fallback, grasp, look, reactions, spring, stroke } =
   CHARACTER;
 const secondsPerMs = 0.001;
 const sides = ['L', 'R'] as const;
+const fingers = ['index', 'middle', 'ring', 'pinky'] as const;
+
 type Contact = { zone: Zone; point: Vector3 | null };
 type BonePose = { bone: Bone; rotation: Quaternion; scale: Vector3 };
 
@@ -96,6 +98,28 @@ export class BabyController {
     private readonly pose = 'pose_bouncer',
   ) {
     this.clips = new Map(asset.animations.map((clip) => [clip.name, clip]));
+    const graspClip = this.clips.get('grasp');
+    if (graspClip) {
+      for (const side of sides) {
+        const opposite = side === 'L' ? 'R' : 'L';
+        const oppositeArm = new RegExp(
+          `^(shoulder|upperarm|forearm|hand|finger(?:_[a-z]+)?|thumb(?:_tip)?)_${opposite}\\.`,
+        );
+        const tracks = graspClip.tracks.filter(
+          ({ name }) => !oppositeArm.test(name),
+        );
+        const key = `grasp_${side}`;
+        this.clips.set(
+          key,
+          new AnimationClip(
+            key,
+            graspClip.duration,
+            tracks,
+            graspClip.blendMode,
+          ),
+        );
+      }
+    }
     const pet = this.clips.get('pet');
     if (pet) this.clips.set('pet_right', mirrorPet(pet));
     asset.scene.traverse((node) => {
@@ -405,7 +429,10 @@ export class BabyController {
       this.mixer.uncacheAction(action.getClip());
     }
 
-    const key = this.state?.key === 'pet' ? this.petClip : this.state?.key;
+    let key: string | undefined = this.state?.key;
+    if (key === 'pet') key = this.petClip;
+    if (key === 'grasp')
+      key = this.state?.zone === 'hand_L' ? 'grasp_L' : 'grasp_R';
     const base = this.asleep ? 'sleep' : 'idle';
     const clip =
       this.clips.get(key ?? '') ??
@@ -640,7 +667,9 @@ export class BabyController {
           angle * (this.bones.has(finger) ? grasp.wristShare : 1),
         );
         bend(finger, angle);
+        for (const digit of fingers) bend(`finger_${digit}_${side}`, angle);
         bend('thumb_' + side, angle * grasp.thumbShare);
+        bend('thumb_tip_' + side, angle * grasp.thumbShare);
         break;
       }
       case 'kick':
