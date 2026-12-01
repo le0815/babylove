@@ -587,9 +587,10 @@ def soft_material(m, layer="AO", rim=0.16, interp="Linear"):
     b.inputs["Roughness"].default_value = rough
     eye = "eye" in m.name
     if eye:
-        b.inputs["Coat Weight"].default_value = 0.6
-        b.inputs["Coat Roughness"].default_value = 0.04
-        b.inputs["Specular IOR Level"].default_value = 0.6
+        # glossy without a coat layer: EEVEE's coat closure leaves NaN tiles (black / dotted
+        # squares anywhere on screen, A3.0c review)
+        b.inputs["Roughness"].default_value = min(rough, 0.08)
+        b.inputs["Specular IOR Level"].default_value = 0.8
     else:
         b.inputs["Subsurface Weight"].default_value = 0.18
         b.inputs["Subsurface Radius"].default_value = (1.0, 0.4, 0.25)

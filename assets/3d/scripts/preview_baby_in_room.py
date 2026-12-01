@@ -70,6 +70,11 @@ def main():
     C.apply_soft_preview([body] + eyes)
     C.soft_world(sc, ambient=0.55)
     C.soft_character_lights()
+    # as in game: no realtime cast shadows (the blob shadow stands in); no EEVEE ray tracing
+    sc.eevee.use_raytracing = False
+    for o in sc.objects:
+        if o.type == "LIGHT":
+            o.data.use_shadow = False
     out = paths["previews"]
     f = lambda n: os.path.join(out, "%s_in_%s_%s.png" % (BABY, ROOM, n))
 

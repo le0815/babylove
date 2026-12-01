@@ -45,12 +45,14 @@ root
   │        ├ eye_L, eye_R   (xoay nhìn; tuỳ chọn nếu dùng morph look_*)
   │        ├ hair_*         (tóc/túm tóc lắc lư: 1–2 xương mỗi túm)
   │        └ mouth          (empty/xương neo cho đồ ăn bay tới)
-  ├ shoulder_L → upperarm_L → forearm_L → hand_L → (finger_L: 1 xương gộp, thumb_L)
+  ├ shoulder_L → upperarm_L → forearm_L → hand_L → finger_L → finger_index_L, finger_middle_L, finger_ring_L, finger_pinky_L
+  │                                                 └ thumb_L
   ├ shoulder_R → … (đối xứng)
   ├ thigh_L → shin_L → foot_L
   └ thigh_R → shin_R → foot_R
 ```
 - ≤ 40 xương; ≤ 4 ảnh hưởng mỗi đỉnh.
+- Ngón tay (A3.0c): `finger_L/R` là xương khớp đốt bàn (gập đốt gần của cả bốn ngón quanh đường khớp), mỗi ngón có một xương `finger_<index|middle|ring|pinky>_L/R` từ khớp giữa đến đầu ngón; `thumb_L/R` gập ngón cái. Nắm tay = clip `grasp`.
 - Empty gắn xương bắt buộc: `mouth`, `hand_L_grip`, `hand_R_grip`, `head_top` (Zzz, sao), `belly_center`.
 - **Hit-zone** (mesh đơn giản, đặt tên `hit_<zone>`, gắn xương, ẩn khi render): `hit_head`, `hit_cheek_L`, `hit_cheek_R`, `hit_chest`, `hit_belly`, `hit_hand_L`, `hit_hand_R`, `hit_foot_L`, `hit_foot_R`. Dạng cầu/capsule thấp poly (≤ 64 tam giác).
 
@@ -107,6 +109,7 @@ Tên clip = key hoạt ảnh trong GDD §9 (`snake_case`), mỗi clip một NLA 
 | `sick` | 3 s | có | |
 | `celebrate` | 2 s | không | |
 | `scared` | 1,5 s | không | |
+| `grasp` | 1 s | không | nắm tay thật (khớp bàn + từng ngón + ngón cái): nắm ở khung 9, giữ đến 22, thả ở 30 |
 | tư thế phòng: `pose_bassinet`, `pose_tub`, `pose_changing`, `pose_highchair`, `pose_playmat`, `pose_held` | 1 khung | — | clip 1 khung dùng làm lớp nền cho từng phòng |
 
 - 30 fps, nén `resample` khi xuất. Khung đầu và cuối của clip lặp phải trùng nhau.
