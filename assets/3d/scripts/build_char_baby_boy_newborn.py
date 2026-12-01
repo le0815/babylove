@@ -4,7 +4,9 @@ a closed soft mouth, a slimmer jaw / defined chin, exact left-right symmetry, a 
 with painted fuzz, and painted skin depth. Round 2: chubby short fingers with palm pads and a low
 thumb, toes melted into the foot mass, smoother ears, a plump comma curl lying on the scalp, a
 soft chin fold instead of the neck ledge, soft brow bulges, and triangles moved from the head /
-torso to the hands, feet and ears.)
+torso to the hands, feet and ears. Round 3: a soft chin fold over a round, lower neckline,
+rounder thighs / knees / arms, a solid raised curl, a two-bone thumb (thumb_*, thumb_tip_*) and a
+closed fist with the fingers drawn together.)
 
 Run (from the repo root):
   flatpak run org.blender.Blender -b --factory-startup \
@@ -212,7 +214,7 @@ class BabyShape:
         self.BELLY = (V(0, -0.008, 0.110), (0.081, 0.075, 0.068))
         self.CHEST = (V(0, 0.004, 0.168), (0.066, 0.058, 0.046))
         self.NECK = (V(0, 0.008, 0.188), V(0, 0.004, 0.226), 0.050, 0.047)
-        self.CHIN_ROLL = (V(0, -0.016, 0.214), (0.050, 0.042, 0.017))  # soft chubby fold under the chin
+        self.CHIN_ROLL = (V(0, -0.012, 0.213), (0.058, 0.046, 0.016))  # soft chubby fold under the chin
         self.COLLAR_Z = 0.203
         # arms (A-pose, 35 deg from vertical, a little forward) + real hands
         self.arm = {}
@@ -296,7 +298,7 @@ class BabyShape:
                 tragus=(pt(0.0082, -0.0034, 0.0020), 0.0021),
                 box=bbox_of([E], 0.026))
         # hair: one soft curl on the crown (hair_tuft bone) + fine wisps lying on the scalp
-        self.CURL_R = [0.0068, 0.0070, 0.0066, 0.0060, 0.0052, 0.0044, 0.0036, 0.0029, 0.0023, 0.0018]
+        self.CURL_R = [0.0066, 0.0068, 0.0064, 0.0058, 0.0052, 0.0046, 0.0041, 0.0037, 0.0033, 0.0029]
         self.HAIR_BOX = ([-0.07, -0.07, 0.33], [0.07, 0.075, 0.41])
         self._features()
 
@@ -313,7 +315,7 @@ class BabyShape:
         d = sd_ellipsoid(P, self.HEAD_C, self.HEAD_R)
         d = smin(d, sd_ellipsoid(P, self.JOWL_C, self.JOWL_R), 0.025)
         d = smin(d, sd_ellipsoid(P, *self.CHIN), 0.008)
-        d = smin(d, sd_ellipsoid(P, *self.CHIN_ROLL), 0.010)
+        d = smin(d, sd_ellipsoid(P, *self.CHIN_ROLL), 0.012)
         cx, cy, cz = self.CHEEK_C
         for s in (1, -1):
             d = smin(d, sd_ellipsoid(P, V(s * cx, cy, cz), self.CHEEK_R), 0.02)
@@ -508,10 +510,10 @@ class BabyShape:
         # low soft ridge shows), sweeping forward and curling round to the baby's left. It is
         # the one asymmetric part: a separate closed piece joined into the body mesh (build_curl)
         self.CURL = [self.top_point(x, y, lift) for x, y, lift in
-                     ((0.000, 0.026, -0.0040), (0.000, 0.016, -0.0026), (0.0010, 0.006, -0.0014),
-                      (0.0030, -0.0035, -0.0006), (0.0065, -0.0105, 0.0001), (0.0115, -0.0135, 0.0006),
-                      (0.0160, -0.0110, 0.0010), (0.0175, -0.0055, 0.0013), (0.0152, -0.0012, 0.0016),
-                      (0.0115, -0.0010, 0.0017))]
+                     ((0.000, 0.025, -0.0020), (0.000, 0.016, -0.0006), (0.0010, 0.007, 0.0006),
+                      (0.0030, -0.002, 0.0014), (0.0065, -0.0095, 0.0020), (0.0112, -0.0125, 0.0025),
+                      (0.0152, -0.0102, 0.0029), (0.0164, -0.0058, 0.0048), (0.0146, -0.0030, 0.0072),
+                      (0.0122, -0.0050, 0.0088))]  # the tip tucks into the middle: a solid curl, no hole
         self.SIDE_CURLS = []  # (no thin strands)
         # knuckle dimple centres: just outside the back of each knuckle
         for side in "LR":
@@ -529,6 +531,19 @@ class BabyShape:
                     else:
                         hi_ = mid
                 a["dimples"].append(p - a["n"] * ((lo_ + hi_) / 2 + 0.0012))
+
+    def collar_dz(self, P):
+        """Collar / fold height offset: a round neckline, ~9 mm lower at the front than at the
+        sides and back, so the edge follows the curve of the chin instead of a straight line."""
+        q = P[:, 1] - 0.008
+        r = np.sqrt(P[:, 0] ** 2 + q ** 2)
+        f = np.clip(-q / np.maximum(r, 1e-6), 0, 1)
+        return -0.017 * f ** 3
+
+    def fold_z(self, P):
+        """Height of the chin fold (the soft crease where the jaw / chin roll meets the chest):
+        just above the collar at the sides and back, under the chin at the front."""
+        return self.COLLAR_Z + 0.004 + 0.6 * self.collar_dz(P)
 
     def mouth_space(self, P):
         m = self.MOUTH_C
@@ -580,7 +595,11 @@ class BabyShape:
             out.append((lo, hi, lambda P, d, bc=bc: d - 0.0015 * np.exp(-np.sum(((P - bc) / np.array([0.020, 0.012, 0.009])) ** 2, 1))))
         c = V(0, 0.008, self.COLLAR_Z)
         lo, hi = pad(c, 0.07)
-        out.append((lo, hi, lambda P, d: d + ring(P, c, (0, 0, 1), -0.0010, 0.0017, 0.058)))
+        # the chin fold: a soft crease round the neck just above the (curved) collar line
+        out.append((lo, hi, lambda P, d: d + 0.0022 * np.exp(-((P[:, 2] - self.fold_z(P)) / 0.0032) ** 2)
+                    * sstep(0.074, 0.060, np.sqrt(P[:, 0] ** 2 + (P[:, 1] - 0.008) ** 2))))
+        out.append((lo, hi, lambda P, d: d - 0.0010 * np.exp(-((P[:, 2] - self.collar_dz(P) - self.COLLAR_Z) / 0.0017) ** 2)
+                    * sstep(0.074, 0.050, np.sqrt(P[:, 0] ** 2 + (P[:, 1] - 0.008) ** 2))))  # collar hem
         return out
 
     # ---- evaluation
@@ -802,12 +821,13 @@ def project_relax(ob, shape, iters=3, lam=0.35):
 
 
 DEC_FACTOR = 7.0
-DW = dict(body=0.08, head=0.13, face=0.45, hand=0.7, foot=0.65, ear=0.9, tip=1.0)
+DW = dict(body=0.08, head=0.13, face=0.42, hand=0.7, foot=0.65, ear=0.9, tip=1.0, leg=0.32, arm=0.24, fold=0.35)
 
 
 def detail_weights(shape, P):
     """Decimation protection: face features 1, hands/ears/feet less, body 0."""
-    w = np.maximum(DW["head"] * sstep(0.17, 0.21, P[:, 2]), DW["body"])  # head: keep the silhouette round
+    back = sstep(-0.01, 0.04, P[:, 1])  # back of the head / romper back (hidden by the bouncer): fewer
+    w = np.maximum(DW["head"] * sstep(0.17, 0.21, P[:, 2]), DW["body"]) * (1 - 0.6 * back)  # head: round silhouette
     f = DW["face"] * np.exp(-(((P[:, 0]) / 0.075) ** 2 + ((P[:, 2] - 0.27) / 0.055) ** 2)) * (P[:, 1] < -0.02)
     w = np.maximum(w, f)
     for side in "LR":
@@ -823,9 +843,15 @@ def detail_weights(shape, P):
         w = np.maximum(w, DW["tip"] * sstep(0.008, 0.004, _len(P - np.asarray(a["tb"]))))
     for s in (1, -1):
         w = np.maximum(w, DW["ear"] * sstep(0.024, 0.016, _len(P - np.asarray(shape.ear[s]["E"]))))
-    hb = in_box(P, *shape.HAIR_BOX)
-    if hb.any():
-        w[hb] = np.maximum(w[hb], 0.8 * sstep(0.003, 0.0, shape.g_tuft(P[hb])))
+    for side in "LR":  # round thighs, knees, calves and arms (no flat facets in the bouncer view)
+        a, l = shape.arm[side], shape.leg[side]
+        dl = np.minimum(seg_param(P, l["H"], l["K"])[1], seg_param(P, l["K"], l["A"])[1])
+        w = np.maximum(w, DW["leg"] * sstep(0.050, 0.040, dl) * sstep(0.02, 0.05, _len(P - np.asarray(l["H"]))))
+        da = np.minimum(seg_param(P, a["S"], a["E"])[1], seg_param(P, a["E"], a["W"])[1])
+        w = np.maximum(w, DW["arm"] * sstep(0.036, 0.029, da) * sstep(0.01, 0.03, _len(P - np.asarray(a["S"]))))
+    rxy = np.sqrt(P[:, 0] ** 2 + (P[:, 1] - 0.008) ** 2)
+    zf = P[:, 2] - shape.fold_z(P)
+    w = np.maximum(w, DW["fold"] * np.exp(-(zf / 0.008) ** 2) * sstep(0.085, 0.065, rxy))
     return np.clip(w, 0, 1)
 
 
@@ -1113,14 +1139,18 @@ def paint_colour(shape, P):
     # neck opening: skin only above the collar line AND inside the neck ring (the shoulders
     # stay cloth even where they rise above the collar height)
     rn = np.sqrt(P[:, 0] ** 2 + ((P[:, 1] - 0.008) / 0.9) ** 2)
-    thr = 0.062  # neck opening: wide enough that the line round the neck is the collar height alone
-    neck = sstep(shape.COLLAR_Z - 0.0021, shape.COLLAR_Z + 0.0021, z) * np.maximum(
-        sstep(thr + 0.002, thr - 0.002, rn), sstep(shape.COLLAR_Z + 0.006, shape.COLLAR_Z + 0.010, z))  # >= 2 texels
+    q_ = P[:, 1] - 0.008
+    front_ = np.clip(-q_ / np.maximum(np.sqrt(P[:, 0] ** 2 + q_ ** 2), 1e-6), 0, 1)
+    thr = 0.062 + 0.014 * front_ ** 3  # neck opening: round neckline, lower and wider at the front
+    zr = z - shape.collar_dz(P)  # height above the curved neckline
+    neck = sstep(shape.COLLAR_Z - 0.0028, shape.COLLAR_Z + 0.0028, zr) * np.maximum(
+        sstep(thr + 0.002, thr - 0.002, rn), sstep(shape.COLLAR_Z + 0.006, shape.COLLAR_Z + 0.010, zr))  # >= 2 texels
     cloth = np.where(tor, 1 - neck, cloth)
     # head-group texels right at the collar follow the same line (no per-texel group switch)
-    cloth = np.where(grp == "head", 1 - neck, cloth)
-    rim = np.maximum(sstep(shape.COLLAR_Z - 0.0072, shape.COLLAR_Z - 0.0062, z) * sstep(0.058, 0.054, rn),
-                     sstep(0.0455, 0.0475, rn) * sstep(0.0585, 0.0565, rn) * sstep(shape.COLLAR_Z - 0.007, shape.COLLAR_Z, z))
+    cloth = np.where(grp == "head", (1 - neck) * sstep(shape.COLLAR_Z + 0.001, shape.COLLAR_Z - 0.002, zr), cloth)  # jaw underside stays skin
+    rnn = rn * 0.062 / thr  # (the piping follows the wider front opening)
+    rim = np.maximum(sstep(shape.COLLAR_Z - 0.0072, shape.COLLAR_Z - 0.0062, zr) * sstep(0.058, 0.054, rnn),
+                     sstep(0.0455, 0.0475, rnn) * sstep(0.0585, 0.0565, rnn) * sstep(shape.COLLAR_Z - 0.007, shape.COLLAR_Z, zr))
     trim = np.where(tor | (grp == "head"), rim * (1 - neck), trim)
     # sleeves / shorts: hem by the limb parameter t; the limb's paint is blended with the
     # torso's across the arm-pit / groin crease (soft, ~3 texels), so the edge where a lifted
@@ -1172,6 +1202,10 @@ def paint_colour(shape, P):
         zone = np.maximum(zone, 0.55 * sstep(0.042, 0.030, _len(P - np.asarray(l["F"]))))
     for s in (1, -1):
         zone = np.maximum(zone, sstep(0.028, 0.020, _len(P - np.asarray(shape.ear[s]["E"]))))
+    rxy = np.sqrt(P[:, 0] ** 2 + (P[:, 1] - 0.008) ** 2)
+    zf = P[:, 2] - shape.fold_z(P)
+    fold = np.exp(-(zf / 0.0045) ** 2) * sstep(0.080, 0.062, rxy)  # the chin fold
+    zone = np.maximum(zone, fold)
     o = np.clip(occ, 0, 1) ** 0.8 * lidfree * zone
     g = lambda c, r: np.exp(-np.sum(((P - np.asarray(c)) / np.asarray(r)) ** 2, 1))
     front = sstep(-0.2, -0.6, N[:, 1])  # faces the camera
@@ -1196,6 +1230,9 @@ def paint_colour(shape, P):
         de = _len(P - np.asarray(shape.eye[side])) - R
         tint_d = np.maximum(tint_d, 0.16 * sstep(0.0025, 0.005, de) * sstep(0.011, 0.006, de) * (P[:, 2] > shape.eye[side].z + 0.004))
     col = mix(col, np.tile(hexc(SKIN_D), (n, 1)), tint_d * hw * skin)
+    col = mix(col, np.tile(hexc(SKIN_D), (n, 1)), 0.45 * np.exp(-(zf / 0.0030) ** 2) * sstep(0.080, 0.062, rxy) * skin)  # soft AO in the chin fold
+    zc_ = P[:, 2] - shape.collar_dz(P) - shape.COLLAR_Z
+    col = mix(col, np.tile(hexc(SKIN_D), (n, 1)), 0.30 * sstep(0.006, 0.0, zc_) * sstep(0.080, 0.062, rxy) * skin)  # shade where the skin tucks into the collar
     # warm (subsurface) tints: ears, knuckles, fingertips, toes, heels, soles, knees, elbows
     warm = np.zeros(n)
     for s in (1, -1):
@@ -1503,7 +1540,8 @@ def bone_layout(shape):
         B["finger_" + side] = (a["Kc"], a["Kc"] + a["dF"] * 0.0095, "hand_" + side, True)
         for nm, f in zip(FINGERS, a["fingers"]):
             B[nm + "_" + side] = (f["M"], f["T"], "finger_" + side, True)
-        B["thumb_" + side] = (a["ta"], a["tb"], "hand_" + side, True)
+        B["thumb_" + side] = (a["ta"], a["tm"], "hand_" + side, True)       # thumb base (metacarpal)
+        B["thumb_tip_" + side] = (a["tm"], a["tb"], "thumb_" + side, True)  # distal thumb
         B["thigh_" + side] = (l["H"], l["K"], "hips", True)
         B["shin_" + side] = (l["K"], l["A"], "thigh_" + side, True)
         B["foot_" + side] = (l["A"], l["toe"], "shin_" + side, True)
@@ -1628,7 +1666,10 @@ def compute_weights(shape, B, P):
             rest -= mem[:, i] * s1
         tt, _ = seg_param(P, a["ta"], a["tb"])
         s1 = sstep(0.05, 0.50, tt)  # the thenar pad stays with the hand
-        add("thumb_" + side, hw_ * mem[:, 4] * s1)
+        t2, _ = seg_param(P, a["tm"], a["tb"])
+        s2 = sstep(-0.25, 0.20, t2)  # soft joint: the closed thumb bends in one smooth arc
+        add("thumb_" + side, hw_ * mem[:, 4] * s1 * (1 - s2))
+        add("thumb_tip_" + side, hw_ * mem[:, 4] * s1 * s2)
         rest -= mem[:, 4] * s1
         add("hand_" + side, hw_ * rest)
         add("shoulder_" + side, ga * sh * 0.65)
@@ -2552,7 +2593,7 @@ def P(**bones):
     """P(head=dict(r=...), upperarm=dict(...)) -> pose; '<bone>' without side = both sides
     (R mirrored); '<bone>_L' / '<bone>_R' as given."""
     out = {}
-    sided = {"shoulder", "upperarm", "forearm", "hand", "finger", "thumb", "thigh", "shin", "foot", "eye"} | set(FINGERS)
+    sided = {"shoulder", "upperarm", "forearm", "hand", "finger", "thumb", "thigh", "shin", "foot", "eye", "thumb_tip"} | set(FINGERS)
     for k, v in bones.items():
         if k in sided:
             out[k + "_L"] = v
@@ -2592,6 +2633,10 @@ BASSINET = P(root=R_(-90), spine=R_(2), head=R_(4, 0, 14),
 SHAPE = None  # set in main(): the hand poses are derived from the hand geometry
 
 
+TH_N, TH_A, TH_W, TH_K, TH_TIP, TH_TIPW = 0.0160, 0.0120, -0.0040, 1.0, 45.0, 0.0
+GR_KNUCKLE, GR_DISTAL, GR_ADDUCT = 72, (80, 80, 84, 88), 3.2
+
+
 def grasp(amt=1.0):
     """Finger curl (both hands): the knuckle bone curls all four proximal segments, each
     finger bone the rest of its finger, the thumb folds across. amt 0..1 scales the Euler
@@ -2601,13 +2646,18 @@ def grasp(amt=1.0):
     def e(axis, deg):
         q = Matrix.Rotation(math.radians(deg), 3, axis.normalized()).to_euler("XYZ")
         return {"r": tuple(math.degrees(x) * amt for x in q)}
-    pose = {"finger": e(a["dF"].cross(a["n"]), 64)}
-    for nm, f, deg in zip(FINGERS, a["fingers"], (82, 88, 92, 96)):
-        pose[nm] = e(f["d2"].cross(a["n"]), deg)
-    dt = (a["tb"] - a["ta"]).normalized()
-    # the thumb folds over the curled index / middle fingers (in front of the fist)
-    tgt = (a["Kc"] + (a["n"] * 0.0190 + a["dF"] * 0.0030 - a["w"] * 0.0010) * HAND_SCALE - a["ta"]).normalized()
-    pose["thumb"] = e(dt.cross(tgt), math.degrees(dt.angle(tgt)))
+    pose = {"finger": e(a["dF"].cross(a["n"]), GR_KNUCKLE)}
+    for nm, f, deg, (_, _, _, _, spl) in zip(FINGERS, a["fingers"], GR_DISTAL, FINGER_SPEC):
+        # curl, and pull the fanned fingers together so the fist closes (no finger sticks out)
+        q = Matrix.Rotation(math.radians(deg), 3, f["d2"].cross(a["n"]).normalized())
+        q = q @ Matrix.Rotation(math.radians(-spl * GR_ADDUCT), 3, a["n"])  # adduct, then curl
+        pose[nm] = {"r": tuple(math.degrees(x) * amt for x in q.to_euler("XYZ"))}
+    # the thumb folds over the curled index / middle fingers (in front of the fist): the base
+    # swings across, the distal part bends down onto the fingers (two bones: no hooked kink)
+    dt = (a["tm"] - a["ta"]).normalized()
+    tgt = (a["Kc"] + (a["n"] * TH_N + a["dF"] * TH_A - a["w"] * TH_W) * HAND_SCALE - a["ta"]).normalized()
+    pose["thumb"] = e(dt.cross(tgt), math.degrees(dt.angle(tgt)) * TH_K)
+    pose["thumb_tip"] = e(a["dt2"].cross(a["n"] - a["w"] * TH_TIPW), TH_TIP)
     return P(**pose)
 
 
@@ -3019,7 +3069,7 @@ def main():
     assert len(morphs) <= 24, len(morphs)
     assert all(t <= 64 for t in hit_tris.values()), hit_tris
     req_bones = ["root", "hips", "spine", "chest", "neck", "head", "jaw", "eye_L", "eye_R", "hair_tuft"] + [
-        b + "_" + s for s in "LR" for b in ("shoulder", "upperarm", "forearm", "hand", "finger", "thumb",
+        b + "_" + s for s in "LR" for b in ("shoulder", "upperarm", "forearm", "hand", "finger", "thumb", "thumb_tip",
                                                "thigh", "shin", "foot") + tuple(FINGERS)]
     missing = [b for b in req_bones if b not in arm.data.bones]
     assert not missing, missing

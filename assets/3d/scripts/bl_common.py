@@ -592,9 +592,8 @@ def soft_material(m, layer="AO", rim=0.16, interp="Linear"):
         b.inputs["Roughness"].default_value = min(rough, 0.08)
         b.inputs["Specular IOR Level"].default_value = 0.8
     else:
-        b.inputs["Subsurface Weight"].default_value = 0.18
-        b.inputs["Subsurface Radius"].default_value = (1.0, 0.4, 0.25)
-        b.inputs["Subsurface Scale"].default_value = 0.004
+        # no subsurface: EEVEE's SSS at preview sample counts leaves yellow speckles on large
+        # smooth skin (the scalp); the game material has none either (A3.0c round 3)
         b.inputs["Specular IOR Level"].default_value = 0.35
     shader = b.outputs[0]
     if rim > 0 and not eye:
