@@ -53,5 +53,17 @@
     "task": "01a23730-f2c3-73f1-b274-2b9e79b9874e",
     "status": "success",
     "model": "01a23731-2c64-7811-8520-cdc9c3e20328"
+  },
+  "boy-v1-tex": {
+    "texture": {
+      "task": "01a23761-b118-7ef8-996f-1e9b7b641002",
+      "status": "success",
+      "model": "01a23762-2cef-7d1f-b521-321ac6911fd8"
+    },
+    "rig": {
+      "task": "01a23762-70c1-7850-99f5-0eb0679eea17",
+      "status": "success",
+      "model": "01a23765-8fca-784e-bdb9-68d4b219f3b3"
+    }
   }
 }

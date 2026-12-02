@@ -58,13 +58,16 @@ HAND_BLEND = (-0.15, 0.05)  # hand-local x (in hand lengths): original -> transf
 def args():
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     o = {"repo": None, "babies": None, "height": "0.5", "finger-src": "boy-h4=girl-h1", "in": None,
-         "name": None}
+         "name": None, "smooth-iters": None}
     for i in range(0, len(a), 2):
         o[a[i][2:]] = a[i + 1]
     if not o["repo"]:
         o["repo"] = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
     o["babies"] = o["babies"].split(",") if o["babies"] else ALL
     o["height"] = float(o["height"])
+    if o["smooth-iters"]:  # A3.T5: a denser mesh needs more passes for the same smoothing radius
+        global SMOOTH_ITERS
+        SMOOTH_ITERS = int(o["smooth-iters"])
     o["finger"] = dict(p.split("=") for p in o["finger-src"].split(",") if "=" in p)
     return o
 

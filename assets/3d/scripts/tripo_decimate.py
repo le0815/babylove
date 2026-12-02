@@ -27,7 +27,12 @@ Output: assets/3d/build/tripo/<tag>.glb (no meshopt, texture embedded) and a sta
 Run (Blender 5.3 flatpak, absolute paths):
   flatpak run org.blender.Blender -b --factory-startup \
       -P <repo>/assets/3d/scripts/tripo_decimate.py -- --in <hi.glb> --out <out.glb> \
-      [--target 13900] [--factor 8]
+      [--target 13900] [--factor 8] [--bake nearest|cycles|none] [--res 1024]
+  A3.T5 (boy-v1-tex, budget ~30k): --target 29900 --factor 1 --bake none \
+      --weights 0.99,0.3,0,0.5,0.5 keeps the Tripo 2048^2 texture and the interpolated UVs as they
+  are (light decimation: no re-sampling). The A3.T4 weights (0.99,0.5,0.3,0.8,0.85, factor 5 or 2)
+  left the torso only 39 % of its triangles and the onesie read faceted; these keep face 89 %,
+  hands 99 %, feet 99 %, torso 70 % of the cleaned HD mesh. --protect none|hands|regions.
 """
 import json
 import os
@@ -56,12 +61,18 @@ W_HAND, W_FOOT, W_SKULL, W_EAR, W_FACE = 0.99, 0.5, 0.3, 0.8, 0.85  # protection
 
 
 def args():
+    global KEEP_MAX, BAKE, BAKE_RES
     a = sys.argv[sys.argv.index("--") + 1:]
-    o = {"target": "13900", "factor": "5", "keep": "1.0"}
+    o = {"target": "13900", "factor": "5", "keep": "1.0", "bake": BAKE, "res": str(BAKE_RES), "protect": "regions"}
     for i in range(0, len(a), 2):
         o[a[i][2:]] = a[i + 1]
-    global KEEP_MAX
     KEEP_MAX = float(o["keep"])
+    BAKE = None if o["bake"] == "none" else o["bake"]
+    BAKE_RES = int(o["res"])
+    global PROTECT, W_HAND, W_FOOT, W_SKULL, W_EAR, W_FACE
+    PROTECT = o["protect"]
+    if o.get("weights"):  # hand,foot,skull,ear,face
+        W_HAND, W_FOOT, W_SKULL, W_EAR, W_FACE = (float(x) for x in o["weights"].split(","))
     return o["in"], o["out"], int(o["target"]), float(o["factor"])
 
 
@@ -134,6 +145,15 @@ def regions(co, tris):
     info["face"] = int((face > 0.5).sum())
     info["ears"] = int((ears > 0.5).sum())
     return w, info
+
+
+def hands_only(co, tris):
+    global W_FOOT, W_SKULL, W_EAR, W_FACE
+    keep = W_FOOT, W_SKULL, W_EAR, W_FACE
+    W_FOOT = W_SKULL = W_EAR = W_FACE = 0.0
+    w, _ = regions(co, tris)
+    W_FOOT, W_SKULL, W_EAR, W_FACE = keep
+    return w
 
 
 def bake_texture(body, src_me):
@@ -310,6 +330,10 @@ def main():
     ce = cloth_edges(me, src_img)
     w = np.maximum(w, ce * W_CLOTH_EDGE)
     info["cloth_edge"] = int((ce > 0.5).sum())
+    if PROTECT == "none":  # A3.T5: plain quadric collapse, density follows curvature everywhere
+        w = np.zeros_like(w)
+    elif PROTECT == "hands":
+        w = np.maximum(hands_only(co, tris), ce * W_CLOTH_EDGE)  # hands + onesie openings only
     w = w * KEEP_MAX  # inverted weight 0 would freeze a vertex completely (no budget left)
     vg = body.vertex_groups.new(name="keep_detail")
     for i in np.nonzero(w > 0)[0]:

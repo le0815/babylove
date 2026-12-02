@@ -20,7 +20,9 @@ Texture (2048^2, texture only):
 Run (Blender 5.3 flatpak, absolute paths):
   flatpak run org.blender.Blender -b --factory-startup \
       -P <repo>/assets/3d/scripts/tripo_cleanup.py -- --in <rigged.glb> --ref <thumb.png> \
-      --out <clean.glb> [--previews <dir>]
+      --out <clean.glb> [--previews <dir>] [--mesh-only 1]
+  --mesh-only 1 (A3.T5, boy-v1-tex: Tripo re-textured from the reference with delight): plate,
+      sole caps and despike only; the texture is exported untouched (no curl, cheeks or match).
   second pass on the finished file: ... -- --match-only <final.glb> --ref <thumb.png> \
       --out <final.glb> --previews <dir>
 """
@@ -537,6 +539,14 @@ def main():
     w, h = img.size
     px = np.array(img.pixels[:], dtype=np.float64).reshape(h, w, 4)
     rep = {"plate": remove_plate(body, px)}
+    if o.get("mesh-only"):
+        bpy.ops.object.select_all(action="DESELECT")
+        arm.select_set(True)
+        body.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=o["out"], export_format="GLB", use_selection=True,
+                                  export_animations=False, export_skins=True, export_yup=True)
+        print("CLEANUP_JSON", json.dumps(rep))
+        return
     co, tv, tl, uv = mesh_arrays(me)
     H = float(np.ptp(co[:, 2]))
     bvh = BVHTree.FromPolygons([tuple(p) for p in co], [tuple(t) for t in tv])

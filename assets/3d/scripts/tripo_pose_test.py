@@ -219,6 +219,17 @@ def aim(pb, target_dir, amount=1.0):
     upd()
 
 
+THUMB_OVER = 0.012  # thumb tip this far (x H) on the palm side of the index middle phalanx
+
+
+def aim_vec(pb, cur, want):
+    """Rotate a pose bone (with children) about its head so that direction cur becomes want."""
+    q = Vector(cur).normalized().rotation_difference(Vector(want).normalized())
+    h = pb.head.copy()
+    pb.matrix = Matrix.Translation(h) @ q.to_matrix().to_4x4() @ Matrix.Translation(-h) @ pb.matrix
+    upd()
+
+
 def clear(arm):
     for pb in arm.pose.bones:
         pb.rotation_mode = "QUATERNION"
@@ -286,8 +297,9 @@ def palm_normal(arm, s):
     d = (arm.pose.bones[s + "_Mid2"].head - arm.pose.bones[s + "_Mid1"].head).normalized()
     across = arm.pose.bones[s + "_Pinky1"].head - arm.pose.bones[s + "_Index1"].head
     n = d.cross(across).normalized()
-    # the thumb root sits on the palm side of the knuckle line: pick that sign
-    t = arm.pose.bones[s + "_Thumb1"].head - arm.pose.bones[s + "_Index1"].head
+    # the thumb chain leans toward the palm side: pick that sign (A3.T5: with the thumb bones on
+    # the stub axis the root sits level with the knuckle line, so the root alone is ambiguous)
+    t = arm.pose.bones[s + "_Thumb3"].tail - arm.pose.bones[s + "_Thumb1"].head
     if n.dot(t) < 0:
         n = -n
     return n, d, h
@@ -304,14 +316,19 @@ def pose_fist(arm):
                 bd = (pb.tail - pb.head).normalized()
                 axis = bd.cross(n)
                 rot_about(pb, axis, ang)
-        # thumb: swing across the palm toward the index/mid knuckles, then curl tip joints
+        # thumb: curl the two tip joints toward the palm, then swing the whole chain from its root
+        # until the tip lies on the palm side of the curled index middle phalanx (thumb over
+        # the index, A3.T5; 3 CCD passes on Thumb1)
         t1 = P(arm, s + "_Thumb1")
-        mid = (arm.pose.bones[s + "_Index2"].head + arm.pose.bones[s + "_Mid2"].head) / 2
-        aim(t1, (mid - t1.head) + n * 0.004, 0.8)
-        for j, ang in ((2, 45), (3, 50)):
+        for j, ang in ((2, 35), (3, 40)):
             pb = P(arm, "%s_Thumb%d" % (s, j))
             bd = (pb.tail - pb.head).normalized()
             rot_about(pb, bd.cross(n), ang)
+        i2 = P(arm, s + "_Index2")
+        tgt = (i2.head + i2.tail) / 2 + n * THUMB_OVER * AX["H"]
+        for _ in range(3):
+            tip = P(arm, s + "_Thumb3").tail
+            aim_vec(t1, tip - t1.head, tgt - t1.head)
 
 
 def pose_head(arm):
