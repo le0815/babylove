@@ -107,8 +107,15 @@ async function optimizeAssets(textureTransform?: Transform) {
   await mkdir(outputDir, { recursive: true });
   const stagingDir = await mkdtemp(join(outputDir, '.assets3d-'));
   try {
-    for (const file of files) {
-      const source = join(inputDir, file);
+    const inputs = files.map((file) => ({
+      file,
+      source: join(inputDir, file),
+    }));
+    inputs.push({
+      file: 'char_baby_boy_newborn_tripo_v1.glb',
+      source: join(inputDir, 'tripo/boy-v1-tex.glb'),
+    });
+    for (const { file, source } of inputs) {
       const before = (await stat(source)).size;
       const document = await io.read(source);
       await optimizeDocument(document, textureTransform);

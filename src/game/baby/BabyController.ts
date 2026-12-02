@@ -6,6 +6,7 @@ import {
   LoopOnce,
   LoopRepeat,
   Matrix4,
+  MathUtils,
   Mesh,
   Quaternion,
   Vector3,
@@ -13,6 +14,8 @@ import {
   type Object3D,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { tripoRig } from '../../config/rigTripo';
+import { prepareTripoPose } from './TripoPose';
 import { CHARACTER } from '../../config/character';
 import { derive, type BabyState } from '../../core/babyState';
 import {
@@ -57,6 +60,12 @@ function mirrorPet(clip: AnimationClip) {
 }
 
 export class BabyController {
+  private readonly tripo?: ReturnType<typeof prepareTripoPose>;
+  private readonly legRest = new Map<Bone, Quaternion>();
+  triangleCount = 0;
+  get boneCount() {
+    return this.bones.size;
+  }
   readonly events = createCharacterEvents();
   private readonly mixer: AnimationMixer;
   private readonly clips: Map<string, AnimationClip>;
@@ -122,13 +131,22 @@ export class BabyController {
     }
     const pet = this.clips.get('pet');
     if (pet) this.clips.set('pet_right', mirrorPet(pet));
+    const roles = new Map(
+      Object.entries(tripoRig).map(([role, name]) => [name, role]),
+    );
+    const isTripo = !!asset.scene.getObjectByName(tripoRig.hips);
     asset.scene.traverse((node) => {
       if (node instanceof Bone)
-        this.bones.set(node.name, {
+        this.bones.set((isTripo && roles.get(node.name)) || node.name, {
           bone: node,
           rotation: node.quaternion.clone(),
           scale: node.scale.clone(),
         });
+      if (node instanceof Mesh && node.visible)
+        this.triangleCount +=
+          (node.geometry.index?.count ??
+            node.geometry.attributes.position?.count ??
+            0) / 3;
       if (node instanceof Mesh && node.morphTargetInfluences) {
         for (const [name, index] of Object.entries(
           node.morphTargetDictionary ?? {},
@@ -142,6 +160,14 @@ export class BabyController {
     const head = this.bones.get('head')?.bone;
     if (!head) throw new Error('Baby requires a head bone');
     this.head = head;
+    if (isTripo) {
+      for (const side of sides)
+        for (const role of ['thigh', 'shin', 'foot']) {
+          const joint = this.bones.get(role + '_' + side)!.bone;
+          this.legRest.set(joint, joint.quaternion.clone());
+        }
+      this.tripo = prepareTripoPose((role) => this.bones.get(role)!.bone);
+    }
     this.configureGaze(asset.scene);
     const poseClip = this.clips.get(pose);
     if (poseClip) {
@@ -344,7 +370,14 @@ export class BabyController {
       this.state && elapsed < spring.anticipationMs
         ? -reactions[this.state.key].squash
         : 0;
-    this.squash = stepSpring(this.squash, impulse, seconds, spring);
+    const period = stats.asleep ? breath.sleepPeriodMs : breath.periodMs;
+    const breathing = breath.depth * Math.sin((2 * Math.PI * now) / period);
+    this.squash = stepSpring(
+      this.squash,
+      impulse + (this.tripo ? breathing : 0),
+      seconds,
+      spring,
+    );
     this.jiggle = stepSpring(
       this.jiggle,
       this.squash.value * spring.headRecoil,
@@ -364,8 +397,6 @@ export class BabyController {
       spring,
     );
 
-    const period = stats.asleep ? breath.sleepPeriodMs : breath.periodMs;
-    const breathing = breath.depth * Math.sin((2 * Math.PI * now) / period);
     this.scale('head', this.squash.value * spring.headShare);
     const torso = this.bones.has('chest') ? 'chest' : 'spine';
     this.scale(torso, this.squash.value * spring.chestShare - breathing);
@@ -380,6 +411,9 @@ export class BabyController {
       this.tilt.value,
     );
     this.morphs.clear();
+    if (this.asleep)
+      for (const [joint, rest] of this.legRest) joint.quaternion.copy(rest);
+    this.tripo?.(0, 0);
     for (const layer of layers) this.applyLayer(layer);
 
     if (this.asleep) this.morph('eyes_closed', 1, 'blink');
@@ -402,6 +436,38 @@ export class BabyController {
       if (this.morphTargets.has(name)) this.morphs.set(name, closure);
     }
     this.applyMorphs();
+  }
+
+  // Absolute sampling for repeatable review captures, including out-of-order seeks.
+  reviewPose(
+    now: number,
+    wave: number,
+    grip: number,
+    lookPhase: number,
+    sway = 0,
+  ) {
+    for (const { bone, rotation, scale } of this.bones.values()) {
+      bone.quaternion.copy(rotation);
+      bone.scale.copy(scale);
+    }
+    this.tripo?.(wave, grip, undefined, sway);
+    const breathing =
+      breath.depth * Math.sin((2 * Math.PI * now) / breath.periodMs);
+    // Sample the spring with a fixed interval so a seek has no frame history.
+    const bounce = stepSpring(
+      { value: 0, velocity: 0 },
+      breathing,
+      spring.maxSeconds,
+      spring,
+    ).value;
+    this.scale('head', bounce * spring.headShare);
+    this.scale('chest', bounce * spring.chestShare - breathing);
+    this.rotateInBasis(
+      this.head,
+      this.basis,
+      Math.abs(lookPhase) * MathUtils.degToRad(CHARACTER.tripo.nod),
+      lookPhase * MathUtils.degToRad(CHARACTER.tripo.yaw),
+    );
   }
 
   private applyMorphs() {
@@ -499,6 +565,10 @@ export class BabyController {
     const rootRotation = root.getWorldQuaternion(new Quaternion());
     const inverseHead = this.head.getWorldQuaternion(new Quaternion()).invert();
     const headFrame = inverseHead.multiply(rootRotation);
+    if (this.tripo) {
+      this.basis.copy(headFrame);
+      return;
+    }
     const right = new Vector3(1, 0, 0).applyQuaternion(headFrame);
     const up = new Vector3(0, 0, -1).applyQuaternion(headFrame);
     const forward = new Vector3(0, 1, 0).applyQuaternion(headFrame);
@@ -540,6 +610,12 @@ export class BabyController {
       y + glance * look.glancePitch * Math.abs(z),
       z,
     ]);
+    if (this.tripo)
+      desired.yaw = MathUtils.clamp(
+        desired.yaw,
+        -MathUtils.degToRad(CHARACTER.tripo.yaw),
+        MathUtils.degToRad(CHARACTER.tripo.yaw),
+      );
     const resting =
       this.asleep ||
       this.petting ||
@@ -660,6 +736,10 @@ export class BabyController {
         }
         break;
       case 'grasp': {
+        if (this.tripo && !clip) {
+          this.tripo(0, strength / reactions.grasp.morph, side);
+          break;
+        }
         this.morph('smile', strength);
         const finger = 'finger_' + side;
         bend(
@@ -684,6 +764,15 @@ export class BabyController {
         }
         break;
       case 'wave_arms':
+        if (this.tripo && !clip) {
+          this.tripo(
+            Math.min(1, (strength / reactions.wave_arms.morph) * 2),
+            0,
+            undefined,
+            move / reactions.wave_arms.angle,
+          );
+          break;
+        }
         this.morph('smile', strength);
         for (const arm of sides) {
           bend('upperarm_' + arm, arm === 'L' ? move : -move);

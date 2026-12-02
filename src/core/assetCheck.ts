@@ -1,4 +1,5 @@
 import {
+  tripoContract,
   adultHandBudget,
   assetBudgets,
   assetFilePatterns,
@@ -28,7 +29,8 @@ export function checkAsset(fileName: string, summary: AssetSummary): string[] {
   if (!type) return [`Unrecognized GLB filename: ${fileName}`];
 
   const issues: string[] = [];
-  const budget = assetBudgets[type];
+  const tripo = fileName === tripoContract.key + '.glb';
+  const budget = tripo ? tripoContract : assetBudgets[type];
   const triangles = summary.meshes.reduce(
     (total, mesh) => total + mesh.triangles,
     0,
@@ -47,7 +49,7 @@ export function checkAsset(fileName: string, summary: AssetSummary): string[] {
     if (actual > limit) issues.push(`${label}: ${actual} exceeds ${limit}`);
   }
 
-  requireNames('nodes', assetNodes[type].required, summary.nodes);
+  if (!tripo) requireNames('nodes', assetNodes[type].required, summary.nodes);
   if (type === 'room') {
     const room = fileName.slice('room_'.length, -'.glb'.length);
     requireNames(
@@ -57,7 +59,10 @@ export function checkAsset(fileName: string, summary: AssetSummary): string[] {
     );
   }
 
-  if (type === 'baby') {
+  if (tripo) {
+    requireNames('bones', tripoContract.bones, summary.bones);
+    checkBudget('Bones', summary.bones.length, tripoContract.bones.length);
+  } else if (type === 'baby') {
     requireNames('bones', babyBones, summary.bones);
     requireNames('morphs', babyMorphs.required, summary.morphs);
     requireNames('clips', babyClips.required, summary.clips);

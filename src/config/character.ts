@@ -5,6 +5,32 @@ const idle = 0;
 const need = 1;
 
 export const CHARACTER = {
+  tripo: {
+    hip: -80,
+    knee: 75,
+    ankle: -10,
+    wave: 40,
+    waveSwing: 5,
+    yaw: 30,
+    nod: 20,
+    curl: [65, 80, 65],
+    thumb: [42, 35, 40],
+    radius: 0.007,
+    length: 0.067,
+    seatOffset: -0.0375,
+    seatScale: 0.81,
+    sleepLift: 0.122,
+    sleepCenter: 0.2,
+    sleepPitch: -90,
+    reviewMs: {
+      idle: 2400,
+      look_around: 2200,
+      wave_arms: 1800,
+      grasp: 650,
+      hold: 1300,
+      release: 650,
+    },
+  },
   blendMs: 150,
   look: {
     yawDegrees: 35,

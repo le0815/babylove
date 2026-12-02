@@ -1,4 +1,5 @@
 import type { WebGLRenderer } from 'three';
+import { t } from '../i18n/vi';
 import { RENDER } from '../config/render';
 import type { Reaction } from '../core/animState';
 import { averageFps } from '../core/display';
@@ -11,6 +12,8 @@ export function createRenderDebug(
   getLastGesture: () => RoutedGesture | null,
   getReaction: () => Reaction | null,
   getLampOn: () => boolean,
+  getBones: () => number,
+  getBabyTriangles: () => number,
 ) {
   const { labels, refreshIntervalMs, dprDecimals } = RENDER.debug;
   const overlay = document.createElement('pre');
@@ -45,6 +48,7 @@ export function createRenderDebug(
     const { width, height } = renderer.domElement;
     metrics.data = [
       `${labels.fps} ${Math.round(averageFps(frames, elapsedMs))}`,
+      `${t('debugBones')} ${getBones()}  ${t('debugBabyTriangles')} ${getBabyTriangles()}  ${(elapsedMs / Math.max(1, frames)).toFixed(1)} ms`,
       `${labels.calls} ${calls}  ${labels.triangles} ${triangles}`,
       `${labels.size} ${width}×${height}  ${labels.dpr} ${renderer.getPixelRatio().toFixed(dprDecimals)}`,
     ].join('\n');

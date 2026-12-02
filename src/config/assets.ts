@@ -1,3 +1,9 @@
+import { tripoRig } from './rigTripo';
+export const tripoContract = {
+  key: 'char_baby_boy_newborn_tripo_v1',
+  bones: Object.values(tripoRig),
+  triangles: 30_000,
+};
 // Names and model budgets from ART_3D §§3–6, 8, 10. Blockout scope from TASKS.md A3.0.
 export const assetFilePatterns = {
   baby: /^char_baby_(boy|girl)_[a-z0-9]+(?:_[a-z0-9]+)*\.glb$/,

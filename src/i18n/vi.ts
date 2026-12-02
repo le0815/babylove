@@ -19,6 +19,8 @@ const strings = {
   bestLevel: 'Level cao nhất',
   longestDays: 'Ngày nuôi lâu nhất',
   comingSoon: 'Sắp có',
+  debugBones: 'Xương',
+  debugBabyTriangles: 'Tam giác bé',
   sleeping: 'Bé đang ngủ',
   bathroomPlaceholder: 'bathroom (placeholder)',
   light: 'Đèn',

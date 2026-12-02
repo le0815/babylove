@@ -8,9 +8,14 @@ import {
   PerspectiveCamera,
   PointLight,
   Scene,
+  SphereGeometry,
+  Vector3,
   MathUtils,
 } from 'three';
 import type { Object3D, WebGLRenderer } from 'three';
+import { CHARACTER } from '../config/character';
+import { tripoRig } from '../config/rigTripo';
+import { tripoContract } from '../config/assets';
 import { RENDER } from '../config/render';
 import { AssetLoader } from './assets/AssetLoader';
 import { createContactShadow } from './fx/ContactShadow';
@@ -25,6 +30,42 @@ function registerColliders(root: Object3D) {
     colliders.set(node.name, node);
   });
   return colliders;
+}
+
+// The imported rig has no hit proxies. Attach them in bind space so taps
+// follow the head, feet and individual palms as the pose changes.
+function addTripoColliders(root: Object3D) {
+  const geometry = new SphereGeometry(1, 8, 6);
+  const material = new MeshBasicMaterial();
+  const attach = (
+    zone: string,
+    role: string,
+    radius: number,
+    offset = new Vector3(),
+  ) => {
+    const joint = root.getObjectByName(tripoRig[role])!;
+    const proxy = new Mesh(geometry, material);
+    proxy.name = 'hit_' + zone;
+    proxy.position.copy(
+      joint.worldToLocal(joint.getWorldPosition(new Vector3()).add(offset)),
+    );
+    proxy.scale.setScalar(radius);
+    proxy.visible = false;
+    joint.add(proxy);
+  };
+  attach('head', 'head', 0.092, new Vector3(0, 0.1, 0.015));
+  attach('belly', 'waist', 0.061, new Vector3(0, 0.015, 0.026));
+  attach('chest', 'chest', 0.052, new Vector3(0, 0, 0.022));
+  for (const side of ['L', 'R']) {
+    attach('hand_' + side, 'finger_middle1_' + side, 0.024);
+    attach('foot_' + side, 'foot_' + side, 0.027);
+    attach(
+      'cheek_' + side,
+      'head',
+      0.033,
+      new Vector3(side === 'L' ? 0.053 : -0.053, 0.061, 0.083),
+    );
+  }
 }
 
 function applyBakedMaterials(
@@ -159,12 +200,13 @@ function createLighting(
 export async function loadBedroom(
   renderer: WebGLRenderer,
   maxParticles: number,
+  legacy = false,
 ) {
   const loader = new AssetLoader();
   await loader.preload();
   const [room, baby] = await Promise.all([
     loader.load('room_bedroom'),
-    loader.load('char_baby_boy_newborn'),
+    loader.load(legacy ? 'char_baby_boy_newborn' : tripoContract.key),
   ]);
 
   const mainCamera = room.scene.getObjectByName('cam_main');
@@ -188,6 +230,7 @@ export async function loadBedroom(
   const scene = new Scene();
   scene.add(room.scene, baby.scene);
   const roomColliders = registerColliders(room.scene);
+  if (!legacy) addTripoColliders(baby.scene);
   const babyColliders = registerColliders(baby.scene);
   if (!roomColliders.has('hit_lamp'))
     throw new Error('Bedroom requires hit_lamp');
@@ -238,6 +281,14 @@ export async function loadBedroom(
       baby.scene.quaternion,
       baby.scene.scale,
     );
+    if (!legacy) {
+      baby.scene.scale.multiplyScalar(CHARACTER.tripo.seatScale);
+      if (sleeping) {
+        baby.scene.position.y += CHARACTER.tripo.sleepLift;
+        baby.scene.position.z += CHARACTER.tripo.sleepCenter;
+        baby.scene.rotateX(MathUtils.degToRad(CHARACTER.tripo.sleepPitch));
+      } else baby.scene.position.y += CHARACTER.tripo.seatOffset;
+    }
     seatShadow.mesh.visible = !sleeping;
     bedShadow.mesh.visible = sleeping;
   }

@@ -49,7 +49,7 @@ test('decodes and exercises both newborn views', async () => {
     });
     const reflection = new WebGLCubeRenderTarget(1);
     vi.spyOn(PMREMGenerator.prototype, 'fromScene').mockReturnValue(reflection);
-    const room = await loadBedroom({} as WebGLRenderer, 32);
+    const room = await loadBedroom({} as WebGLRenderer, 32, true);
     const baby = new BabyController(room.baby, 0);
     const scene = room.baby.scene;
     const fx = new ReactionFx(

@@ -5,7 +5,7 @@
       "key": "char_baby_boy_newborn",
       "file": "/assets/3d/char_baby_boy_newborn.glb",
       "type": "glb",
-      "preload": true
+      "preload": false
     },
     {
       "key": "room_bedroom",
@@ -13,6 +13,12 @@
       "type": "glb",
       "room": "bedroom",
       "preload": true
+    },
+    {
+      "key": "char_baby_boy_newborn_tripo_v1",
+      "file": "/assets/3d/char_baby_boy_newborn_tripo_v1.glb",
+      "type": "glb",
+      "preload": false
     }
   ]
 }

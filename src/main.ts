@@ -12,6 +12,10 @@ import {
 import { createBaby, tick } from './core/babyState';
 import { interaction, rewardTouch } from './core/interaction';
 import type { ReactionPath } from './game/baby/characterEvents';
+import {
+  createTripoReview,
+  type ReviewControls,
+} from './game/baby/TripoReview';
 import { BabyController } from './game/baby/BabyController';
 import { loadBedroom } from './game/Bedroom';
 import { InputRouter, type RoutedGesture } from './game/InputRouter';
@@ -25,6 +29,7 @@ import { createRenderDebug } from './ui/renderDebug';
 declare global {
   interface Window {
     __babylove?: {
+      readonly review?: ReviewControls;
       readonly rendererInfo: WebGLRenderer['info'];
       readonly lastGesture: RoutedGesture | null;
       readonly frameCount: number;
@@ -66,16 +71,30 @@ const gazePoint = new Vector3();
 let lastGesture: RoutedGesture | null = null;
 let frameCount = 0;
 let coreTickCount = 0;
+const query = new URLSearchParams(location.search);
+const legacy = query.get('baby') === 'legacy';
+let review: ReturnType<typeof createTripoReview> | undefined;
 const getReaction = () => active?.baby.reaction ?? null;
 const getLampOn = () => active?.bedroom.lighting.lampOn ?? true;
 const { queryKey, enabledValue } = RENDER.debug;
 const updateDebug =
   new URLSearchParams(window.location.search).get(queryKey) === enabledValue
-    ? createRenderDebug(ui, renderer, () => lastGesture, getReaction, getLampOn)
+    ? createRenderDebug(
+        ui,
+        renderer,
+        () => lastGesture,
+        getReaction,
+        getLampOn,
+        () => active?.baby.boneCount ?? 0,
+        () => active?.baby.triangleCount ?? 0,
+      )
     : undefined;
 
 if (import.meta.env.DEV) {
   window.__babylove = {
+    get review() {
+      return review?.controls;
+    },
     get rendererInfo() {
       return renderer.info;
     },
@@ -107,7 +126,7 @@ if (import.meta.env.DEV) {
       return active?.baby.petting ?? false;
     },
     get camera() {
-      return active?.bedroom.camera.name ?? null;
+      return review?.camera.name ?? active?.bedroom.camera.name ?? null;
     },
     get particleCount() {
       return active?.bedroom.particles.count ?? 0;
@@ -127,10 +146,9 @@ if (import.meta.env.DEV) {
       const bedroom = active?.bedroom;
       const node = bedroom?.scene.getObjectByName(name);
       if (!bedroom || !node) return null;
-      bedroom.camera.updateWorldMatrix(true, false);
-      const point = node
-        .getWorldPosition(new Vector3())
-        .project(bedroom.camera);
+      const camera = review?.camera ?? bedroom.camera;
+      camera.updateWorldMatrix(true, false);
+      const point = node.getWorldPosition(new Vector3()).project(camera);
       const bounds = canvas.getBoundingClientRect();
       return {
         x: bounds.left + ((point.x + 1) / 2) * bounds.width,
@@ -140,9 +158,21 @@ if (import.meta.env.DEV) {
   };
 }
 
-void loadBedroom(renderer, maxParticles)
+void loadBedroom(renderer, maxParticles, legacy)
   .then((bedroom) => {
     const baby = new BabyController(bedroom.baby, performance.now());
+    if (
+      import.meta.env.DEV &&
+      !legacy &&
+      updateDebug &&
+      query.get('review') === '1'
+    )
+      review = createTripoReview(
+        bedroom.baby.scene,
+        bedroom.camera,
+        baby,
+        setCamera,
+      );
     const reactionFx = new ReactionFx(
       baby,
       bedroom.baby.scene,
@@ -184,6 +214,7 @@ void loadBedroom(renderer, maxParticles)
       input.registerTarget(collider);
     }
     input.subscribe((event) => {
+      if (review) return;
       lastGesture = event;
       const { gesture, target } = event;
       if (target === 'hit_lamp' && gesture.type === 'tap') {
@@ -248,7 +279,10 @@ void loadBedroom(renderer, maxParticles)
 startGameLoop(
   (deltaMs, timestamp) => {
     syncDpr();
-    if (active) {
+    if (active && review) {
+      review.update(deltaMs);
+      renderer.render(active.bedroom.scene, review.camera);
+    } else if (active) {
       const { bedroom, baby, input, reactionFx } = active;
       input.advanceTime(timestamp);
       if (baby.petting) {
