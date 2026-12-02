@@ -414,6 +414,9 @@ def main():
         st["poses"] = {}
         for pose in poses:
             clear(arm)
+            sk = body.data.shape_keys.key_blocks.get("fix_hip_sit") if body.data.shape_keys else None
+            if sk:  # corrective: 100 % at the bouncer's 80 deg hip flexion, off otherwise
+                sk.value = 1.0 if pose == "a_bouncer" else 0.0
             POSE_FN[pose](arm)
             st["poses"][pose] = stretch(body, rest, edges, dom)
             if not o["render"]:
@@ -436,4 +439,5 @@ def main():
             json.dump(report, fh, indent=1, sort_keys=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

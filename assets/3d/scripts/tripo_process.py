@@ -21,7 +21,7 @@ npm run assets:3d compresses later):
 Run (Blender 5.3 flatpak, absolute paths, one Blender at a time):
   flatpak run org.blender.Blender -b --factory-startup \
       -P <repo>/assets/3d/scripts/tripo_process.py -- --repo <repo> [--babies boy-v1,...] \
-      [--height 0.5] [--finger-src boy-h4=girl-h1]
+      [--height 0.5] [--finger-src boy-h4=girl-h1] [--in <prepared.glb> --name <baby>]
 Default: all 10 babies, boy-h4 with fingers from girl-h1.
 """
 import json
@@ -57,7 +57,8 @@ HAND_BLEND = (-0.15, 0.05)  # hand-local x (in hand lengths): original -> transf
 
 def args():
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    o = {"repo": None, "babies": None, "height": "0.5", "finger-src": "boy-h4=girl-h1"}
+    o = {"repo": None, "babies": None, "height": "0.5", "finger-src": "boy-h4=girl-h1", "in": None,
+         "name": None}
     for i in range(0, len(a), 2):
         o[a[i][2:]] = a[i + 1]
     if not o["repo"]:
@@ -358,13 +359,17 @@ def main():
     o = args()
     src = os.path.join(o["repo"], "assets", "3d", "source", "tripo")
     dst = os.path.join(o["repo"], "assets", "3d", "build", "tripo")
+    single = {}
+    if o["in"]:  # one prepared file (A3.T4: cleaned + decimated) -> build/tripo/<name>.glb
+        o["babies"] = [o["name"]]
+        single[o["name"]] = o["in"]
     report = {}
     for baby in o["babies"]:
         donor = None
         if baby in o["finger"]:
             arm, body = load(os.path.join(src, o["finger"][baby] + ".glb"))
             donor = hand_sample(arm, body)
-        arm, body = load(os.path.join(src, baby + ".glb"))
+        arm, body = load(single.get(baby) or os.path.join(src, baby + ".glb"))
         H0 = float(np.ptp(coords(body)[:, 2]))
         names, W = get_weights(body)
         info = {}

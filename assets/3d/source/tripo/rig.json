@@ -48,5 +48,10 @@
     "task": "01a2325e-7f41-794f-960c-a4ed0428aeeb",
     "status": "success",
     "model": "01a2325e-a519-7e36-a149-009f8a421807"
+  },
+  "boy-v1-img": {
+    "task": "01a23730-f2c3-73f1-b274-2b9e79b9874e",
+    "status": "success",
+    "model": "01a23731-2c64-7811-8520-cdc9c3e20328"
   }
 }

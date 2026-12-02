@@ -86,5 +86,17 @@
     "status": "success",
     "model": "01a23255-3561-7711-b18e-76f3c8267b02",
     "prompt": "Cute stylized 3D cartoon newborn baby girl, chubby round body, large round head, playful cheeky smile, big dark-brown eyes, small button nose, soft rosy cheeks, full black hair gathered into one small round bun on top of the head with a pink scrunchie, small rounded ears, wearing a light pink short-sleeve romper with small white dots, bare chubby hands with five fingers, bare chubby feet with toes, standing in A-pose with arms slightly away from the body and legs slightly apart, soft pastel colours, smooth soft skin, clean game-ready mesh, full body, symmetrical"
+  },
+  "boy-v1-hi": {
+    "task": "01a2371b-9048-7028-9d18-f541543cb6e5",
+    "status": "success",
+    "model": "01a2371d-15b5-7756-b2b1-5cb162c12225",
+    "prompt": "(prompt1)"
+  },
+  "boy-v1-img": {
+    "task": "01a2372e-a218-7500-a0c1-b1d4c663fdc7",
+    "status": "success",
+    "model": "01a23730-64c3-70b7-bc3c-363bf35fb7e4",
+    "source": "image: boy-v1 thumb"
   }
 }
