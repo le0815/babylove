@@ -1,9 +1,9 @@
 """A3.T7: test clips baked into a processed Tripo baby GLB (bone rotations only, 30 fps, every
 frame keyed) and a stretch / clearance check on every frame.
 
-  wave_arms    60 f (2 s, loops): arms rise from the bouncer arms (f0-12) to up and out at
-               WAVE_OUT (from vertical, outward), wave between WAVE_MIN..WAVE_MAX with the
-               forearm swinging (2 waves, f12-48) and come back down (f48-60)
+  wave_arms    60 f (2 s, loops): arms rise from the bouncer arms (f0-12) to up and out,
+               wave between WAVE_MIN..WAVE_MAX (from vertical, outward) with the forearm
+               swinging and tilted FOREARM_FWD forward (2 waves, f12-48), come back down (f48-60)
   grasp        31 f (1 s): open f0, closed around the 16 mm adult finger at f9 (tripo_grasp),
                held to f22, open again at f30; finger bones only, both hands
   idle_bounce  96 f (3.2 s, seamless loop): bouncer sit, two breaths (Spine01/02, clavicles)
@@ -16,7 +16,8 @@ head skin (ears included) plus a BVH overlap test.
 Run (Blender 5.3 flatpak, absolute paths):
   flatpak run org.blender.Blender -b --factory-startup \
       -P <repo>/assets/3d/scripts/tripo_clips.py -- --in <weights.glb> --out <with-clips.glb> \
-      [--sheet <dir>] [--no-export]
+      [--sheet <dir>] [--wave <centre deg>]
+Also writes the hand_L_grip / hand_R_grip empties (add_grips) into the exported GLB.
 """
 import json
 import math
@@ -36,7 +37,14 @@ import tripo_pose_test as PT  # noqa: E402
 import tripo_skin as SK  # noqa: E402
 
 FPS = 30
-WAVE_MIN, WAVE_MAX, WAVE_FWD = 35.0, 45.0, 0.3  # 0.15 put the hands on the ears  # upper arm angle from vertical (deg), forward lean
+# upper arm angle from vertical (deg, outward) and forward lean (0.15 put the hands on the ears).
+# A3.T8: at 35-45 deg the forearm / hand grazed the cheeks (the cheeks are wider than the
+# shoulders). Measured with FOREARM_FWD 12 (smallest arm-to-cheek distance / BVH overlap frames):
+# centre 55 (50-60) 0.88 mm, 39 frames; 65 (60-70) 2.33 mm, 8 frames; 70 (65-75) 5.08 mm, none.
+# Default 70 (no contact); --wave C exports another centre for comparison
+WAVE_CENTER, WAVE_HALF, WAVE_FWD = 70.0, 5.0, 0.3
+WAVE_MIN, WAVE_MAX = WAVE_CENTER - WAVE_HALF, WAVE_CENTER + WAVE_HALF
+FOREARM_FWD = 12.0  # forearm (and hand) tilted this much further forward than the upper arm (deg)
 FOREARM_OFF = 15.0  # forearm angle from vertical = upper arm angle + this + swing
 FOREARM_SWING = 10.0
 CLAV_UP, CLAV_FWD = 0.35, 0.0  # shoulder lift / protraction while the arms are up
@@ -50,6 +58,13 @@ def smoothstep(x):
     return x * x * (3 - 2 * x)
 
 
+def forward(f, l, u, deg):
+    """Rig-basis direction (forward, left, up) tilted deg further forward than its own lean."""
+    side = math.hypot(l, u)
+    lean = math.atan2(f, side) + math.radians(deg)
+    return PT.V(math.sin(lean), math.cos(lean) * l / side, math.cos(lean) * u / side)
+
+
 def arms_up(arm, out_deg, swing):
     for s in "LR":
         sg = PT.side_sign(s)
@@ -58,9 +73,9 @@ def arms_up(arm, out_deg, swing):
         up = PT.V(WAVE_FWD, math.sin(a) * sg, math.cos(a))
         PT.aim(PT.P(arm, s + "_Upperarm"), up)
         b = math.radians(out_deg + FOREARM_OFF + swing)
-        PT.aim(PT.P(arm, s + "_Forearm"), PT.V(WAVE_FWD + 0.1, math.sin(b) * sg, math.cos(b)))
+        PT.aim(PT.P(arm, s + "_Forearm"), forward(WAVE_FWD, math.sin(b) * sg, math.cos(b), FOREARM_FWD))
         c = b + math.radians(HAND_OUT)
-        PT.aim(PT.P(arm, s + "_Hand"), PT.V(WAVE_FWD + 0.1, math.sin(c) * sg, math.cos(c)))
+        PT.aim(PT.P(arm, s + "_Hand"), forward(WAVE_FWD, math.sin(c) * sg, math.cos(c), FOREARM_FWD))
 
 
 def blend_pose(arm, A, Bq, t):
@@ -89,17 +104,12 @@ def bouncer_arms(arm):
     PT.upd()
 
 
-def pose_wave(out, swing):
-    def fn(arm):
-        arms_up(arm, out, swing)
-    return fn
-
-
 def pose_bounce_low(arm):
     bounce_frame(arm, 24, {})
 
 
-PT.POSE_FN.update({"w_wave_in": pose_wave(WAVE_MIN, -FOREARM_SWING), "w_wave_out": pose_wave(WAVE_MAX, FOREARM_SWING),
+PT.POSE_FN.update({"w_wave_in": lambda arm: arms_up(arm, WAVE_MIN, -FOREARM_SWING),
+                   "w_wave_out": lambda arm: arms_up(arm, WAVE_MAX, FOREARM_SWING),
                    "i_bounce_low": pose_bounce_low})
 
 
@@ -177,17 +187,25 @@ def shots(arm, body, poses, out, H):
     cam = bpy.data.objects.new("cam", cd)
     sc.collection.objects.link(cam)
     sc.camera = cam
-    tiles = []
-    for f in range(0, len(poses), 4):
-        for pb in arm.pose.bones:
-            pb.rotation_quaternion, pb.location = poses[f][pb.name]
-        PT.upd()
-        t = arm.pose.bones["Head"].head + PT.V(0, 0, 0.08 * H)
-        PT.look(cam, t, PT.V(1, 0.3, 0.1), 0.95 * H)
-        p = os.path.join(out, "wave_f%02d.png" % f)
-        sc.render.filepath = p
-        bpy.ops.render.render(write_still=True)
-        tiles.append(p)
+    for view, vd in (("front", PT.V(1, 0.3, 0.1)), ("side", PT.V(0.15, 1, 0.1))):
+        tiles = []
+        for f in range(0, len(poses), 4):
+            for pb in arm.pose.bones:
+                pb.rotation_quaternion, pb.location = poses[f][pb.name]
+            PT.upd()
+            t = arm.pose.bones["Head"].head + PT.V(0, 0, 0.08 * H)
+            PT.look(cam, t, vd, 0.95 * H)
+            p = os.path.join(out, "wave_%s_f%02d.png" % (view, f))
+            sc.render.filepath = p
+            bpy.ops.render.render(write_still=True)
+            tiles.append(p)
+        make_sheet(tiles, os.path.join(out, "wave_arms_%s_sheet.png" % view))
+    for tr in arm.animation_data.nla_tracks:
+        tr.mute = False
+    PT.clear(arm)
+
+
+def make_sheet(tiles, path):
     T, cols = 384, 4
     rows = (len(tiles) + cols - 1) // cols
     big = np.ones((rows * T, cols * T, 4), dtype=np.float32)
@@ -199,12 +217,9 @@ def shots(arm, body, poses, out, H):
         bpy.data.images.remove(img)
     im = bpy.data.images.new("sheet", cols * T, rows * T, alpha=True)
     im.pixels[:] = big.ravel()
-    im.filepath_raw = os.path.join(out, "wave_arms_sheet.png")
+    im.filepath_raw = path
     im.file_format = "PNG"
     im.save()
-    for tr in arm.animation_data.nla_tracks:
-        tr.mute = False
-    PT.clear(arm)
 
 
 CLIPS = [("wave_arms", 60, wave_frame), ("grasp", 30, grasp_frame), ("idle_bounce", 96, bounce_frame)]
@@ -215,15 +230,26 @@ def main():
     src = a[a.index("--in") + 1]
     dst = a[a.index("--out") + 1] if "--out" in a else None
     sheet_dir = a[a.index("--sheet") + 1] if "--sheet" in a else None
+    global WAVE_CENTER, WAVE_MIN, WAVE_MAX
+    if "--wave" in a:
+        WAVE_CENTER = float(a[a.index("--wave") + 1])
+        WAVE_MIN, WAVE_MAX = WAVE_CENTER - WAVE_HALF, WAVE_CENTER + WAVE_HALF
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.fps = FPS
     bpy.ops.import_scene.gltf(filepath=src)
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     body = next(o for o in bpy.data.objects if o.type == "MESH" and o.modifiers)
-    for o in list(bpy.data.objects):
+    for o in list(bpy.data.objects):  # importer's bone shape, grip empties of an earlier run
         if o not in (arm, body):
             bpy.data.objects.remove(o)
+    if arm.animation_data:  # re-run on a GLB that already has the clips: start clean
+        for tr in list(arm.animation_data.nla_tracks):
+            arm.animation_data.nla_tracks.remove(tr)
+        arm.animation_data.action = None
+    for act in list(bpy.data.actions):
+        bpy.data.actions.remove(act)
+    PT.clear(arm)
     names, W = SK.weights(body)
     rest = SK.rest_coords(body)
     H = float(np.ptp(rest[:, 2]))
@@ -279,6 +305,7 @@ def main():
             if clip == "wave_arms":
                 fr["hand_ear_mm"] = min_dist(X, armv, earv)
                 fr["hand_head_mm"] = min_dist(X, armv, headv)
+                fr["hand_cheek_mm"] = min_dist(X, armv, headv & ~earv)
                 fr["arm_head_overlap"] = len(overlaps(X) - rest_pairs)
             frames.append(fr)
             poses.append(capture(arm))
@@ -289,6 +316,8 @@ def main():
         if clip == "wave_arms":
             rep[clip]["min_hand_ear_mm"] = min(x["hand_ear_mm"] for x in frames)
             rep[clip]["min_forearm_hand_to_head_mm"] = min(x["hand_head_mm"] for x in frames)
+            rep[clip]["min_hand_cheek_mm"] = min(x["hand_cheek_mm"] for x in frames)
+            rep[clip]["wave_deg"] = [WAVE_MIN, WAVE_MAX]
             rep[clip]["frames_with_overlap"] = [x["f"] for x in frames if x["arm_head_overlap"]]
         if clip == "grasp":
             rep[clip]["hold_frames"] = [x["f"] for x in frames if x.get("closure") == 1.0]
@@ -321,16 +350,59 @@ def main():
     PT.clear(arm)
     if sheet_dir:
         shots(arm, body, baked["wave_arms"], sheet_dir, H)
+    rep_grips = add_grips(arm)
+    print("GRIPS_JSON", json.dumps(rep_grips))
     if dst:
         sc.frame_start, sc.frame_end = 0, 96
         bpy.ops.object.select_all(action="DESELECT")
         arm.select_set(True)
         body.select_set(True)
+        for s in "LR":
+            bpy.data.objects["hand_%s_grip" % s].select_set(True)
         bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=True, export_skins=True,
                                   export_morph=True, export_yup=True, export_animations=True,
                                   export_animation_mode="NLA_TRACKS", export_force_sampling=True,
                                   export_frame_range=False)
         print("QUAT_SIGN_FIXES", quat_sign_fix(dst))
+
+
+def add_grips(arm):
+    """Empties hand_L_grip / hand_R_grip, children of the L_Hand / R_Hand bones, at the centre of
+    the 16 mm adult-finger cylinder of the grasp pose (tripo_grasp.cylinders; the cylinder does
+    not move with the fingers, so the rest pose places it). Axes, glTF (Y-up) node space:
+      +Y  along the cylinder axis, pointing from the pinky side to the index / thumb side
+      +X  along the palm toward the fingers (wrist -> knuckles, made orthogonal to +Y)
+      +Z  = X x Y (right-handed)
+    In Blender that is local +Z = cylinder axis, +X = fingers, +Y = -glTF Z (the exporter turns
+    Blender Z-up into glTF Y-up)."""
+    PT.clear(arm)
+    pb = arm.pose.bones
+    mw = arm.matrix_world
+    out = {}
+    for s, (cc, ax, r) in GR.cylinders(arm).items():
+        a = Vector(ax).normalized()
+        if a.dot(pb[s + "_Index1"].head - pb[s + "_Pinky1"].head) < 0:
+            a = -a
+        K = sum((pb[s + "_%s1" % f].head for f in GR.FINGERS), Vector()) / 4
+        d = K - pb[s + "_Hand"].head
+        x = (d - a * d.dot(a)).normalized()
+        y = a.cross(x)
+        m = Matrix((x, y, a)).transposed().to_4x4()
+        m.translation = Vector(cc)
+        name = "hand_%s_grip" % s
+        ob = bpy.data.objects.new(name, None)
+        ob.empty_display_type = "ARROWS"
+        ob.empty_display_size = r
+        bpy.context.scene.collection.objects.link(ob)
+        ob.parent = arm
+        ob.parent_type = "BONE"
+        ob.parent_bone = s + "_Hand"
+        bpy.context.view_layer.update()
+        ob.matrix_world = mw @ m
+        bpy.context.view_layer.update()
+        out[name] = {"centre_m": [round(v, 5) for v in (mw @ Vector(cc))], "axis": [round(v, 4) for v in (mw.to_3x3() @ a)],
+                     "radius_mm": round(r * 1000, 2)}
+    return out
 
 
 def quat_sign_fix(path):
