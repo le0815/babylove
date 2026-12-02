@@ -31,6 +31,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
+import tripo_clips  # noqa: E402,F401  (registers the A3.T7 clip poses in PT.POSE_FN)
 import tripo_pose_test as PT  # noqa: E402
 import tripo_skin as SK  # noqa: E402
 
@@ -42,8 +43,11 @@ BELLY_HALF_W = 0.09  # x H: penalty only on the central belly (fades to 0 here)
 BELLY_PEN = 30.0  # 2.0 left 5-10 % thigh weight up to the navel (belly still creased)
 STUB_R = 0.022  # stub = within this of the tip (beyond it the slices merge into the palm)
 PRUNE, MAX_INF = 0.01, 4
-TORSO_POSES = ["a_bouncer", "b_arms_up"]
-TARGET = {"a_bouncer": 0.004, "b_arms_up": 0.001}  # fraction of edges over 1.5x (boy-v1-img level)
+# A3.T7: the arms-up test pose went too close to the head; the clip extremes replace it
+# (wave_arms at 35 deg with the forearm in, at 45 deg with it out; idle_bounce at the bottom)
+TORSO_POSES = ["a_bouncer", "i_bounce_low", "w_wave_in", "w_wave_out", "d_head"]
+POSE_W = {"w_wave_in": 2.0, "w_wave_out": 1.0, "i_bounce_low": 1.0, "a_bouncer": 1.0, "b_arms_up": 2.0}
+TARGET = {"a_bouncer": 0.004, "b_arms_up": 0.001, "w_wave_in": 0.001, "w_wave_out": 0.001}  # fraction of edges over 1.5x (boy-v1-img level)
 STRETCH_T, SQUASH_T = 1.25, 0.7  # free band of the edge-length ratio (hinge outside)
 REG, SMOOTH = 0.02, 0.05
 ALLOW_RINGS = 1  # tried 2 / 3 / 5: more bones per vertex, but the 4-influence prune undoes it
@@ -199,12 +203,16 @@ def main():
         W, rep["torso"] = fix_torso(arm, body, names, W, rest)
     W = finish(W)
     SK.set_weights(body, names, W)
+    export(arm, body, dst)
+    print("FIXW_JSON", json.dumps(rep))
+
+
+def export(arm, body, dst):
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
     body.select_set(True)
     bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=True, export_animations=False,
                               export_skins=True, export_yup=True)
-    print("FIXW_JSON", json.dumps(rep))
 
 
 def belly_cut(arm, names, W, rest):
@@ -284,7 +292,7 @@ def fix_torso(arm, body, names, W, rest):
             ln = np.maximum(np.linalg.norm(d, axis=1), 1e-12)
             r = ln / L
             ex = np.where(r > STRETCH_T, r - STRETCH_T, np.where(r < SQUASH_T, r - SQUASH_T, 0.0))
-            pw = ARMS_W if p == "b_arms_up" else 1.0
+            pw = POSE_W.get(p, 1.0)
             tot += pw * float((ex ** 2).sum())
             c = (2 * pw * ex / (L * ln))[:, None] * d  # dLoss/dP_a ; -c for P_b
             gp = np.zeros_like(P)

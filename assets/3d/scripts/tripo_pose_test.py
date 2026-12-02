@@ -97,6 +97,15 @@ def load(path):
     for o in bpy.data.objects:  # importer's bone-shape icosphere
         if o.type == "MESH" and o is not body:
             o.hide_render = True
+    if arm.animation_data:  # clips in the GLB (NLA tracks) would override the test poses
+        arm.animation_data.action = None
+        for tr in arm.animation_data.nla_tracks:
+            tr.mute = True
+        for pb in arm.pose.bones:  # the importer leaves the first clip's frame in the pose
+            pb.location, pb.scale = (0, 0, 0), (1, 1, 1)
+            pb.rotation_mode = "QUATERNION"
+            pb.rotation_quaternion = (1, 0, 0, 0)
+        bpy.context.view_layer.update()
     return arm, body
 
 
@@ -338,7 +347,15 @@ def pose_head(arm):
     rot_about(P(arm, "Head"), V(0, 1, 0), 20)
 
 
-POSE_FN = {"rest": lambda arm: None, "a_bouncer": pose_bouncer, "b_arms_up": pose_arms_up, "c_fist": pose_fist, "d_head": pose_head}
+def pose_grasp(arm):
+    """A3.T7: palm grasp around a 16 mm adult finger (tripo_grasp.py)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import tripo_grasp
+    tripo_grasp.pose_grasp(arm)
+
+
+POSE_FN = {"rest": lambda arm: None, "a_bouncer": pose_bouncer, "b_arms_up": pose_arms_up, "c_fist": pose_fist,
+           "d_head": pose_head, "e_grasp": pose_grasp}
 
 
 # ---------------------------------------------------------------- cameras
