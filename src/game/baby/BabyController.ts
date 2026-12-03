@@ -215,6 +215,18 @@ export class BabyController {
       : null;
   }
 
+  get idleClip() {
+    return this.tripoClips?.idleClip ?? null;
+  }
+
+  get clipTime() {
+    return this.tripoClips?.clipTime ?? null;
+  }
+
+  playIdle(name: string | null) {
+    this.tripoClips?.playIdle(name);
+  }
+
   setScreenClip(name: string, asleep: boolean, now: number, restLegs: boolean) {
     this.poseOnly =
       !!this.tripoClips &&

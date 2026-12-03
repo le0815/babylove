@@ -46,6 +46,9 @@ declare global {
   interface Window {
     __babylove?: {
       readonly screen: ScreenKey | null;
+      readonly idleClip: string | null;
+      readonly clipTime: number | null;
+      playIdle(name: string | null): void;
       go(key: ScreenKey): Promise<void>;
       bathMode(mode: BathMode): Promise<void>;
       grant(key: ItemKey, n: number): void;
@@ -122,6 +125,15 @@ if (import.meta.env.DEV) {
   window.__babylove = {
     get screen() {
       return active?.rooms.screen ?? null;
+    },
+    get idleClip() {
+      return active?.baby.idleClip ?? null;
+    },
+    get clipTime() {
+      return active?.baby.clipTime ?? null;
+    },
+    playIdle(name) {
+      active?.baby.playIdle(name);
     },
     async go(key) {
       await active?.navigate(screenKey(key));

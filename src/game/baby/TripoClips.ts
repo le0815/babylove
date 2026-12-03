@@ -20,6 +20,8 @@ const digitTrack = /^[LR]_(Thumb|Index|Mid|Ring|Pinky)[123]\.quaternion$/;
 export class TripoClips {
   private readonly mixer: AnimationMixer;
   private idle?: AnimationAction;
+  private base?: AnimationClip;
+  private idleLocked = false;
   private blend?: {
     from: [AnimationAction, number][];
     elapsed: number;
@@ -39,7 +41,8 @@ export class TripoClips {
   ) {
     this.mixer = new AnimationMixer(root);
     this.mixer.addEventListener('loop', ({ action }) => {
-      if (action !== this.idle || this.pool.length < 2) return;
+      if (this.idleLocked || action !== this.idle || this.pool.length < 2)
+        return;
       const current = action.getClip().name;
       const name = nextIdleClip(this.pool, current, this.baseLoops, this.rng);
       this.baseLoops = name === this.pool[0] ? this.baseLoops + 1 : 0;
@@ -50,6 +53,7 @@ export class TripoClips {
       root.getObjectByName('player_finger_' + s)!,
     );
     const idle = clips.get('idle_bounce');
+    this.base = idle;
     this.hasIdle = !!idle;
     if (idle) this.idle = this.mixer.clipAction(idle);
     for (const key of ['wave_arms', 'grasp', 'grasp_L', 'grasp_R'] as const) {
@@ -72,9 +76,42 @@ export class TripoClips {
       );
     }
   }
+  get idleClip() {
+    return this.idle?.isRunning() ? this.idle.getClip().name : null;
+  }
+  get clipTime() {
+    return this.idle?.isRunning() ? this.idle.time : null;
+  }
+  playIdle(name: string | null) {
+    if (name === null) {
+      if (!this.idleLocked) return;
+      this.idleLocked = false;
+      this.baseLoops = this.idleClip === this.pool[0] ? 1 : 0;
+      if (this.idleClip && this.pool.includes(this.idleClip)) return;
+      if (this.base) this.replaceIdle(this.base);
+      else {
+        this.idle?.stop();
+        this.idle = undefined;
+      }
+      return;
+    }
+    const clip = this.clips.get(name);
+    if (!clip) return;
+    this.idleLocked = true;
+    this.replaceIdle(clip);
+  }
   setBase(clip: AnimationClip) {
     this.stop();
     this.selectPool(clip);
+    this.startIdle(this.idleLocked && this.idle ? this.idle.getClip() : clip);
+  }
+  private replaceIdle(clip: AnimationClip) {
+    for (const [action] of this.blend?.from ?? []) action.stop();
+    this.blend = undefined;
+    this.idle?.stop();
+    this.startIdle(clip);
+  }
+  private startIdle(clip: AnimationClip) {
     this.idle = this.mixer
       .clipAction(clip)
       .reset()
@@ -84,9 +121,10 @@ export class TripoClips {
   }
   blendBase(clip: AnimationClip, duration: number) {
     this.selectPool(clip);
-    this.transition(clip, duration);
+    if (!this.idleLocked) this.transition(clip, duration);
   }
   private selectPool(clip: AnimationClip) {
+    this.base = clip;
     this.pool = (idlePools[clip.name] ?? []).filter((name) =>
       this.clips.has(name),
     );
