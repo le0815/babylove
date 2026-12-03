@@ -1,4 +1,4 @@
-"""A5.I: newborn care items from CC0 models (one item_<key>.glb per item).
+"""A5.I: newborn care items from free models, all in assets/3d/build/items_newborn.glb.
 
 Run:
   flatpak run org.blender.Blender -b --factory-startup \
@@ -7,21 +7,25 @@ Run:
 Inputs: CC0 GLBs in assets/3d/source/cc0/<pack>/ (see ITEMS_SOURCING.md, assets/LICENSES.md),
 read as data only (no code from a pack is ever run).
 Outputs (relative to --out): assets/3d/src/items_newborn.blend,
-assets/3d/build/items/item_<key>.glb (12 keys), assets/previews/3d/items/item_<key>_34.png,
+assets/3d/build/items_newborn.glb (12 top-level nodes item_<key>), assets/previews/3d/items/item_<key>_34.png,
 assets/previews/3d/items/sheet.png (labelled 3/4 views), assets/previews/3d/items/tray_96.png
 (every item rendered at 96 px, as in the item tray).
 
 Contract (ART_3D §3, §9; brief A5.I):
-  - One node item_<key> per file, metres, real-world size, origin at the bottom centre of the
+  - One top-level node item_<key> per item (12 in one file, all at the origin), metres, real-world size, origin at the bottom centre of the
     item (music_mobile: top of the hanging loop). Blender +Z up = glTF +Y up; the front of the
     item faces -Y Blender = +Z glTF (toward the camera).
   - music_mobile: item_music_mobile is the static hanging loop; its child node "spin" (same
     origin, so it turns about its own vertical axis) holds everything that rotates.
+  - wet_wipe: children "lid" (pivot at the hinge, open pose; rotation identity = closed) and
+    "wipe" (hide when closed).
+  - Draw calls: one per item except the agreed exceptions music_mobile (2: loop + spin) and
+    wet_wipe (3: pouch + lid + wipe) (LEAD review 1).
   - <= 1 500 triangles per item, one material (items_palette: 8x4 palette atlas from
     assets/palette.hex, nearest filtering), no vertex colours, no text or logos.
   - Recoloured onto the pastel palette; glass and metal are painted as soft opaque pastels.
 Sources: CC0 (Poly Pizza, Grab3D, Innerscene) and CC BY 4.0 (vinish.dev); credits in
-assets/LICENSES.md.
+assets/LICENSES.md. The vaccine vials are a lathe profile in this script (no third-party mesh).
 """
 import math
 import os
@@ -508,38 +512,66 @@ def warm_blanket(mat):
     return ob
 
 
-def vaccine(mat, key, cap_col, band_col):
-    """Innerscene 2 mL glass vial: pale blue body, white label with a band in the cap colour,
-    white crimp cap, coloured flip-off cap (HepB blue, BCG coral). The liquid inside is dropped (the body is opaque)."""
-    obs = load("innerscene_glass_vial_2ml/glass-vial-2-ml-with-crimp-cap.glb", skip=("Contents",))
-    parts = []
-    label = None
-    for o in obs:
-        n = o.name.lower()
-        weld(o, 1e-5)
-        if "label" in n:
-            paint(o, "ffffff", mat)
-            label = o
-        elif "flip" in n:
-            decimate(o, 200)
-            paint(o, cap_col, mat)
-        elif "crimp" in n:
-            decimate(o, 200)
-            paint(o, "ffffff", mat)
+def lathe(name, profile, mat, segs=24):
+    """Surface of revolution about Z. profile: [(r, z, hex)], bottom to top; each band between
+    point i and i+1 takes the colour of point i+1. r = 0 closes the end with a fan."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    rings = []
+    for r, z, _ in profile:
+        if r < 1e-9:
+            rings.append([bm.verts.new((0, 0, z))])
         else:
-            decimate(o, 360)
-            paint(o, "b8e0ff", mat)
-        parts.append(o)
-    parts.append(band(label, 0.0105, 0.0175, 0.00025, band_col, mat, "band"))
-    return finish(parts, key, sharp_deg=60)
+            rings.append([bm.verts.new((r * math.cos(2 * math.pi * k / segs), r * math.sin(2 * math.pi * k / segs), z))
+                          for k in range(segs)])
+    cols = []
+    for i in range(len(rings) - 1):
+        a, b = rings[i], rings[i + 1]
+        col = profile[i + 1][2]
+        for k in range(segs):
+            k1 = (k + 1) % segs
+            if len(a) == 1:
+                f = bm.faces.new((a[0], b[k1], b[k]))
+            elif len(b) == 1:
+                f = bm.faces.new((a[k], a[k1], b[0]))
+            else:
+                f = bm.faces.new((a[k], a[k1], b[k1], b[k]))
+            cols.append(col)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return paint(ob, cols, mat)
+
+
+def vaccine(mat, key, cap_col, stripe_col):
+    """Vaccine vial (real size, 15 mm x 41 mm), built as a lathe profile after LEAD review 1 (the
+    Innerscene vial has no visible neck, so it read as a stack of cans): slim pale glass body,
+    rounded shoulder, clear narrow neck, white aluminium crimp cap, coloured flip-off cap on top
+    (HepB blue, BCG coral); a slim white label with one stripe in the cap colour."""
+    glass, white = "b8e0ff", "ffffff"
+    R, RL = 0.0075, 0.00765
+    prof = [
+        (0.0, 0.0, glass), (0.0058, 0.0, glass), (0.0070, 0.0004, glass), (R, 0.0016, glass),
+        (R, 0.0095, glass), (RL, 0.0095, white), (RL, 0.0128, white), (RL, 0.0128, stripe_col),
+        (RL, 0.0143, stripe_col), (RL, 0.0143, white), (RL, 0.0176, white), (R, 0.0176, white),
+        (R, 0.0250, glass), (0.0071, 0.0270, glass), (0.0062, 0.0285, glass), (0.0050, 0.0295, glass),
+        (0.0042, 0.0300, glass), (0.0042, 0.0328, glass),
+        (0.0058, 0.0328, white), (0.0061, 0.0333, white), (0.0061, 0.0364, white), (0.0057, 0.0368, white),
+        (0.0056, 0.0368, cap_col), (0.0059, 0.0372, cap_col), (0.0059, 0.0392, cap_col),
+        (0.0055, 0.0400, cap_col), (0.0043, 0.0403, cap_col), (0.0, 0.0403, cap_col),
+    ]
+    ob = lathe(key, prof, mat, segs=24)
+    weld(ob, 1e-7)
+    return finish([ob], key, sharp_deg=40)
 
 
 def vaccine_hepb(mat):
-    return vaccine(mat, "vaccine_hepb", "4f86c6", "4f86c6")
+    return vaccine(mat, "vaccine_hepb", "4f86c6", "85c1f2")
 
 
 def vaccine_bcg(mat):
-    return vaccine(mat, "vaccine_bcg", "ff7a7a", "ff7a7a")
+    return vaccine(mat, "vaccine_bcg", "ff7a7a", "ff8faf")
 
 
 def music_mobile(mat):
@@ -596,11 +628,47 @@ def wet_wipe(mat):
             bpy.data.objects.remove(o)
     pouch = objs["Soft_Pouch"]
     weld(pouch, 1e-5)
+    # LEAD review 1: the source pouch reads as a flat mat. Puff it into a soft pillow: the top
+    # rises to PUFF_TOP over a flat central plateau (where the flip-top sits) and falls to a
+    # pressed seam at the edges; the bottom stays flat on z = 0.
+    me = pouch.data
+    # the flat top has almost no inner vertices: cut it into a grid so it can bend
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    co = np.array([v.co[:] for v in bm.verts])
+    mn, mx = co.min(0), co.max(0)
+    for axis, n in ((0, 8), (1, 14)):
+        for k in range(1, n):
+            t = mn[axis] + (mx[axis] - mn[axis]) * k / n
+            pc, no = [0, 0, 0], [0, 0, 0]
+            pc[axis], no[axis] = t, 1
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=pc,
+                                   plane_no=no, dist=1e-6)
+    bm.to_mesh(me)
+    bm.free()
+    co = np.array([v.co[:] for v in me.vertices])
+    cx, cy = (mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2
+    hx, hy = (mx[0] - mn[0]) / 2, (mx[1] - mn[1]) / 2
+    top_c = co[:, 2].max()
+    f_c = PUFF_TOP / top_c
+    for v in me.vertices:
+        d = min(1 - abs(v.co.x - cx) / hx, 1 - abs(v.co.y - cy) / hy)
+        t = min(1.0, max(0.0, (d - 0.03) / 0.22))
+        t = math.sin(t * math.pi / 2)  # round shoulder, quick rise from the seam
+        v.co.z *= 0.35 + (f_c - 0.35) * t
+    me.update()
+    dz = top_c * (f_c - 1)
+    lift = Matrix.Translation((0, 0, dz))
+    for o in statics + [wipe]:
+        if o is not pouch:
+            o.data.transform(lift)
+    m_lid = lift @ m_lid
+    paint(pouch, "c9b6f0", mat)
     decimate(pouch, 820)
+    print("wet_wipe pouch top %.4f -> %.4f m" % (top_c, max(v.co.z for v in me.vertices)))
     rim = objs["Flip_Top_Rim"]
     weld(rim, 1e-5)
     decimate(rim, 170)
-    paint_by_slot(pouch, mat, {"seam": "c9b6f0", "underside": "c9b6f0", "pouch": "c9b6f0"})
     for o in statics:
         if o is pouch:
             continue
@@ -626,6 +694,9 @@ def wet_wipe(mat):
     return root
 
 
+PUFF_TOP = 0.036  # wet_wipe pouch thickness at the centre (m)
+
+
 ITEMS = [
     ("milk_bottle", milk_bottle, "Baby Bottle (MiniPoly, Poly Pizza)"),
     ("diaper_s", diaper_s, "Diaper (Grab3D)"),
@@ -635,8 +706,8 @@ ITEMS = [
     ("vitamin_d", vitamin_d, "Cosmetic glass dropper bottle 30 mL (Innerscene)"),
     ("fever_syrup", fever_syrup, "Cough Syrup Bottle (vinish.dev)"),
     ("warm_blanket", warm_blanket, "Patchwork Quilt (vinish.dev)"),
-    ("vaccine_hepb", vaccine_hepb, "Glass vial 2 mL with crimp cap (Innerscene)"),
-    ("vaccine_bcg", vaccine_bcg, "Glass vial 2 mL with crimp cap (Innerscene)"),
+    ("vaccine_hepb", vaccine_hepb, "lathe profile in this script (no third-party mesh)"),
+    ("vaccine_bcg", vaccine_bcg, "lathe profile in this script (no third-party mesh)"),
     ("music_mobile", music_mobile, "Hanging Baby Mobile (Grab3D)"),
     ("wet_wipe", wet_wipe, "Sachet Mockup (vinish.dev), adapted"),
 ]
@@ -647,11 +718,14 @@ def hierarchy(root):
     return [root] + [c for c in root.children_recursive]
 
 
-def export_item(root, path):
+def export_items(roots, path):
+    """All items in one GLB (ART_3D §9): one top-level node item_<key> per item, all at the
+    origin, with their child nodes (spin, lid, wipe)."""
     bpy.ops.object.select_all(action="DESELECT")
-    for o in hierarchy(root):
-        o.hide_set(False)
-        o.select_set(True)
+    for r in roots.values():
+        for o in hierarchy(r):
+            o.hide_set(False)
+            o.select_set(True)
     props = {p.identifier for p in bpy.ops.export_scene.gltf.get_rna_type().properties}
     opts = dict(filepath=path, export_format="GLB", use_selection=True, use_visible=False,
                 export_extras=True, export_cameras=False, export_lights=False, export_yup=True,
@@ -716,7 +790,7 @@ def label_text(cam, dist, text):
 
 VIEW = {  # key: (elevation, azimuth)
     "diaper_s": (42, 30), "rattle": (48, 25), "warm_blanket": (32, 32), "pacifier": (22, 28),
-    "music_mobile": (8, 25), "wet_wipe": (38, 28),
+    "music_mobile": (8, 25), "wet_wipe": (24, 30),
 }
 
 
@@ -757,9 +831,7 @@ def render_previews(sc, roots, out_dir):
 # ---------------------------------------------------------------- main
 def main():
     paths, previews = C.parse_args()
-    build_dir = os.path.join(paths["build"], "items")
     prev_dir = os.path.join(paths["previews"], "items")
-    os.makedirs(build_dir, exist_ok=True)
     sc = C.reset_scene()
     atlas = C.palette_image(paths["src"])
     mat = C.palette_material("items_palette", atlas, roughness=0.8)
@@ -778,12 +850,15 @@ def main():
             assert abs(mx.z) < 1e-4, ("mobile pivot must be the top of the loop", mx.z)
         else:
             assert abs(mn.z) < 1e-4, (key, "bottom must be at z = 0", mn.z)
-        path = export_item(root, os.path.join(build_dir, "item_%s.glb" % key))
-        st = C.glb_stats(path)
         sz = mx - mn
-        rows.append((key, "%5d tris  %5.1f x %5.1f x %5.1f cm  %6d B  nodes %s  <- %s" % (
-            st["tris"], sz.x * 100, sz.y * 100, sz.z * 100, st["bytes"], st["nodes"], src)))
+        rows.append((key, "%5d tris  %5.1f x %5.1f x %5.1f cm  nodes %s  <- %s" % (
+            n, sz.x * 100, sz.y * 100, sz.z * 100, [o.name for o in objs], src)))
         roots[key] = root
+    path = export_items(roots, os.path.join(paths["build"], "items_newborn.glb"))
+    st = C.glb_stats(path)
+    rows.append(("items_newborn.glb", "%d B, %d tris, %d meshes, top-level %s" % (
+        st["bytes"], st["tris"], st["meshes"], sorted("item_" + k for k in roots))))
+    assert st["bytes"] <= 1_000_000, st["bytes"]
     C.report("items_newborn", rows)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(paths["src"], "items_newborn.blend"))
     if previews:
