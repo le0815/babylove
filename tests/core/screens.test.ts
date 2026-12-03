@@ -14,8 +14,9 @@ describe('four demo screens', () => {
       ['home', 'mood', 'stand_idle'],
       ['kitchen', 'fullness', 'highchair_idle'],
       ['bathroom', 'hygiene', 'tub_idle'],
-      ['sleep', 'energy', 'sleep_idle'],
+      ['sleep', 'energy', 'lie_idle'],
     ]);
+    expect(screens.sleep.asleepClip).toBe('sleep_idle');
     expect(changingView).toMatchObject({
       camera: 'cam_changing',
       anchor: 'anchor_changing',

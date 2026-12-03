@@ -269,9 +269,10 @@ void createRoomManager(renderer, maxParticles, legacy)
     }
     function setLamp(on: boolean) {
       if (rooms.screen !== 'sleep' || rooms.lighting.lampOn === on) return;
-      rooms.toggleLamp();
+      const clip = rooms.toggleLamp();
+      if (!clip) return;
       babyState = { ...babyState, asleep: rooms.asleep };
-      baby.setAsleep(rooms.asleep, performance.now());
+      baby.setLampClip(clip, rooms.asleep, performance.now());
       touches = emptyTouches;
       refresh();
     }
@@ -330,6 +331,7 @@ void createRoomManager(renderer, maxParticles, legacy)
         toggleLamp();
         return;
       }
+      if (rooms.screen !== 'home') return;
       if (gesture.type === 'stroke-end') {
         baby.releasePet(gesture.t);
         return;
@@ -415,7 +417,7 @@ startGameLoop(
         finger ?? rooms.camera.getWorldPosition(gazePoint),
         finger !== null,
       );
-      rooms.lighting.update(deltaMs);
+      rooms.update(deltaMs);
       reactionFx.update(timestamp, deltaMs, babyState.asleep);
       rooms.particles.update(deltaMs);
       renderer.render(rooms.scene, rooms.camera);

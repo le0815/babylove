@@ -40,6 +40,13 @@
       "type": "glb",
       "room": "sleep",
       "preload": false
+    },
+    {
+      "key": "boy_v1_tex_eyes_closed",
+      "file": "/assets/3d/boy_v1_tex_eyes_closed.jpg",
+      "type": "texture",
+      "room": "sleep",
+      "preload": false
     }
   ]
 }

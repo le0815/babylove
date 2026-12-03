@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, vi } from 'vitest';
 import {
   AnimationMixer,
+  AnimationClip,
+  NumberKeyframeTrack,
   CapsuleGeometry,
   MathUtils,
   MeshStandardMaterial,
@@ -27,6 +29,39 @@ vi.mock('../../src/game/fx/Particles', () => ({
     mesh = new Object3D();
   },
 }));
+
+import { TripoClips } from '../../src/game/baby/TripoClips';
+
+test('lamp pose blend reverses continuously and lands on the target at 300 ms', () => {
+  const root = new Object3D();
+  for (const side of ['L', 'R']) {
+    const prop = new Object3D();
+    prop.name = 'player_finger_' + side;
+    root.add(prop);
+  }
+  const pose = (name: string, x: number) =>
+    new AnimationClip(name, 1, [
+      new NumberKeyframeTrack('.position[x]', [0, 1], [x, x]),
+    ]);
+  const awake = pose('lie_idle', 0),
+    asleep = pose('sleep_idle', 1);
+  const clips = new TripoClips(root, new Map());
+  const duration = screenConfig.sleepBlendMs / 1000;
+  clips.setBase(awake);
+  clips.blendBase(asleep, duration);
+  clips.update(0.15, 150);
+  expect(root.position.x).toBeCloseTo(0.5);
+  clips.blendBase(awake, duration);
+  clips.update(0, 150);
+  expect(root.position.x).toBeCloseTo(0.5);
+  clips.update(0.15, 300);
+  expect(root.position.x).toBeCloseTo(0.25);
+  clips.update(0.15, 450);
+  expect(root.position.x).toBe(0);
+  clips.blendBase(asleep, duration);
+  clips.update(0.3, 750);
+  expect(root.position.x).toBe(1);
+});
 
 function checkWorldGrip(root: Object3D, side: string) {
   const grip = root.getObjectByName(`hand_${side}_grip`)!;
@@ -59,6 +94,8 @@ function checkWorldGrip(root: Object3D, side: string) {
   // Intersect the actual capsule surface in the plane through the empty.
   for (const radial of [new Vector3(1, 0, 0), new Vector3(0, 0, 1)]) {
     const diameter = 0.016 * scale.dot(radial);
+    // Offset the ray from the capsule's longitudinal triangle seam.
+    radial.applyAxisAngle(new Vector3(0, 1, 0), 1e-6);
     radial.transformDirection(grip.matrixWorld);
     expect(radial.dot(gripAxis)).toBeCloseTo(0, 5);
     const surface = (sign: number) => {
@@ -359,11 +396,6 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     const room = await createRoomManager({} as WebGLRenderer, 32, false);
     expect(load).toHaveBeenCalledTimes(1);
     const root = room.baby.scene;
-    const authored = room.baby.animations
-      .find((clip) => clip.name === screenConfig.fallbackClip)!
-      .clone();
-    authored.name = screens.kitchen.clip;
-    room.baby.animations.push(authored);
     const baby = new BabyController(room.baby, 0);
     const body = root.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
     const enter = async (
@@ -382,7 +414,7 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     const texture = vi
       .spyOn(AssetLoader.prototype, 'loadTexture')
       .mockResolvedValue(closedEyes);
-    expect((await enter('home')).restLegs).toBe(true);
+    expect((await enter('home')).clip).toBe('stand_idle');
     expect(root.parent?.name).toBe('anchor_stand');
     room.camera.aspect = 9 / 16;
     room.camera.updateProjectionMatrix();
@@ -414,14 +446,18 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     expect(room.camera.name).toBe('cam_sleep');
     expect(root.parent?.name).toBe('anchor_bassinet');
     await enter('sleep');
-    room.toggleLamp();
-    await vi.waitFor(() => expect(material.map).toBe(closedEyes));
+    expect(room.toggleLamp()).toBe('sleep_idle');
+    room.update(149);
+    expect(material.map).toBe(openEyes);
+    room.update(1);
+    expect(material.map).toBe(closedEyes);
     expect(room.asleep).toBe(true);
     await enter('home');
     expect(material.map).toBe(openEyes);
     await enter('sleep');
     expect(room.asleep).toBe(true);
-    room.toggleLamp();
+    expect(room.toggleLamp()).toBe('lie_idle');
+    room.update(150);
     expect(material.map).toBe(openEyes);
     expect(texture).toHaveBeenCalledTimes(1);
     expect(
@@ -447,6 +483,8 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     ] as const) {
       await enter(screen, mode);
       expect(root.scale.x).toBe(0.86);
+      expect(root.position.toArray()).toEqual([0, 0, 0]);
+      expect(root.quaternion.toArray()).toEqual([0, 0, 0, 1]);
       expect(room.camera.name).toBe(
         screen === 'home'
           ? 'cam_stand'

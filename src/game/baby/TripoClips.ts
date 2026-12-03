@@ -18,6 +18,12 @@ const digitTrack = /^[LR]_(Thumb|Index|Mid|Ring|Pinky)[123]\.quaternion$/;
 export class TripoClips {
   private readonly mixer: AnimationMixer;
   private idle?: AnimationAction;
+  private blend?: {
+    from: AnimationAction;
+    startWeight: number;
+    elapsed: number;
+    duration: number;
+  };
   private readonly overlays = new Map<TripoGesture, AnimationAction>();
   private readonly fingers: Object3D[];
   private active?: AnimationAction;
@@ -53,16 +59,47 @@ export class TripoClips {
   }
   setBase(clip: AnimationClip) {
     this.stop();
-    this.idle = this.mixer.clipAction(clip).reset().play();
+    this.idle = this.mixer
+      .clipAction(clip)
+      .reset()
+      .setEffectiveWeight(1)
+      .play();
     this.mixer.update(0);
   }
+  blendBase(clip: AnimationClip, duration: number) {
+    const from = this.idle;
+    const to = this.mixer.clipAction(clip);
+    if (!from || from === to) return;
+    // Reversing a lamp toggle starts from the current pair of weights.
+    if (!to.isRunning()) to.reset().setEffectiveWeight(0).play();
+    this.blend = {
+      from,
+      startWeight: from.getEffectiveWeight(),
+      elapsed: 0,
+      duration,
+    };
+    this.idle = to;
+  }
   stop() {
+    this.blend = undefined;
     this.mixer.stopAllAction();
     this.active = undefined;
     this.startedAt = undefined;
     this.fingers.forEach((prop) => (prop.visible = false));
   }
   update(delta: number, now: number, key?: TripoGesture, start?: number) {
+    if (this.blend && this.idle) {
+      const blend = this.blend;
+      blend.elapsed += delta;
+      const weight =
+        blend.startWeight * Math.max(0, 1 - blend.elapsed / blend.duration);
+      blend.from.setEffectiveWeight(weight);
+      this.idle.setEffectiveWeight(1 - weight);
+      if (!weight) {
+        blend.from.stop();
+        this.blend = undefined;
+      }
+    }
     this.idle?.play();
     const next = key && this.overlays.get(key);
     if (next !== this.active || (next && start !== this.startedAt)) {

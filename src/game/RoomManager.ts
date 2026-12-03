@@ -65,24 +65,35 @@ export async function createRoomManager(
       warned.add(message);
     }
   }
-  let texture: Promise<Texture | undefined> | undefined;
-  let closed = false;
+  let closedMap: Texture | undefined;
+  let texture: Promise<void> | undefined;
+  let eyeDelayMs = 0;
+  function loadEyes() {
+    texture ??= loader
+      .loadTexture(screenConfig.closedEyes)
+      .then((map) => {
+        const open = maps.values().next().value;
+        if (open) {
+          map.flipY = open.flipY;
+          map.colorSpace = open.colorSpace;
+          map.wrapS = open.wrapS;
+          map.wrapT = open.wrapT;
+          map.magFilter = open.magFilter;
+          map.minFilter = open.minFilter;
+        }
+        closedMap = map;
+      })
+      .catch(() => {
+        texture = undefined;
+        warn(
+          'Optional closed-eye texture unavailable: ' + screenConfig.closedEyes,
+        );
+      });
+    return texture;
+  }
   function eyes(shut: boolean) {
-    closed = shut;
-    if (!shut) {
-      for (const [mat, open] of maps) mat.map = open;
-      return;
-    }
-    if (legacy) return;
-    texture ??= loader.loadTexture(screenConfig.closedEyes).catch(() => {
-      warn(
-        'Optional closed-eye texture unavailable: ' + screenConfig.closedEyes,
-      );
-      return undefined;
-    });
-    void texture.then((map) => {
-      if (closed && map) for (const mat of maps.keys()) mat.map = map;
-    });
+    for (const [mat, open] of maps)
+      mat.map = shut && closedMap ? closedMap : open;
   }
 
   const particles = new Particles(maxParticles);
@@ -199,12 +210,15 @@ export async function createRoomManager(
     if (!(node instanceof PerspectiveCamera))
       warn('Missing camera: ' + placement.camera);
     if (!anchor) warn('Missing anchor: ' + placement.anchor);
+    if (key === 'sleep' && !legacy) await loadEyes();
+    const requestedClip =
+      key === 'sleep' && !lampOn ? screens.sleep.asleepClip : view.clip;
     const clip =
-      !review && baby.animations.some((c) => c.name === view.clip)
-        ? view.clip
+      !review && baby.animations.some((c) => c.name === requestedClip)
+        ? requestedClip
         : screenConfig.fallbackClip;
-    if (clip !== view.clip && !legacy && !review)
-      warn(view.clip + ' unavailable; using ' + clip);
+    if (clip !== requestedClip && !legacy && !review)
+      warn(requestedClip + ' unavailable; using ' + clip);
     return () => {
       current = loaded;
       screen = key;
@@ -215,14 +229,12 @@ export async function createRoomManager(
       const surface = anchor ?? loaded.anchor;
       surface.add(baby.scene);
 
-      const authoredLie =
-        fallback && lying && clip !== screenConfig.fallbackClip;
-      const transform =
-        !fallback && !legacy && clip === screenConfig.fallbackClip
-          ? screenConfig.fallbackPose[view.clip]
-          : authoredLie
-            ? view
-            : placement;
+      const authored = clip !== screenConfig.fallbackClip;
+      const transform = authored
+        ? view
+        : fallback || legacy
+          ? placement
+          : screenConfig.fallbackPose[view.clip];
       baby.scene.position.fromArray(transform.offset);
       const [x, y, z] = transform.rotation;
       baby.scene.rotation.set(
@@ -230,7 +242,7 @@ export async function createRoomManager(
         MathUtils.degToRad(y),
         MathUtils.degToRad(z),
       );
-      baby.scene.scale.setScalar(placement.scale);
+      baby.scene.scale.setScalar(authored ? view.scale : placement.scale);
       if (legacy && fallback) {
         baby.scene.position.set(0, 0, 0);
         baby.scene.rotation.set(0, 0, 0);
@@ -264,6 +276,7 @@ export async function createRoomManager(
         night ? screenConfig.sleepDaylight : 1,
         !night || lampOn,
       );
+      eyeDelayMs = 0;
       eyes(night && !lampOn);
       return {
         clip,
@@ -304,7 +317,15 @@ export async function createRoomManager(
       if (screen !== 'sleep') return;
       lampOn = !lampOn;
       current.lighting.toggle();
-      eyes(!lampOn);
+      eyeDelayMs = screenConfig.sleepBlendMs / 2;
+      return lampOn ? screens.sleep.clip : screens.sleep.asleepClip;
+    },
+    update(deltaMs: number) {
+      current.lighting.update(deltaMs);
+      if (eyeDelayMs > 0) {
+        eyeDelayMs -= deltaMs;
+        if (eyeDelayMs <= 0) eyes(!lampOn);
+      }
     },
   };
 }

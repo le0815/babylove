@@ -1,7 +1,17 @@
 import { tripoRig } from './rigTripo';
 export const tripoContract = {
   key: 'char_baby_boy_newborn_tripo_v1',
-  clips: ['idle_bounce', 'wave_arms', 'grasp'],
+  clips: [
+    'idle_bounce',
+    'wave_arms',
+    'grasp',
+    'stand_idle',
+    'highchair_idle',
+    'tub_idle',
+    'lie_idle',
+    'sleep_idle',
+  ],
+  bytes: 1_500_000,
   bones: Object.values(tripoRig),
   grips: { L: 'hand_L_grip', R: 'hand_R_grip' },
   triangles: 30_000,

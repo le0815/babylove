@@ -16,7 +16,7 @@ import {
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { tripoRig } from '../../config/rigTripo';
 import { TripoClips, type TripoGesture } from './TripoClips';
-import { tripoContract } from '../../config/assets';
+import { screens, screenConfig } from '../../config/screens';
 import { attachTripoFingers, prepareTripoPose } from './TripoPose';
 import { CHARACTER } from '../../config/character';
 import { derive, type BabyState } from '../../core/babyState';
@@ -88,6 +88,7 @@ export class BabyController {
   private readonly localPoint = new Vector3();
   private readonly fading = new Map<AnimationAction, number>();
   private asleep = false;
+  private poseOnly = false;
   private useRestLegs?: boolean;
   private petClip = 'pet';
   private action: AnimationAction | null = null;
@@ -171,7 +172,11 @@ export class BabyController {
           this.legRest.set(joint, joint.quaternion.clone());
         }
       attachTripoFingers(asset.scene);
-      if (tripoContract.clips.some((key) => !this.clips.has(key)))
+      if (
+        ['wave_arms', 'grasp', 'idle_bounce'].some(
+          (key) => !this.clips.has(key),
+        )
+      )
         this.tripo = prepareTripoPose((role) => this.bones.get(role)!.bone);
     }
     if (isTripo && asset.animations.length)
@@ -211,10 +216,28 @@ export class BabyController {
   }
 
   setScreenClip(name: string, asleep: boolean, now: number, restLegs: boolean) {
+    this.poseOnly =
+      !!this.tripoClips &&
+      [
+        screens.kitchen.clip,
+        screens.bathroom.clip,
+        screens.sleep.clip,
+        screens.sleep.asleepClip,
+      ].some((pose) => pose === name);
     this.useRestLegs = restLegs;
     const clip = this.clips.get(name);
     if (clip) this.tripoClips?.setBase(clip);
     this.setAsleep(asleep, now, true);
+  }
+
+  setLampClip(name: string, asleep: boolean, now: number) {
+    const clip = this.clips.get(name);
+    if (this.poseOnly && clip && this.tripoClips) {
+      this.asleep = asleep;
+      if (asleep) this.react('sleep', now);
+      else this.state = null;
+      this.tripoClips.blendBase(clip, screenConfig.sleepBlendMs * secondsPerMs);
+    } else this.setAsleep(asleep, now);
   }
 
   setAsleep(asleep: boolean, now: number, reset = false) {
@@ -339,6 +362,10 @@ export class BabyController {
     gazePoint: Vector3,
     followingFinger: boolean,
   ): void {
+    if (this.poseOnly) {
+      this.tripoClips!.update(deltaMs * secondsPerMs, now);
+      return;
+    }
     this.setAsleep(stats.asleep, now);
     this.state = activeReaction(this.state, now);
     const needs = derive(stats);
