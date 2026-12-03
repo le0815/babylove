@@ -75,7 +75,7 @@ test('checks room-specific nodes', () => {
       nodes: ['cam_main', 'anchor_baby'],
     }),
   ).toEqual([
-    'Missing room nodes: hit_lamp, anchor_bassinet, cam_sleep, lamp_shade',
+    'Missing room nodes: hit_lamp, anchor_bassinet, cam_sleep, lamp_shade, cam_stand, anchor_stand',
   ]);
   expect(
     checkAsset('room_bedroom.glb', {
@@ -87,6 +87,8 @@ test('checks room-specific nodes', () => {
         'anchor_bassinet',
         'cam_sleep',
         'lamp_shade',
+        'cam_stand',
+        'anchor_stand',
       ],
     }),
   ).toEqual([]);

@@ -344,19 +344,15 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
   }));
   try {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const delivered = new Set<string>();
+    const delivered = new Set<string>([screens.home.room]);
     vi.spyOn(AssetLoader.prototype, 'has').mockImplementation((key) =>
       delivered.has(key),
     );
     const load = vi
       .spyOn(AssetLoader.prototype, 'load')
       .mockImplementation(async (key) => {
-        const fixture = delivered.has(key) ? screenConfig.fallbackRoom : key;
         const bytes = await readFile(
-          new URL(
-            '../../public/assets/3d/' + fixture + '.glb',
-            import.meta.url,
-          ),
+          new URL('../../public/assets/3d/' + key + '.glb', import.meta.url),
         );
         return loader.parseAsync(Uint8Array.from(bytes).buffer, '');
       });
@@ -400,12 +396,15 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     room.scene.updateMatrixWorld(true);
     body.computeBoundingBox();
     const bounds = body.boundingBox!.clone().applyMatrix4(body.matrixWorld);
-    expect(bounds.min.y).toBeCloseTo(screenConfig.bedroomFloorY, 3);
+    expect(bounds.min.y).toBeCloseTo(
+      root.parent!.getWorldPosition(new Vector3()).y,
+      3,
+    );
     expect(bounds.min.clone().project(room.camera).y).toBeGreaterThan(-0.75);
     expect(bounds.max.clone().project(room.camera).y).toBeLessThan(0.8);
 
     const seat = room.scene.getObjectByName('bouncer')!;
-    expect(seat.visible).toBe(false);
+    expect(seat.visible).toBe(true);
     expect((await enter('kitchen')).clip).toBe(screens.kitchen.clip);
     expect(seat.visible).toBe(true);
     expect(root.parent?.name).toBe('anchor_baby');
@@ -437,6 +436,78 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     expect(room.scene).not.toBe(bedroom);
     expect(bedroom.getObjectById(root.id)).toBeUndefined();
     const kitchen = room.scene;
+    delivered.add(screens.bathroom.room);
+    delivered.add(screens.sleep.room);
+    for (const [screen, mode] of [
+      ['home', 'tub'],
+      ['kitchen', 'tub'],
+      ['bathroom', 'tub'],
+      ['bathroom', 'changing'],
+      ['sleep', 'tub'],
+    ] as const) {
+      await enter(screen, mode);
+      expect(root.scale.x).toBe(0.86);
+      expect(room.camera.name).toBe(
+        screen === 'home'
+          ? 'cam_stand'
+          : mode === 'changing'
+            ? 'cam_changing'
+            : 'cam_main',
+      );
+      room.scene.updateMatrixWorld(true);
+      baby.update(
+        16,
+        16,
+        createBaby(0),
+        room.camera.getWorldPosition(new Vector3()),
+        false,
+      );
+      room.scene.updateMatrixWorld(true);
+      body.computeBoundingBox();
+      const anchor = root.parent!.getWorldPosition(new Vector3());
+      const bounds = body.boundingBox!.clone().applyMatrix4(body.matrixWorld);
+      if (mode === 'changing' || screen === 'sleep') {
+        expect(Math.abs(bounds.min.y - anchor.y)).toBeLessThan(0.012);
+        const head = root
+          .getObjectByName('hit_head')!
+          .getWorldPosition(new Vector3());
+        expect(head.z).toBeLessThan(anchor.z);
+        expect(root.parent!.name).toBe(
+          mode === 'changing' ? 'anchor_changing' : 'anchor_bed',
+        );
+      }
+      if (screen === 'bathroom') {
+        const water = room.scene.getObjectByName('tub_water') as Mesh;
+        const surface = water.material as MeshStandardMaterial;
+        expect(surface.transparent).toBe(true);
+        expect(surface.opacity).toBe(0.55);
+        expect(surface.vertexColors).toBe(true);
+      }
+    }
+    const shade = room.scene.getObjectByName('lamp_shade') as Mesh;
+    room.camera.aspect = 9 / 16;
+    room.camera.updateProjectionMatrix();
+    const lamp = room.roomColliders.get('hit_lamp')!;
+    const point = lamp.getWorldPosition(new Vector3()).project(room.camera);
+    expect(Math.max(Math.abs(point.x), Math.abs(point.y))).toBeLessThan(1);
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2(point.x, point.y), room.camera);
+    expect(
+      ray.intersectObjects([...room.babyColliders.values(), lamp], false)[0]
+        ?.object,
+    ).toBe(lamp);
+    expect(shade.geometry.getAttribute('color_1').count).toBe(
+      shade.geometry.getAttribute('color').count,
+    );
+    const glow = shade.material as MeshStandardMaterial;
+    const on = glow.emissiveIntensity;
+    expect(on).toBeGreaterThan(0);
+    room.lighting.toggle();
+    room.lighting.update(500);
+    expect(glow.emissiveIntensity).toBeCloseTo(on / 2);
+    room.lighting.update(500);
+    expect(glow.emissiveIntensity).toBe(0);
+
     await enter('sleep');
     await enter('kitchen');
     expect(room.scene).toBe(kitchen);

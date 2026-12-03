@@ -19,6 +19,27 @@
       "file": "/assets/3d/char_baby_boy_newborn_tripo_v1.glb",
       "type": "glb",
       "preload": false
+    },
+    {
+      "key": "room_kitchen",
+      "file": "/assets/3d/room_kitchen.glb",
+      "type": "glb",
+      "room": "kitchen",
+      "preload": false
+    },
+    {
+      "key": "room_bathroom",
+      "file": "/assets/3d/room_bathroom.glb",
+      "type": "glb",
+      "room": "bathroom",
+      "preload": false
+    },
+    {
+      "key": "room_sleep",
+      "file": "/assets/3d/room_sleep.glb",
+      "type": "glb",
+      "room": "sleep",
+      "preload": false
     }
   ]
 }

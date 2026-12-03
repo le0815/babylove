@@ -41,6 +41,7 @@ declare global {
       readonly screen: ScreenKey | null;
       go(key: ScreenKey): Promise<void>;
       bathMode(mode: BathMode): Promise<void>;
+      setLamp(on: boolean): void;
       readonly review?: ReviewControls;
       readonly rendererInfo: WebGLRenderer['info'];
       readonly lastGesture: RoutedGesture | null;
@@ -73,6 +74,7 @@ let active:
   | {
       navigate(key: ScreenKey, mode?: BathMode): Promise<void>;
       refresh(): void;
+      setLamp(on: boolean): void;
       rooms: Awaited<ReturnType<typeof createRoomManager>>;
       baby: BabyController;
       input: InputRouter;
@@ -116,6 +118,9 @@ if (import.meta.env.DEV) {
     async bathMode(mode) {
       if (mode === 'tub' || mode === 'changing')
         await active?.navigate('bathroom', mode);
+    },
+    setLamp(on) {
+      active?.setLamp(on);
     },
     get review() {
       return review?.controls;
@@ -262,13 +267,15 @@ void createRoomManager(renderer, maxParticles, legacy)
         });
       return queue;
     }
-    function toggleLamp() {
+    function setLamp(on: boolean) {
+      if (rooms.screen !== 'sleep' || rooms.lighting.lampOn === on) return;
       rooms.toggleLamp();
       babyState = { ...babyState, asleep: rooms.asleep };
       baby.setAsleep(rooms.asleep, performance.now());
       touches = emptyTouches;
       refresh();
     }
+    const toggleLamp = () => setLamp(!rooms.lighting.lampOn);
     const nav = reviewing
       ? undefined
       : createScreenNav(
@@ -368,7 +375,7 @@ void createRoomManager(renderer, maxParticles, legacy)
         if (stroking) rewardedStroke = gesture.start.t;
       }
     });
-    active = { rooms, baby, input, reactionFx, navigate, refresh };
+    active = { rooms, baby, input, reactionFx, navigate, refresh, setLamp };
   })
   .catch((error: unknown) => {
     console.error(error);

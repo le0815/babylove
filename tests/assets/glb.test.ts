@@ -20,6 +20,17 @@ test.each(glbs)('$key meets the GLB asset contract', async ({ file }) => {
 
   const io = await createGlbIO();
   const document = await io.readBinary(Uint8Array.from(bytes));
+  if (basename(file) === 'room_sleep.glb') {
+    for (const mesh of document.getRoot().listMeshes()) {
+      if (mesh.getName().startsWith('hit_')) continue;
+      for (const primitive of mesh.listPrimitives()) {
+        const on = primitive.getAttribute('COLOR_0');
+        const off = primitive.getAttribute('COLOR_1');
+        expect(on, mesh.getName()).toBeTruthy();
+        expect(off?.getCount(), mesh.getName()).toBe(on!.getCount());
+      }
+    }
+  }
   const issues = checkAsset(
     basename(file),
     summarizeGlb(document, bytes.byteLength),

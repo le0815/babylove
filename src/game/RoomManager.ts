@@ -86,7 +86,7 @@ export async function createRoomManager(
   }
 
   const particles = new Particles(maxParticles);
-  function prepare(asset: GLTF) {
+  function prepare(asset: GLTF, key: string) {
     const root = asset.scene;
     const camera = root.getObjectByName('cam_main');
     const anchor = root.getObjectByName('anchor_baby');
@@ -97,16 +97,45 @@ export async function createRoomManager(
     scene.add(root);
     const shade = root.getObjectByName('lamp_shade');
     const contrast = { value: 0 };
-    const baked = applyBakedMaterials(
-      root,
-      shade instanceof Mesh ? shade : undefined,
-      contrast,
-    );
+    const lampMix = { value: 1 };
+    const bedroom = key === screenConfig.fallbackRoom;
+    const sleep = key === screens.sleep.room;
+    const baked = bedroom
+      ? applyBakedMaterials(
+          root,
+          shade instanceof Mesh ? shade : undefined,
+          contrast,
+        )
+      : [];
+    const water = root.getObjectByName('tub_water');
+    if (
+      water instanceof Mesh &&
+      water.material instanceof MeshStandardMaterial
+    ) {
+      // The water shares the atlas material with the opaque tub.
+      const surface = water.material.clone();
+      water.material = surface;
+      surface.map = null;
+      surface.color.set(screenConfig.water.color);
+      surface.transparent = true;
+      surface.opacity = screenConfig.water.opacity;
+      surface.depthWrite = false;
+    }
+    if (!bedroom) materials.apply(root, 'room', sleep ? lampMix : undefined);
+    const shadeMaterial =
+      shade instanceof Mesh && shade.material instanceof MeshStandardMaterial
+        ? shade.material
+        : undefined;
+    const emission = shadeMaterial?.emissiveIntensity ?? 0;
     const shadows = new Map<string, ReturnType<typeof createContactShadow>>();
     const lighting = createLighting(
       scene,
-      shade ?? root.getObjectByName('hit_lamp'),
-      (value) => {
+      root.getObjectByName('anchor_lamp') ??
+        shade ??
+        root.getObjectByName('hit_lamp'),
+      (value, mix) => {
+        lampMix.value = mix;
+        if (shadeMaterial) shadeMaterial.emissiveIntensity = emission * mix;
         contrast.value = RENDER.materials.room.bakedDayContrast * value;
         materials.update(value);
         for (const shadow of shadows.values()) shadow.setDaylight(value);
@@ -122,7 +151,7 @@ export async function createRoomManager(
     if (!loaded) {
       loaded = loader
         .load(key)
-        .then(prepare)
+        .then((asset) => prepare(asset, key))
         .catch((error: unknown) => {
           cache.delete(key);
           throw error;
@@ -139,18 +168,19 @@ export async function createRoomManager(
   async function resolve(key: ScreenKey, bath: BathMode, review = false) {
     const view =
       key === 'bathroom' && bath === 'changing' ? changingView : screens[key];
-    let fallback = review || !loader.has(view.room);
+    let fallback =
+      review || (legacy && key === 'home') || !loader.has(view.room);
     const loaded = fallback
       ? await room(screenConfig.fallbackRoom)
       : await room(view.room).catch(() => {
           fallback = true;
           return room(screenConfig.fallbackRoom);
         });
-    if (fallback && !review)
+    if (fallback && !review && view.room !== screenConfig.fallbackRoom)
       warn(view.room + ' unavailable; using ' + screenConfig.fallbackRoom);
     const lying =
       key === 'sleep' || (key === 'bathroom' && bath === 'changing');
-    const standing = fallback && !review && !legacy && key === 'home';
+    const standing = !review && !legacy && key === 'home';
     if (standing && !loaded.root.getObjectByName(view.anchor)) {
       const floor = new Object3D();
       floor.name = view.anchor;
@@ -181,19 +211,22 @@ export async function createRoomManager(
       mode = bath;
       camera = node instanceof PerspectiveCamera ? node : loaded.camera;
       const bouncer = loaded.root.getObjectByName('bouncer');
-      if (fallback && bouncer) bouncer.visible = !standing;
+      if (bouncer) bouncer.visible = !fallback || !standing;
       const surface = anchor ?? loaded.anchor;
       surface.add(baby.scene);
-      baby.scene.position.fromArray(placement.offset);
+
       const authoredLie =
         fallback && lying && clip !== screenConfig.fallbackClip;
-      const [x, y, z] = authoredLie ? view.rotation : placement.rotation;
-      const missingLie =
-        !fallback && lying && clip === screenConfig.fallbackClip;
-      const pitch = missingLie ? x + screenConfig.lying.rotation[0] : x;
-      if (authoredLie) baby.scene.position.fromArray(view.offset);
+      const transform =
+        !fallback && !legacy && clip === screenConfig.fallbackClip
+          ? screenConfig.fallbackPose[view.clip]
+          : authoredLie
+            ? view
+            : placement;
+      baby.scene.position.fromArray(transform.offset);
+      const [x, y, z] = transform.rotation;
       baby.scene.rotation.set(
-        MathUtils.degToRad(pitch),
+        MathUtils.degToRad(x),
         MathUtils.degToRad(y),
         MathUtils.degToRad(z),
       );
@@ -212,7 +245,7 @@ export async function createRoomManager(
             ? loaded.root.getObjectByName(lying ? 'bassinet' : 'bouncer')
             : undefined;
         shadow = createContactShadow(
-          baby.scene,
+          lying && !fallback ? surface : baby.scene,
           surface,
           furniture
             ? {

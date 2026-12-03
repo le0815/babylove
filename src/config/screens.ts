@@ -9,13 +9,13 @@ const base = {
   anchor: 'anchor_baby',
   offset: origin as readonly [number, number, number],
   rotation: origin as readonly [number, number, number],
-  scale: 1,
+  scale: CHARACTER.tripo.seatScale,
   lighting: 'day',
 } as const;
 export const screens = {
   home: {
     ...base,
-    room: 'room_home',
+    room: 'room_bedroom',
     camera: 'cam_stand',
     anchor: 'anchor_stand',
     clip: 'stand_idle',
@@ -39,6 +39,7 @@ export const screens = {
   sleep: {
     ...base,
     room: 'room_sleep',
+    anchor: 'anchor_bed',
     clip: 'sleep_idle',
     lighting: 'night',
     stat: 'energy',
@@ -50,7 +51,7 @@ export const changingView = {
   camera: 'cam_changing',
   anchor: 'anchor_changing',
   clip: 'lie_idle',
-};
+} as const;
 const rig = CHARACTER.tripo;
 export const screenConfig = {
   seatShadow: { radiusX: 0.13, radiusZ: 0.17, offsetZ: 0.03, opacity: 0.42 },
@@ -60,6 +61,15 @@ export const screenConfig = {
   closedEyes: 'boy_v1_tex_eyes_closed',
   fallbackRoom: 'room_bedroom',
   fallbackClip: 'idle_bounce',
+  water: { color: 0xb8e0ff, opacity: 0.55 },
+  // Anchor-local transforms for idle_bounce only. ART's pose clips use the anchor origin.
+  fallbackPose: {
+    stand_idle: { offset: origin, rotation: origin },
+    highchair_idle: { offset: [0, -0.032, -0.025], rotation: [-5, 0, 0] },
+    tub_idle: { offset: [0, -0.032, -0.035], rotation: [-8, 0, 0] },
+    lie_idle: { offset: [0, 0.127, 0.215], rotation: [-90, 0, 0] },
+    sleep_idle: { offset: [0, 0.127, 0.215], rotation: [-90, 0, 0] },
+  },
   bedroomFloorY: 0.014,
   seated: {
     camera: 'cam_main',

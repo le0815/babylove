@@ -122,7 +122,7 @@ export function applyBakedMaterials(
 export function createLighting(
   scene: Scene,
   shade: Object3D | undefined,
-  updateMaterials: (daylight: number) => void,
+  updateMaterials: (daylight: number, lampMix: number) => void,
 ) {
   const {
     day,
@@ -158,14 +158,15 @@ export function createLighting(
   scene.add(sky, key, fill, point);
 
   let lampOn = true;
-  let daylight = 1;
+  let lampMix = 1;
   let litDaylight = 1;
   function update(deltaMs: number) {
-    daylight = MathUtils.clamp(
-      daylight + ((lampOn ? 1 : -1) * deltaMs) / transitionMs,
+    lampMix = MathUtils.clamp(
+      lampMix + ((lampOn ? 1 : -1) * deltaMs) / transitionMs,
       0,
-      litDaylight,
+      1,
     );
+    const daylight = litDaylight * lampMix;
     sky.color.lerpColors(nighttime.sky, daytime.sky, daylight);
     sky.groundColor.lerpColors(nighttime.ground, daytime.ground, daylight);
     key.color.lerpColors(nighttime.key, daytime.key, daylight);
@@ -177,7 +178,7 @@ export function createLighting(
     key.intensity = day.key * brightness;
     point.color.lerpColors(lampBounceColor, lampDayColor, daylight);
     point.intensity = MathUtils.lerp(night.lampBounce, day.lamp, daylight);
-    updateMaterials(daylight);
+    updateMaterials(daylight, lampMix);
   }
   update(0);
   return {
@@ -187,7 +188,7 @@ export function createLighting(
     preset(value: number, on: boolean) {
       litDaylight = value;
       lampOn = on;
-      daylight = on ? value : 0;
+      lampMix = on ? 1 : 0;
       update(0);
     },
     toggle() {

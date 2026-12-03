@@ -151,7 +151,14 @@ export const roomNodes = new Map<
   [
     'bedroom',
     {
-      required: ['hit_lamp', 'anchor_bassinet', 'cam_sleep', 'lamp_shade'],
+      required: [
+        'hit_lamp',
+        'anchor_bassinet',
+        'cam_sleep',
+        'lamp_shade',
+        'cam_stand',
+        'anchor_stand',
+      ],
       later: ['anchor_lamp'],
     },
   ],
@@ -162,12 +169,17 @@ export const roomNodes = new Map<
         'cam_changing',
         'anchor_changing',
         'anchor_shower',
+        'shower_head',
+        'tub_water',
         'hit_shower',
       ],
     },
   ],
-  ['kitchen', { required: ['hit_fridge'] }],
-  ['sleep', { required: ['hit_lamp'] }],
+  ['kitchen', { required: ['hit_fridge', 'anchor_tray'] }],
+  [
+    'sleep',
+    { required: ['hit_lamp', 'anchor_lamp', 'lamp_shade', 'anchor_bed'] },
+  ],
   ['playroom', { required: ['hit_toy_shelf'] }],
   ['medicine', { required: ['hit_medicine_cabinet'] }],
 ]);
