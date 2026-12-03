@@ -1,0 +1,16 @@
+Asset: Bottles
+Tác giả: MiniPoly
+Trang nguồn: https://poly.pizza/bundle/Bottles-JmoVmcI8vY
+Giấy phép: CC0 1.0 Universal (Public Domain) — https://creativecommons.org/publicdomain/zero/1.0/
+Ngày tải: 2026-12-03
+URL tải: https://poly.pizza/api/list/JmoVmcI8vY/download/glb
+
+File → key:
+- baby-bottle.glb → milk_bottle
+  Trang mẫu: https://poly.pizza/m/JfV0hnRyAt
+- hand-wash-bottle.glb → baby_soap
+  Trang mẫu: https://poly.pizza/m/d4b5btUs1F
+- old-bottle.glb → fever_syrup (mẫu thay thế)
+  Trang mẫu: https://poly.pizza/m/NxbygmpVwR
+
+Tải ZIP GLTF của bộ một lần. Giải nén ba GLB được dùng và đổi tên file.

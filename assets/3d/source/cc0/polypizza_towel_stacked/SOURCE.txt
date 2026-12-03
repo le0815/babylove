@@ -1,0 +1,9 @@
+Asset: Towel Stacked
+Tác giả: Isa Lousberg
+Trang nguồn: https://poly.pizza/m/PqH2r2lqfc
+Giấy phép: CC0 1.0 Universal (Public Domain) — https://creativecommons.org/publicdomain/zero/1.0/
+Ngày tải: 2026-12-03
+URL tải: https://static.poly.pizza/b6b80ef5-4809-445b-886c-8d39f4ac0fd9.glb
+
+File → key:
+- towel-stacked.glb → warm_blanket (mẫu thay thế)
