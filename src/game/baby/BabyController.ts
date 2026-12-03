@@ -239,9 +239,7 @@ export class BabyController {
         screens.sleep.asleepClip,
       ].some((pose) => pose === name);
     this.useRestLegs = restLegs;
-    const clip = this.clips.get(name);
-    if (clip) this.tripoClips?.setBase(clip);
-    this.setAsleep(asleep, now, true);
+    this.resetPose(asleep, now, this.clips.get(name));
   }
 
   setLampClip(name: string, asleep: boolean, now: number) {
@@ -258,14 +256,19 @@ export class BabyController {
     } else this.setAsleep(asleep, now);
   }
 
-  setAsleep(asleep: boolean, now: number, reset = false) {
-    if (!reset && this.asleep === asleep) return;
+  setAsleep(asleep: boolean, now: number) {
+    if (this.asleep !== asleep) this.resetPose(asleep, now);
+  }
+
+  private resetPose(asleep: boolean, now: number, clip?: AnimationClip) {
     this.asleep = asleep;
     for (const { bone, rotation, scale } of this.bones.values()) {
       bone.quaternion.copy(rotation);
       bone.scale.copy(scale);
     }
-    this.tripoClips?.stop();
+    // Let the old action restore its bindings before sampling the new clip.
+    if (clip && this.tripoClips) this.tripoClips.setBase(clip);
+    else this.tripoClips?.stop();
     this.mixer.uncacheRoot(this.mixer.getRoot());
     this.fading.clear();
     this.action = this.clipState = this.state = null;

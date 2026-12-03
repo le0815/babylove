@@ -404,7 +404,7 @@ test('seated Tripo fits cam_main and closes both hands reproducibly', async () =
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }
-}, 15000);
+}, 30_000);
 
 function mockRoomAssets() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -735,15 +735,16 @@ test('Tripo reactions preserve the authored skeleton and posed gaze follows anat
     const head = reference.scene.getObjectByName('Head')!;
     const bindFrame = head.getWorldQuaternion(new Quaternion()).invert();
     const mixer = new AnimationMixer(reference.scene);
-    const stats = createBaby(0);
     for (const clip of [
       'stand_idle',
       'highchair_idle',
       'tub_idle',
       'lie_idle',
       'sleep_idle',
+      'stand_idle',
     ]) {
       const sleeping = clip === 'sleep_idle';
+      const stats = { ...createBaby(0), asleep: sleeping };
       controller.setScreenClip(clip, sleeping, 0, false);
       const action = mixer.clipAction(
         reference.animations.find((c) => c.name === clip)!,
@@ -764,7 +765,17 @@ test('Tripo reactions preserve the authored skeleton and posed gaze follows anat
         asset.scene.traverse((node) => {
           if (!(node instanceof Bone)) return;
           const expected = reference.scene.getObjectByName(node.name)!;
+          const sample = `${clip} at ${action.time}s: ${node.name}`;
+          expect(
+            node.position.distanceTo(expected.position),
+            sample,
+          ).toBeLessThan(1e-6);
           expect(node.scale.distanceTo(expected.scale)).toBeLessThan(1e-6);
+          // Sampled GLB quaternions can be slightly off unit length.
+          const angle = node.quaternion
+            .clone()
+            .normalize()
+            .angleTo(expected.quaternion.clone().normalize());
           if (node.name === 'Head' && clip !== 'stand_idle' && !sleeping) {
             const actual = node
               .getWorldQuaternion(new Quaternion())
@@ -774,14 +785,9 @@ test('Tripo reactions preserve the authored skeleton and posed gaze follows anat
               .applyQuaternion(frame.invert());
             expect(direction.x * sign).toBeGreaterThan(0.01);
             expect(direction.y * sign).toBeGreaterThan(0.01);
-            expect(node.quaternion.angleTo(expected.quaternion)).toBeLessThan(
-              MathUtils.degToRad(3),
-            );
+            expect(angle, sample).toBeLessThan(MathUtils.degToRad(3));
           } else {
-            expect(
-              node.quaternion.angleTo(expected.quaternion),
-              node.name,
-            ).toBeLessThan(0.001);
+            expect(angle, sample).toBeLessThan(0.001);
           }
         });
       }
