@@ -13,6 +13,7 @@ export const RENDER = {
   exposure: 1,
   coreTickIntervalMs: 1000,
   materials: {
+    tripo: { saturation: 0.68, brightness: 1.12 },
     character: {
       roughness: 0.82,
       wrap: 0.38,

@@ -17,7 +17,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { tripoRig } from '../../config/rigTripo';
 import { TripoClips, type TripoGesture } from './TripoClips';
 import { tripoContract } from '../../config/assets';
-import { attachTripoFinger, prepareTripoPose } from './TripoPose';
+import { attachTripoFingers, prepareTripoPose } from './TripoPose';
 import { CHARACTER } from '../../config/character';
 import { derive, type BabyState } from '../../core/babyState';
 import {
@@ -169,8 +169,7 @@ export class BabyController {
           const joint = this.bones.get(role + '_' + side)!.bone;
           this.legRest.set(joint, joint.quaternion.clone());
         }
-      for (const side of sides)
-        attachTripoFinger(this.bones.get('hand_' + side)!.bone, side);
+      attachTripoFingers(asset.scene);
       if (tripoContract.clips.some((key) => !this.clips.has(key)))
         this.tripo = prepareTripoPose((role) => this.bones.get(role)!.bone);
     }

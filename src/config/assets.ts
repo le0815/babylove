@@ -3,6 +3,7 @@ export const tripoContract = {
   key: 'char_baby_boy_newborn_tripo_v1',
   clips: ['idle_bounce', 'wave_arms', 'grasp'],
   bones: Object.values(tripoRig),
+  grips: { L: 'hand_L_grip', R: 'hand_R_grip' },
   triangles: 30_000,
 };
 // Names and model budgets from ART_3D §§3–6, 8, 10. Blockout scope from TASKS.md A3.0.

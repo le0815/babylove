@@ -4,6 +4,7 @@ import {
   babyBones,
   babyClips,
   babyMorphs,
+  tripoContract,
 } from '../../src/config/assets';
 import { checkAsset, type AssetSummary } from '../../src/core/assetCheck';
 
@@ -51,6 +52,21 @@ test('validates newborn names and budgets, including individual hit zones', () =
     'body vertices: 65536 exceeds 65535',
   ]);
 });
+
+test.each(['hand_L_grip', 'hand_R_grip'])(
+  'requires the Tripo empty %s',
+  (missing) => {
+    const issues = checkAsset(tripoContract.key + '.glb', {
+      ...empty,
+      bones: tripoContract.bones,
+      clips: tripoContract.clips,
+      nodes: Object.values(tripoContract.grips).filter(
+        (name) => name !== missing,
+      ),
+    });
+    expect(issues).toEqual(['Missing nodes: ' + missing]);
+  },
+);
 
 test('checks room-specific nodes', () => {
   expect(

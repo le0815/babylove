@@ -49,7 +49,11 @@ export function checkAsset(fileName: string, summary: AssetSummary): string[] {
     if (actual > limit) issues.push(`${label}: ${actual} exceeds ${limit}`);
   }
 
-  if (!tripo) requireNames('nodes', assetNodes[type].required, summary.nodes);
+  requireNames(
+    'nodes',
+    tripo ? Object.values(tripoContract.grips) : assetNodes[type].required,
+    summary.nodes,
+  );
   if (type === 'room') {
     const room = fileName.slice('room_'.length, -'.glb'.length);
     requireNames(

@@ -20,9 +20,12 @@ const { skinScatter } = character;
 type Profile =
   keyof Pick<typeof RENDER.materials, 'character' | 'room'> | 'eye';
 
-export function createSoftMaterials(renderer: WebGLRenderer) {
+export function createSoftMaterials(
+  renderer: WebGLRenderer,
+  characterColor = { saturation: 1, brightness: 1 },
+) {
   const accents = { value: RENDER.lighting.day.accents as number };
-  const saturation = { value: 1 };
+  const saturation = { value: characterColor.saturation };
   const eyes = new Set<MeshStandardMaterial>();
   let eyeEnvironment: WebGLRenderTarget | undefined;
 
@@ -79,6 +82,7 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
         softRimStrength: { value: style.rimStrength },
         softAccents: accents,
         softSaturation: saturation,
+        softBrightness: { value: characterColor.brightness },
         catchlightColor: { value: new Color(eye.catchlightColor) },
         catchlightDirection: {
           value: new Vector3(...eye.catchlightDirection).normalize(),
@@ -127,11 +131,11 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
       );
       if (isCharacter) {
         shader.fragmentShader =
-          `uniform float softSaturation;\n${shader.fragmentShader}`.replace(
+          `uniform float softSaturation, softBrightness;\n${shader.fragmentShader}`.replace(
             '#include <color_fragment>',
             `#include <color_fragment>
              float surfaceLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-             diffuseColor.rgb = mix(vec3(surfaceLuma), diffuseColor.rgb, softSaturation);`,
+             diffuseColor.rgb = mix(vec3(surfaceLuma), diffuseColor.rgb, softSaturation) * softBrightness;`,
           );
       }
 
@@ -223,8 +227,9 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
     },
     update(daylight: number) {
       saturation.value =
-        RENDER.lighting.night.characterSaturation +
-        (1 - RENDER.lighting.night.characterSaturation) * daylight;
+        characterColor.saturation *
+        (RENDER.lighting.night.characterSaturation +
+          (1 - RENDER.lighting.night.characterSaturation) * daylight);
       accents.value =
         RENDER.lighting.night.accents +
         (RENDER.lighting.day.accents - RENDER.lighting.night.accents) *

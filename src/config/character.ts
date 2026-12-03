@@ -21,19 +21,14 @@ export const CHARACTER = {
     closedFrame: 9,
     releaseFrame: 22,
     lastFrame: 30,
-    // In Hand bind space, fitted across the four knuckles to the palm skin.
-    palm: {
-      L: {
-        center: [0.020663, 0.022175, -0.002363],
-        axis: [-0.161387, 0.045332, -0.985849],
-      },
-      R: {
-        center: [-0.009346, 0.020182, 0.01372],
-        axis: [-0.796843, 0.040779, -0.602808],
-      },
+    playerFinger: {
+      diameter: 0.016,
+      tipReach: 0.032, // -Y from the grip, ~10 mm past the seated pinky.
+      wristReach: 0.14, // +Y from the grip towards the player's wrist.
+      capSegments: 4,
+      radialSegments: 16,
+      color: 0xf3cbb5,
     },
-    radius: 0.008,
-    length: 0.067,
     seatOffset: -0.0322,
     seatPitch: -10,
     seatDepth: -0.05,

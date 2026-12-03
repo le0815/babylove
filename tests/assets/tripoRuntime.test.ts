@@ -2,6 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, vi } from 'vitest';
 import {
   AnimationMixer,
+  CapsuleGeometry,
+  MathUtils,
+  MeshStandardMaterial,
+  Mesh,
   Vector2,
   Vector3,
   SkinnedMesh,
@@ -22,6 +26,46 @@ vi.mock('../../src/game/fx/Particles', () => ({
     mesh = new Object3D();
   },
 }));
+
+function checkWorldGrip(root: Object3D, side: string) {
+  const grip = root.getObjectByName(`hand_${side}_grip`)!;
+  const prop = root.getObjectByName('player_finger_' + side) as Mesh;
+  expect(grip.parent?.name).toBe(side + '_Hand');
+  expect(grip.type).toBe('Object3D');
+  expect(prop.parent).toBe(grip);
+  expect(prop.geometry).toBeInstanceOf(CapsuleGeometry);
+
+  prop.geometry.computeBoundingBox();
+  const { min, max } = prop.geometry.boundingBox!;
+  const world = (x: number, y: number, z: number) =>
+    prop.localToWorld(new Vector3(x, y, z));
+  const tip = world(0, min.y, 0);
+  const wrist = world(0, max.y, 0);
+  const center = grip.getWorldPosition(new Vector3());
+  const axis = wrist.clone().sub(tip);
+  const gripAxis = new Vector3(0, 1, 0).transformDirection(grip.matrixWorld);
+  expect(MathUtils.radToDeg(axis.angleTo(gripAxis))).toBeLessThan(1e-5);
+  expect(tip.clone().sub(center).dot(gripAxis)).toBeCloseTo(-0.032, 7);
+  expect(wrist.clone().sub(center).dot(gripAxis)).toBeCloseTo(0.14, 7);
+
+  // Intersect the actual capsule surface in the plane through the empty.
+  for (const radial of [new Vector3(1, 0, 0), new Vector3(0, 0, 1)]) {
+    radial.transformDirection(prop.matrixWorld);
+    expect(radial.dot(gripAxis)).toBeCloseTo(0, 7);
+    const surface = (sign: number) => {
+      const ray = new Raycaster(
+        center.clone().addScaledVector(radial, sign),
+        radial.clone().multiplyScalar(-sign),
+      );
+      return ray.intersectObject(prop)[0].point;
+    };
+    const a = surface(1),
+      b = surface(-1);
+    expect(a.distanceTo(b)).toBeCloseTo(0.016, 7);
+    expect(a.lerp(b, 0.5).distanceTo(center)).toBeLessThan(1e-8);
+  }
+  return { tip, wrist };
+}
 
 test('seated Tripo fits cam_main and closes both hands reproducibly', async () => {
   vi.stubGlobal('self', globalThis);
@@ -57,27 +101,45 @@ test('seated Tripo fits cam_main and closes both hands reproducibly', async () =
     review.controls.step('hold');
     review.controls.pause(500);
     root.updateMatrixWorld(true);
-    for (const side of ['L', 'R']) {
-      const prop = root.getObjectByName('player_finger_' + side)!;
+    for (const side of ['L', 'R'] as const) {
+      const { tip, wrist } = checkWorldGrip(root, side);
+      const prop = root.getObjectByName('player_finger_' + side) as Mesh;
+      const material = prop.material as MeshStandardMaterial;
+      expect(material.color.getHex()).toBe(0xf3cbb5);
+      expect(material.customProgramCacheKey()).toMatch(/^soft:character:/);
+
+      review.controls.setCamera(`hand_${side}`);
+      const close = review.camera;
+      close.aspect = 9 / 16;
+      close.updateProjectionMatrix();
+      close.updateWorldMatrix(true, false);
+      const tipNdc = tip.clone().project(close);
+      expect(Math.max(Math.abs(tipNdc.x), Math.abs(tipNdc.y))).toBeLessThan(1);
+      const wristNdc = wrist.project(close);
+      expect(
+        Math.max(Math.abs(wristNdc.x), Math.abs(wristNdc.y)),
+      ).toBeGreaterThan(1);
+
       const center = prop.getWorldPosition(new Vector3());
       const axis = new Vector3(0, 1, 0).transformDirection(prop.matrixWorld);
       const inward = new Vector3(
-        ...(side === 'L'
-          ? [0.986869, 0.014144, -0.160904]
-          : [-0.602998, 0.008854, 0.797693]),
-      )
-        .transformDirection(prop.parent!.matrixWorld)
-        .negate();
+        0,
+        0,
+        side === 'L' ? -1 : 1,
+      ).transformDirection(prop.parent!.matrixWorld);
       const centralPalm = new Raycaster(center, inward).intersectObject(
         body,
       )[0];
       expect(centralPalm.distance).toBeLessThan(0.016);
       // The grip crosses the distal palm at the metacarpophalangeal joints.
-      let closest = Infinity;
+      let closest = Infinity,
+        pinkyEdge = Infinity;
       for (let i = 0; i < body.geometry.attributes.position.count; i++) {
         const joint =
           body.skeleton.bones[body.geometry.attributes.skinIndex.getX(i)].name;
+        const isPinky = joint.startsWith(side + '_Pinky');
         if (!(
+          isPinky ||
           joint === side + '_Hand' ||
           (joint.startsWith(side + '_') &&
             /(Index|Mid|Ring|Pinky)1$/.test(joint))
@@ -87,15 +149,23 @@ test('seated Tripo fits cam_main and closes both hands reproducibly', async () =
           .localToWorld(body.getVertexPosition(i, new Vector3()))
           .sub(center);
         const along = rel.dot(axis);
+        if (isPinky) pinkyEdge = Math.min(pinkyEdge, along);
         if (Math.abs(along) < 0.02)
           closest = Math.min(
             closest,
             rel.addScaledVector(axis, -along).length(),
           );
       }
-      expect(closest).toBeGreaterThan(0.0075);
-      expect(closest).toBeLessThan(0.0085);
+      const overhang = pinkyEdge - tip.clone().sub(center).dot(axis);
+      expect(Math.abs(overhang - 0.01)).toBeLessThan(0.001);
+      // At least one palm vertex contacts the 8 mm radius finger.
+      expect(closest).toBeLessThanOrEqual(0.008);
     }
+    // A change of scale above a rotated hand also shears the grip's world basis.
+    const seatedScale = root.scale.clone();
+    root.scale.y *= 0.9;
+    for (const side of ['L', 'R']) checkWorldGrip(root, side);
+    root.scale.copy(seatedScale);
     // Compare the local pose against ART's absolute finger keys at frame 15.
     const reference = await load('char_baby_boy_newborn_tripo_v1');
     const referenceMixer = new AnimationMixer(reference.scene);

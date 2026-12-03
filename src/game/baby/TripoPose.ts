@@ -1,13 +1,16 @@
 import {
   Bone,
-  CylinderGeometry,
+  CapsuleGeometry,
   MathUtils,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
+  type Object3D,
   Quaternion,
   Vector3,
 } from 'three';
 import { CHARACTER } from '../../config/character';
+import { tripoContract } from '../../config/assets';
 import { digits } from '../../config/rigTripo';
 
 const cfg = CHARACTER.tripo;
@@ -30,20 +33,54 @@ function aim(b: Bone, child: Bone, target: Vector3) {
   );
 }
 
-export function attachTripoFinger(hand: Bone, side: 'L' | 'R') {
-  const prop = new Mesh(
-    new CylinderGeometry(cfg.radius, cfg.radius, cfg.length, 16),
-    new MeshStandardMaterial({ color: 0xedb99d }),
-  );
-  prop.name = 'player_finger_' + side;
-  prop.position.fromArray(cfg.palm[side].center);
-  prop.quaternion.setFromUnitVectors(
-    new Vector3(0, 1, 0),
-    new Vector3().fromArray(cfg.palm[side].axis).normalize(),
-  );
-  prop.scale.divide(hand.getWorldScale(new Vector3()));
-  hand.add(prop);
-  prop.visible = false;
+// Keep the exported grip's +Y and centre even when an animated ancestor
+// stretches: rebuild an orthonormal world frame, then express it in grip space.
+class PlayerFinger extends Mesh {
+  private readonly inverseGrip = new Matrix4();
+  private readonly xAxis = new Vector3();
+  private readonly yAxis = new Vector3();
+  private readonly zAxis = new Vector3();
+
+  override updateMatrix() {
+    if (!this.parent) return super.updateMatrix();
+    const grip = this.parent.matrixWorld;
+    this.xAxis.setFromMatrixColumn(grip, 0);
+    this.yAxis.setFromMatrixColumn(grip, 1).normalize();
+    this.zAxis.crossVectors(this.xAxis, this.yAxis).normalize();
+    this.xAxis.crossVectors(this.yAxis, this.zAxis);
+    this.matrix
+      .makeBasis(this.xAxis, this.yAxis, this.zAxis)
+      .copyPosition(grip);
+    this.matrix.premultiply(this.inverseGrip.copy(grip).invert());
+    this.matrixWorldNeedsUpdate = true;
+  }
+}
+
+export function attachTripoFingers(
+  root: Object3D,
+  applyMaterial?: (prop: Mesh) => void,
+) {
+  const { diameter, tipReach, wristReach, capSegments, radialSegments, color } =
+    cfg.playerFinger;
+  for (const side of ['L', 'R'] as const) {
+    const grip = root.getObjectByName(tripoContract.grips[side])!;
+    const name = 'player_finger_' + side;
+    if (grip.getObjectByName(name)) continue;
+    const geometry = new CapsuleGeometry(
+      diameter / 2,
+      tipReach + wristReach - diameter,
+      capSegments,
+      radialSegments,
+    ).translate(0, (wristReach - tipReach) / 2, 0);
+    const prop = new PlayerFinger(
+      geometry,
+      new MeshStandardMaterial({ color }),
+    );
+    prop.name = name;
+    applyMaterial?.(prop);
+    prop.visible = false;
+    grip.add(prop);
+  }
 }
 
 // Bake local rotations once, in the exported rig's anatomical frame. Interpolation

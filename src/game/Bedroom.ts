@@ -21,6 +21,7 @@ import { AssetLoader } from './assets/AssetLoader';
 import { createContactShadow } from './fx/ContactShadow';
 import { Particles } from './fx/Particles';
 import { createSoftMaterials } from './materials';
+import { attachTripoFingers } from './baby/TripoPose';
 
 function registerColliders(root: Object3D) {
   const colliders = new Map<string, Mesh>();
@@ -238,8 +239,15 @@ export async function loadBedroom(
     value: RENDER.materials.room.bakedDayContrast as number,
   };
   const bakedMaterials = applyBakedMaterials(room.scene, shade, roomContrast);
-  const softMaterials = createSoftMaterials(renderer);
+  const softMaterials = createSoftMaterials(
+    renderer,
+    legacy ? undefined : RENDER.materials.tripo,
+  );
   softMaterials.apply(baby.scene, 'character');
+  if (!legacy)
+    attachTripoFingers(baby.scene, (prop) =>
+      softMaterials.apply(prop, 'character'),
+    );
 
   const seatShadow = createContactShadow(baby.scene, seat, {
     mesh: bouncer,
