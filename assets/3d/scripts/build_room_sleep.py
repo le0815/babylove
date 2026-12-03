@@ -19,8 +19,9 @@ Scene contract (ART_3D §8, brief A4.R1):
   lamp_shade   glowing shade of the night lamp on the wall shelf (emissive material), child
                hit_lamp (collider). anchor_lamp = bulb centre (for a game point light).
   window_main  night window glass with moon and stars, unlit.
-Night lighting is baked: COLOR_0 = LIGHT (night, lamp on: warm pool around the lamp and the head end
-of the crib, blue-violet elsewhere); COLOR_1 = LIGHT_OFF (lamp off, moonlight only). The game draws
+Lighting is baked: COLOR_0 = LIGHT ("lamp on": warm evening ceiling light); COLOR_1 = LIGHT_OFF ("lamp
+off": moonlight + the warm pool of the night light, blue-violet, ~40 % of the lamp-on brightness).
+The night light (lamp_shade) keeps glowing in both states. The game draws
 the room unlit as base colour x COLOR_0; for "lamp off" swap to (or blend toward) COLOR_1 instead of
 the bedroom's extra night multiplier, which would darken this room twice.
 """
@@ -41,18 +42,18 @@ VFOV = 38.0
 BACK, FRONT = 1.2, -1.8
 LEFT, RIGHT = -1.8, 1.8
 WALL_H = 2.6
-CRIB = Vector((0.0, BACK - 0.70, 0.0))   # crib footprint centre
-INNER = (0.62, 1.22)                     # inner size (x, y)
+CRIB = Vector((0.0, BACK - 0.62, 0.0))   # crib footprint centre
+INNER = (0.54, 1.0)                      # inner size (x, y): newborn mini crib
 MATTRESS_Z = 0.52                        # top of the mattress
 RAIL_Z = 0.95                            # top of the rails
 LAMP = Vector((0.21, 0.0, 0.0))  # night light in the head corner of the crib (y, z set from the crib)
 WIN = (-0.78, 1.45, 0.62, 0.7)
-CAM_PITCH, CAM_DIST = 78.0, 1.55
+CAM_PITCH, CAM_DIST = 80.0, 1.86
 
 WOOD, WOOD_D = "fff4e0", "e6c79c"
 WALL, WALL_LOW = "c9b6f0", "fbd3dc"
 FLOOR_A, FLOOR_B = "e6c79c", "f3e3cf"
-SHEET, SHEET_DOT = "b8e0ff", "ffffff"
+SHEET, SHEET_DOT = "ffffff", "b8e0ff"
 
 
 def build_shell(mb):
@@ -115,7 +116,7 @@ def build_crib(atlas):
                                  (ix + 0.04, 0.045, 0.04), 0.014, atlas, segs=2, cell=0.2))
     mb = C.MeshBuilder()
     z0, z1 = MATTRESS_Z - 0.14, RAIL_Z - 0.02
-    n_long = 13
+    n_long = 11
     for sx in (-1, 1):
         for k in range(n_long):
             y = cy - iy / 2 + 0.05 + (iy - 0.1) * k / (n_long - 1)
@@ -128,8 +129,8 @@ def build_crib(atlas):
     # sheet dots and little moons on the mattress
     for j in range(7):
         for i in range(4):
-            x = cx - ix / 2 + 0.09 + (ix - 0.18) * i / 3 + (0.04 if j % 2 else -0.04)
-            y = cy - iy / 2 + 0.1 + (iy - 0.2) * j / 6
+            x = cx - ix / 2 + 0.08 + (ix - 0.16) * i / 3 + (0.03 if j % 2 else -0.03)
+            y = cy - iy / 2 + 0.08 + (iy - 0.16) * j / 6
             mb.ellipsoid("dot", SHEET_DOT if (i + j) % 3 else "ffd966", (x, y, MATTRESS_Z + 0.001),
                          (0.018, 0.018, 0.003), segs=10, rings=3)
     slats = mb.build("crib_slats", atlas)
@@ -138,10 +139,13 @@ def build_crib(atlas):
                              atlas, cell=0.06))
     obs.append(K.rounded_box("bumper", "ffb3c7", (cx, cy + iy / 2 - 0.035, MATTRESS_Z + 0.09), (ix - 0.02, 0.05, 0.18),
                              0.024, atlas, cell=0.08))
-    obs.append(K.rounded_box("blanket", "fbd3dc", (cx, cy - iy / 2 + 0.14, MATTRESS_Z + 0.02), (ix - 0.06, 0.16, 0.04),
-                             0.018, atlas, cell=0.08))
-    obs.append(K.rounded_box("blanket_fold", "ffffff", (cx, cy - iy / 2 + 0.21, MATTRESS_Z + 0.042),
-                             (ix - 0.06, 0.03, 0.012), 0.005, atlas, cell=0.1))
+    # thin folded blanket at the foot end, small pillow under the head (anchor_bed + 0.17 m)
+    obs.append(K.rounded_box("blanket", "fbd3dc", (cx, cy - iy / 2 + 0.1, MATTRESS_Z + 0.012), (ix - 0.05, 0.13, 0.024),
+                             0.01, atlas, cell=0.06))
+    obs.append(K.rounded_box("blanket_fold", "ffb3c7", (cx, cy - iy / 2 + 0.163, MATTRESS_Z + 0.026),
+                             (ix - 0.05, 0.022, 0.008), 0.004, atlas, cell=0.1))
+    obs.append(K.rounded_box("pillow", "ffe9f0", (cx, cy + 0.02 + 0.17, MATTRESS_Z + 0.012), (0.22, 0.13, 0.024), 0.011,
+                             atlas, cell=0.05))
     return obs
 
 
@@ -150,15 +154,15 @@ def build_mobile(atlas):
     toys (star, moon, cloud, heart) off to the side of the baby so they never cover the face."""
     cx, cy = CRIB.x, CRIB.y
     ix, iy = INNER
-    px, py = cx - ix / 2 - 0.03, cy + 0.12
-    hx, hy, hz = cx - 0.2, cy + 0.12, 1.2
+    px, py = cx - ix / 2 - 0.03, cy - 0.1
+    hx, hy, hz = cx - 0.175, cy - 0.1, MATTRESS_Z + 0.5
     mb = C.MeshBuilder()
     mb.box("clamp", "ffffff", (px, py, RAIL_Z - 0.01), (0.07, 0.06, 0.08))
     K_pts = [Vector((px, py, RAIL_Z + 0.02)), Vector((px, py, hz - 0.08)), Vector((px + 0.02, py, hz)),
              Vector((hx - 0.05, hy, hz + 0.01)), Vector((hx, hy, hz - 0.02))]
     arm = C.tube("mobile_arm", K_pts, 0.011, "ffffff", segs=8, smooth_pts=4)
     mb.cylinder("hub", "ffd966", (hx, hy, hz - 0.04), 0.025, 0.04, segs=14)
-    ring_r = 0.075
+    ring_r = 0.055
     mb.torus("ring", "ffffff", (hx, hy, hz - 0.07), ring_r, 0.005, segs=32, tsegs=6)
     toys = (("star", "ffd966"), ("moon", "fff4e0"), ("cloud", "ffffff"), ("heart", "ff8faf"))
     for k, (kind, col) in enumerate(toys):
@@ -187,6 +191,30 @@ def build_mobile(atlas):
     return [toys_ob, arm]
 
 
+def shape_night(ob, target):
+    """Scale LIGHT_OFF so its mean luminance is 'target' x that of LIGHT, then push it toward
+    blue-violet except where the night light's warm pool is (warm, saturated samples)."""
+    import numpy as np
+    ca = ob.data.color_attributes
+    n = len(ob.data.vertices)
+    on, off = np.zeros(n * 4), np.zeros(n * 4)
+    ca["LIGHT"].data.foreach_get("color", on)
+    ca["LIGHT_OFF"].data.foreach_get("color", off)
+    on, off = on.reshape(n, 4), off.reshape(n, 4)
+    W3 = np.array([0.2126, 0.7152, 0.0722])
+    warm = np.clip((off[:, 0] - off[:, 2]) / np.maximum(off[:, :3].max(1), 1e-4) * 2.0, 0, 1)
+    blue = np.array([0.62, 0.62, 1.0])
+    rgb = off[:, :3] * (blue[None, :] * (1 - warm[:, None]) + warm[:, None])
+    base = np.full(n, 0.0)
+    for _ in range(2):  # two passes: scale, clip, rescale
+        k = target * (on[:, :3] @ W3).mean() / max((rgb @ W3).mean(), 1e-6)
+        rgb = np.clip(rgb * k, 0, 1)
+    off[:, :3] = rgb
+    off[:, 3] = 1
+    ca["LIGHT_OFF"].data.foreach_set("color", off.ravel())
+    return float((rgb @ W3).mean() / (on[:, :3] @ W3).mean())
+
+
 def main():
     paths, previews = C.parse_args()
     sc = C.reset_scene()
@@ -200,7 +228,10 @@ def main():
     shell = mb.build("shell", atlas)
     crib = build_crib(atlas)
     mobile = build_mobile(atlas)
-    lx, ly, lz = CRIB.x + LAMP.x, CRIB.y + INNER[1] / 2 - 0.25, MATTRESS_Z
+    mobile_pts = [p for p in (mobile[0].matrix_world @ v.co for v in mobile[0].data.vertices)
+                  if p.x > CRIB.x - INNER[0] / 2 + 0.02][::5]  # ring + toys (not the rail clamp)
+    arm_pts = [mobile[1].matrix_world @ v.co for v in mobile[1].data.vertices][::5]
+    lx, ly, lz = CRIB.x + 0.17, CRIB.y + INNER[1] / 2 - 0.13, MATTRESS_Z
     nl = C.MeshBuilder()  # soft silicone night light: white base, glowing dome (lamp_shade)
     nl.cylinder("nightlight_base", "ffffff", (lx, ly, lz + 0.012), 0.068, 0.024, segs=24, radius_top=0.062)
     nl.ellipsoid("nightlight_ear_l", "ffffff", (lx - 0.045, ly, lz + 0.1), (0.018, 0.014, 0.022), segs=10, rings=6)
@@ -256,16 +287,22 @@ def main():
     lit = [static]
     wx, wz, ww, wh = WIN
     moon = ("area", "bake_moon", (wx, BACK - 0.1, wz), (wx + 0.8, 0.0, 0.2), (ww, wh), 45, (0.62, 0.7, 1.0))
-    on = [moon, ("point", "bake_lamp", sh_c + Vector((0, -0.01, 0.0)), 6.0, (1.0, 0.72, 0.42), 0.04),
-          ("area", "bake_fill", (0.0, -1.2, 2.2), (0.0, 0.5, 0.4), (2.0, 1.4), 25, (0.6, 0.62, 1.0))]
-    off = [moon, ("area", "bake_fill", (0.0, -1.2, 2.2), (0.0, 0.5, 0.4), (2.0, 1.4), 25, (0.6, 0.62, 1.0))]
-    night = ((0.42, 0.45, 0.8), 0.18)
-    ref, lmin, lmax = K.bake_light(lit, [window], on, world=night, layer="LIGHT", floor=0.42, tint_keep=0.9,
-                                   gamma=0.9, grade=(0.8, 0.82, 1.0), ref_pct=96, unlit_value=(0.78, 0.8, 1.0))
-    ref2, _, _ = K.bake_light(lit, [window], off, world=night, layer="LIGHT_OFF", floor=0.3, tint_keep=0.9,
-                              gamma=0.9, grade=(0.45, 0.5, 0.85), ref_pct=96, unlit_value=(0.7, 0.72, 0.95))
+    nl_light = ("point", "bake_nightlight", sh_c + Vector((0, -0.02, 0.1)), 4.0, (1.0, 0.68, 0.38), 0.04)
+    # lamp on: warm ceiling light (evening), soft, like the other rooms
+    on = [("area", "bake_ceiling", (0.0, 0.3, WALL_H - 0.05), (0.0, 0.3, 0.0), (2.2, 2.2), 300, (1.0, 0.9, 0.8)),
+          ("area", "bake_front", (0.0, -1.4, 1.8), (0.0, 0.5, 0.5), (2.0, 1.4), 120, (0.95, 0.92, 1.0)), moon,
+          nl_light]
+    ref, lmin, lmax = K.bake_light(lit, [window], on, world=((0.9, 0.86, 0.95), 0.4), layer="LIGHT", floor=0.55,
+                                   tint_keep=0.55, gamma=0.85, grade=(1.0, 0.97, 0.97), ref_pct=92,
+                                   unlit_value=(0.85, 0.87, 1.0))
+    # lamp off: moonlight + the warm pool of the night light only, blue-violet, ~40 % as bright
+    off = [moon, nl_light]
+    ref2, _, _ = K.bake_light(lit, [window], off, world=((0.42, 0.42, 0.9), 0.12), layer="LIGHT_OFF", floor=0.3,
+                              tint_keep=0.95, gamma=0.6, grade=(1.0, 1.0, 1.0), ref_pct=97,
+                              unlit_value=(0.55, 0.57, 0.85))
+    off_ratio = shape_night(static, 0.40)
     for ob in (shade,):
-        for layer, v in (("LIGHT", 1.0), ("LIGHT_OFF", 0.45)):
+        for layer, v in (("LIGHT", 1.0), ("LIGHT_OFF", 1.0)):
             a = ob.data.color_attributes.new(layer, "FLOAT_COLOR", "POINT")
             a.data.foreach_set("color", [c for _ in range(len(ob.data.vertices)) for c in (v, v, v, 1.0)])
 
@@ -279,6 +316,20 @@ def main():
         ("feet_end (-0.25 m)", bed_pt + Vector((0, -0.25, 0))), ("lamp_shade", sh_c),
         ("window_main", window.location))}
     lying = frame["feet_end (-0.25 m)"][1] - frame["head_end (+0.25 m)"][1]
+    ox, oy = INNER[0] / 2 + 0.055, INNER[1] / 2 + 0.055
+    corners = [K.view(sc, cam, Vector((CRIB.x + sx * ox, CRIB.y + sy * oy, z))) for sx in (-1, 1) for sy in (-1, 1)
+               for z in (MATTRESS_Z, RAIL_Z)]
+    crib_frame = "x %.2f..%.2f, y %.2f..%.2f" % (min(c[0] for c in corners), max(c[0] for c in corners),
+                                                 min(c[1] for c in corners), max(c[1] for c in corners))
+    mob = bpy.data.objects["room_static"]
+    mob_pts = [K.view(sc, cam, Vector(p)) for p in mobile_pts]
+    mob_box = (min(p[0] for p in mob_pts), max(p[0] for p in mob_pts), min(p[1] for p in mob_pts),
+               max(p[1] for p in mob_pts))
+    print("MOBILE frame box", [round(v, 3) for v in mob_box])
+    ap = [K.view(sc, cam, Vector(p)) for p in arm_pts]
+    print("MOBILE arm box", [round(v, 3) for v in (min(p[0] for p in ap), max(p[0] for p in ap), min(p[1] for p in ap), max(p[1] for p in ap))])
+    print("CRIB frame", crib_frame)
+    assert mob_box[0] > 0.02 and mob_box[2] > 0.08, ("mobile cut by the frame", mob_box)
     hit_targets = [("anchor_bed", bed_pt, 0.001), ("hit_lamp", sh_c, 0.002), ("lamp_shade", sh_c, 0.005)]
 
     blend = os.path.join(paths["src"], NAME + ".blend")
@@ -297,6 +348,7 @@ def main():
         ("framing (x, y top)", {k: tuple(round(v, 3) for v in xy) for k, xy in frame.items()}),
         ("lying baby (0.5 m)", "%.0f %% of the frame height" % (lying * 100)),
         ("bake", "on ref %.3f (raw %.3f..%.3f), off ref %.3f" % (ref, lmin, lmax, ref2)),
+        ("lamp off / on brightness", "%.2f" % off_ratio), ("crib in frame", crib_frame),
         ("glb bytes", g["bytes"]), ("glb triangles", g["tris"]), ("glb materials", g["materials"]),
         ("glb colour attrs", g["color_layers"]), ("glb extensions", g["extensions"]),
     ])
@@ -317,7 +369,7 @@ def main():
         if shade_mat:
             for nd in shade_mat.node_tree.nodes:
                 if nd.type == "EMISSION":
-                    nd.inputs["Strength"].default_value = 0.35
+                    nd.inputs["Strength"].default_value = 1.0
         C.render_still(sc, cam, os.path.join(out, "room_sleep_cam_main_lamp_off.png"), 720, 1280, samples=16)
     C.report(NAME + " glb anchor check", C.check_glb_points(glb, hit_targets))
 

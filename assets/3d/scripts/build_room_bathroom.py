@@ -54,7 +54,7 @@ CHG_DIMS = (0.82, 0.70, 0.84)
 PAD_T = 0.07
 WIN = (-1.45, 1.62, 0.5, 0.42)   # window centre x, centre z, width, height
 SHOWER = Vector((0.17, BACK - 0.05, 1.02))   # shower holder on the wall
-CAM_PITCH, CAM_DIST = 15.0, 1.12
+CAM_PITCH, CAM_DIST = 17.0, 1.26
 CHG_PITCH, CHG_DIST = 65.0, 1.45
 
 TILE_A, TILE_B = "ffffff", "b8e0ff"
@@ -243,7 +243,7 @@ def main():
     a_sh.parent = head
     a_baby = K.empty("anchor_baby", tub_floor)
     a_chg = K.empty("anchor_changing", chg_anchor, head_dir="+Y blender / -Z gltf")
-    aim = tub_floor + Vector((0, 0.0, 0.24))
+    aim = tub_floor + Vector((0, 0.0, 0.20))
     cam = K.camera("cam_main", aim, CAM_PITCH, CAM_DIST, VFOV)
     c_aim = chg_anchor + Vector((0, -0.05, 0.05))
     cam_chg = K.camera("cam_changing", c_aim, CHG_PITCH, CHG_DIST, VFOV)
@@ -267,6 +267,7 @@ def main():
            "shower_head", "tub_water", "window_main", "room_static")
     frame = {n: K.view(sc, cam, p) for n, p in (
         ("anchor_baby", a_baby.location), ("baby_head_top", a_baby.location + Vector((0, 0, 0.36))),
+        ("face", a_baby.location + Vector((0, -0.1, 0.26))),
         ("shower_head", head.matrix_world.translation), ("window_main", window.location))}
     frame_c = {n: K.view(sc, cam_chg, p) for n, p in (
         ("anchor_changing", a_chg.location), ("head_end", a_chg.location + Vector((0, 0.25, 0.0))),
