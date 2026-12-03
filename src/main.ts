@@ -1,3 +1,10 @@
+import { newGame } from './core/newGame';
+import { startAutosave } from './core/autosave';
+import { useItem } from './core/care';
+import { ITEMS, type ItemKey } from './config/items';
+import { careGestures, type TrayKey } from './config/itemTray';
+import { renderItemIcons } from './game/ItemModels';
+import { createItemTray } from './ui/ItemTray';
 import './style.css';
 import { Vector3, type WebGLRenderer } from 'three';
 import { CHARACTER } from './config/character';
@@ -9,7 +16,7 @@ import {
   zoneOf,
   type Reaction,
 } from './core/animState';
-import { createBaby, tick } from './core/babyState';
+import { tick, type StatKey } from './core/babyState';
 import { interaction, rewardTouch } from './core/interaction';
 import type { ReactionPath } from './game/baby/characterEvents';
 import {
@@ -24,7 +31,7 @@ import {
   keyDirection,
   swipeDirection,
 } from './core/screens';
-import { load } from './core/save';
+import { load, save } from './core/save';
 import { screenConfig, type ScreenKey, type BathMode } from './config/screens';
 import { createScreenNav } from './ui/ScreenNav';
 import { InputRouter, type RoutedGesture } from './game/InputRouter';
@@ -41,6 +48,7 @@ declare global {
       readonly screen: ScreenKey | null;
       go(key: ScreenKey): Promise<void>;
       bathMode(mode: BathMode): Promise<void>;
+      grant(key: ItemKey, n: number): void;
       setLamp(on: boolean): void;
       readonly review?: ReviewControls;
       readonly rendererInfo: WebGLRenderer['info'];
@@ -81,8 +89,11 @@ let active:
       reactionFx: ReactionFx;
     }
   | undefined;
-let babyState =
-  load(localStorage, Date.now())?.data.baby ?? createBaby(Date.now());
+const startedAt = Date.now();
+let data =
+  load(localStorage, startedAt)?.data ??
+  newGame('boy', t('defaultName'), startedAt);
+const persist = () => save(localStorage, data, Date.now());
 const gazeOrigin = new Vector3();
 const gazePoint = new Vector3();
 let lastGesture: RoutedGesture | null = null;
@@ -118,6 +129,15 @@ if (import.meta.env.DEV) {
     async bathMode(mode) {
       if (mode === 'tub' || mode === 'changing')
         await active?.navigate('bathroom', mode);
+    },
+    grant(key, n) {
+      if (!Object.hasOwn(ITEMS, key) || !Number.isSafeInteger(n) || n <= 0)
+        return;
+      if (ITEMS[key].kind === 'consumable')
+        data.inventory.counts[key] = (data.inventory.counts[key] ?? 0) + n;
+      else data.inventory.owned[key] = true;
+      persist();
+      active?.refresh();
     },
     setLamp(on) {
       active?.setLamp(on);
@@ -196,7 +216,7 @@ void createRoomManager(renderer, maxParticles, legacy)
     const apply = await rooms.resolve(initial, 'tub', reviewing);
     const { clip, restLegs } = apply();
     const baby = new BabyController(rooms.baby, performance.now());
-    babyState = { ...babyState, asleep: rooms.asleep };
+    data.baby = { ...data.baby, asleep: rooms.asleep };
     baby.setScreenClip(clip, rooms.asleep, performance.now(), restLegs);
     if (reviewing)
       review = createTripoReview(
@@ -258,7 +278,7 @@ void createRoomManager(renderer, maxParticles, legacy)
             const { clip, restLegs } = apply();
             for (const collider of rooms.roomColliders.values())
               input.registerTarget(collider);
-            babyState = { ...babyState, asleep: rooms.asleep };
+            data.baby = { ...data.baby, asleep: rooms.asleep };
             baby.setScreenClip(clip, rooms.asleep, performance.now(), restLegs);
             touches = emptyTouches;
             setCamera(rooms.camera);
@@ -280,7 +300,7 @@ void createRoomManager(renderer, maxParticles, legacy)
       if (rooms.screen !== 'sleep' || rooms.lighting.lampOn === on) return;
       const clip = rooms.toggleLamp();
       if (!clip) return;
-      babyState = { ...babyState, asleep: rooms.asleep };
+      data.baby = { ...data.baby, asleep: rooms.asleep };
       baby.setLampClip(clip, rooms.asleep, performance.now());
       touches = emptyTouches;
       refresh();
@@ -294,8 +314,61 @@ void createRoomManager(renderer, maxParticles, legacy)
           (mode) => navigate('bathroom', mode),
           toggleLamp,
         );
+    function targetPoint(key: TrayKey) {
+      const body =
+        key === 'diaper_s' || key === 'baby_soap' || key === 'wet_wipe';
+      const node =
+        rooms.baby.scene.getObjectByName(body ? 'hit_belly' : 'mouth') ??
+        rooms.babyColliders.get('hit_head')!;
+      const point = node.getWorldPosition(new Vector3()).project(rooms.camera);
+      const bounds = canvas!.getBoundingClientRect();
+      return {
+        x: bounds.left + ((point.x + 1) * bounds.width) / 2,
+        y: bounds.top + ((1 - point.y) * bounds.height) / 2,
+      };
+    }
+    const tray = reviewing
+      ? undefined
+      : createItemTray(
+          ui,
+          renderItemIcons(renderer, rooms.itemModels),
+          (p) => rooms.babyColliders.has(input.targetAt(p.x, p.y) ?? ''),
+          (key) => {
+            const before = data.baby;
+            const outcome = useItem(data, key, Date.now());
+            const { result } = outcome;
+            data = outcome.save;
+            let message: string;
+            if (result === 'ok') {
+              persist();
+              baby.react(
+                rooms.asleep ? 'sleep_stir' : careGestures[key],
+                performance.now(),
+              );
+              const gains = (
+                Object.keys(ITEMS[key].effects) as StatKey[]
+              ).flatMap((stat) => {
+                const gain = Math.round(data.baby[stat] - before[stat]);
+                return gain ? [t(stat) + ' +' + gain] : [];
+              });
+              message = gains.join(' · ') || t('used');
+            } else {
+              if (result === 'refused') baby.react('refuse', performance.now());
+              message = t(result);
+            }
+            refresh();
+            return { result, message, target: targetPoint(key) };
+          },
+        );
+    if (!reviewing) startAutosave(persist);
     function refresh() {
-      nav?.(rooms.screen, rooms.mode, rooms.lighting.lampOn, babyState);
+      tray?.(
+        rooms.screen === 'bathroom' ? rooms.mode : rooms.screen,
+        data,
+        Date.now(),
+      );
+      rooms.showOwned(data.inventory);
+      nav?.(rooms.screen, rooms.mode, rooms.lighting.lampOn, data.baby);
     }
     refresh();
     window.addEventListener('keydown', (event) => {
@@ -350,7 +423,7 @@ void createRoomManager(renderer, maxParticles, legacy)
       const stroking =
         gesture.type === 'stroke-start' || gesture.type === 'stroke-move';
       if (stroking && !canPet(zone)) baby.trackPetContact(gesture.t, false);
-      if (zone && gesture.type === 'swipe' && !babyState.asleep) {
+      if (zone && gesture.type === 'swipe' && !data.baby.asleep) {
         baby.react('wave_arms', gesture.t, { zone, point: event.point });
         return;
       }
@@ -363,7 +436,7 @@ void createRoomManager(renderer, maxParticles, legacy)
         zone,
         gesture.t,
         baby.reaction,
-        babyState.asleep,
+        data.baby.asleep,
       );
       touches = history;
       if (!key) return;
@@ -375,13 +448,13 @@ void createRoomManager(renderer, maxParticles, legacy)
       if (!accepted) return;
       if (key === 'pet' && event.point)
         reactionFx.stroke(event.point, gesture.t, gesture.start.t);
-      if (mood === 'spam') babyState = interaction(babyState, true);
+      if (mood === 'spam') data.baby = interaction(data.baby, true);
       if (
         mood === 'gain' &&
         (!stroking || rewardedStroke !== gesture.start.t)
       ) {
-        const reward = rewardTouch(babyState, rewards, gesture.t);
-        babyState = reward.state;
+        const reward = rewardTouch(data.baby, rewards, gesture.t);
+        data.baby = reward.state;
         rewards = reward.touches;
         if (stroking) rewardedStroke = gesture.start.t;
       }
@@ -422,12 +495,12 @@ startGameLoop(
       baby.update(
         deltaMs,
         timestamp,
-        babyState,
+        data.baby,
         finger ?? rooms.camera.getWorldPosition(gazePoint),
         finger !== null,
       );
       rooms.update(deltaMs);
-      reactionFx.update(timestamp, deltaMs, babyState.asleep);
+      reactionFx.update(timestamp, deltaMs, data.baby.asleep);
       rooms.particles.update(deltaMs);
       renderer.render(rooms.scene, rooms.camera);
     } else {
@@ -437,7 +510,11 @@ startGameLoop(
     updateDebug?.(deltaMs);
   },
   () => {
-    if (active) babyState = tick(babyState, Date.now(), { offline: false });
+    if (active)
+      data.baby = tick(data.baby, Date.now(), {
+        offline: false,
+        musicMobile: data.inventory.owned.music_mobile,
+      });
     active?.refresh();
     if (import.meta.env.DEV) coreTickCount++;
   },

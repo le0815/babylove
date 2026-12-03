@@ -50,6 +50,16 @@ export class InputRouter {
     return this.raycaster.ray.intersectPlane(this.plane, out);
   }
 
+  targetAt(clientX: number, clientY: number) {
+    const bounds = this.canvas.getBoundingClientRect();
+    return this.targetName(
+      this.hitTest({
+        x: ((clientX - bounds.left) * LAYOUT.designWidth) / bounds.width,
+        y: ((clientY - bounds.top) * LAYOUT.designHeight) / bounds.height,
+      }),
+    );
+  }
+
   pointerTarget(): string | null {
     const pointer = this.state.active;
     return pointer ? this.targetName(this.hitTest(pointer.last)) : null;

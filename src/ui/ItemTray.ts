@@ -1,0 +1,174 @@
+import { ITEMS } from '../config/items';
+import { trayConfig, trayItems, type TrayKey } from '../config/itemTray';
+import { LAYOUT } from '../config/ui';
+import type { SaveData } from '../core/save';
+import { t } from '../i18n/vi';
+
+type Point = { x: number; y: number };
+type Feedback = {
+  target: Point;
+  result: 'ok' | 'empty' | 'refused' | 'cooldown';
+  message: string;
+};
+export function createItemTray(
+  ui: HTMLElement,
+  icons: Map<TrayKey, string>,
+  hitBaby: (p: Point) => boolean,
+  use: (key: TrayKey) => Feedback,
+) {
+  const tray = document.createElement('section');
+  tray.className = 'item-tray';
+  tray.setAttribute('aria-label', t('itemTray'));
+  const note = document.createElement('output');
+  note.className = 'item-feedback';
+  ui.append(tray, note);
+  let view: keyof typeof trayItems | undefined;
+  let timer: ReturnType<typeof setTimeout>;
+  let drag:
+    | {
+        id: number;
+        start: Point;
+        ghost?: HTMLImageElement;
+      }
+    | undefined;
+  const point = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
+  function ghost(key: TrayKey, p: Point) {
+    const img = new Image();
+    img.src = icons.get(key)!;
+    img.alt = '';
+    img.className = 'item-flight';
+    ui.append(img);
+    place(img, p);
+    return img;
+  }
+  function place(el: HTMLElement, p: Point) {
+    const rect = ui.getBoundingClientRect();
+    el.style.left = p.x - rect.left + 'px';
+    el.style.top = p.y - rect.top + 'px';
+  }
+  function cancel() {
+    drag?.ghost?.remove();
+    drag = undefined;
+  }
+  function activate(key: TrayKey, start: Point, origin: Point) {
+    const { target, result, message } = use(key);
+    if (result === 'ok' || result === 'refused') {
+      const img = ghost(key, start);
+      const translate = (p: Point) => ({
+        translate: p.x - start.x + 'px ' + (p.y - start.y) + 'px',
+      });
+      const frames = [
+        translate(start),
+        translate({
+          x: (start.x + target.x) / 2,
+          y: (start.y + target.y) / 2 - trayConfig.flightArcPx,
+        }),
+        translate(target),
+      ];
+      if (result === 'refused') frames.push(translate(origin));
+      img.animate(frames, {
+        duration: trayConfig.flightMs * (result === 'refused' ? 2 : 1),
+        easing: 'ease-in-out',
+      }).onfinish = () => img.remove();
+    }
+    clearTimeout(timer);
+    note.textContent = message;
+    place(note, target);
+    for (const animation of note.getAnimations()) animation.cancel();
+    note.animate(
+      [
+        { opacity: 1, translate: '0 0' },
+        { opacity: 1 },
+        { opacity: 0, translate: '0 -' + trayConfig.feedbackRisePx + 'px' },
+      ],
+      { duration: trayConfig.feedbackMs },
+    );
+    timer = setTimeout(() => (note.textContent = ''), trayConfig.feedbackMs);
+  }
+  function center(button: HTMLButtonElement) {
+    const rect = button.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }
+  function make(key: TrayKey) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.item = key;
+    const img = new Image();
+    img.src = icons.get(key)!;
+    img.draggable = false;
+    img.alt = '';
+    const name = document.createElement('strong');
+    name.textContent = t(key);
+    button.append(img, name, document.createElement('small'));
+    button.onpointerdown = (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      drag = { id: event.pointerId, start: point(event) };
+      button.setPointerCapture(event.pointerId);
+    };
+    button.onpointermove = (event) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const p = point(event);
+      if (
+        !drag.ghost &&
+        Math.hypot(p.x - drag.start.x, p.y - drag.start.y) >=
+          LAYOUT.dragStartDistance
+      )
+        drag.ghost = ghost(key, p);
+      if (drag.ghost) place(drag.ghost, p);
+    };
+    button.onpointerup = (event) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const p = point(event);
+      const dragged =
+        !!drag.ghost ||
+        Math.hypot(p.x - drag.start.x, p.y - drag.start.y) >=
+          LAYOUT.dragStartDistance;
+      cancel();
+      if (!dragged || hitBaby(p))
+        activate(key, dragged ? p : center(button), center(button));
+    };
+    button.onpointercancel = button.onlostpointercapture = cancel;
+    button.onclick = (event) => {
+      if (event.detail === 0) activate(key, center(button), center(button));
+    };
+    return button;
+  }
+  return (next: keyof typeof trayItems, data: SaveData, now: number) => {
+    if (view !== next) {
+      cancel();
+      note.textContent = '';
+      tray.replaceChildren(...trayItems[next].map(make));
+      tray.scrollLeft = 0;
+      view = next;
+    }
+    for (const button of tray.querySelectorAll('button')) {
+      const key = button.dataset.item as TrayKey;
+      const item = ITEMS[key];
+      const count =
+        item.kind === 'consumable'
+          ? (data.inventory.counts[key] ?? 0)
+          : Number(
+              !!data.inventory.owned[key] && !data.inventory.vaccinated[key],
+            );
+      const locked = data.progress.level < item.unlock;
+      const cooling = (data.inventory.cooldowns[key] ?? 0) > now;
+      button.disabled = locked || !count;
+      button.classList.toggle('cooling', cooling);
+      const status = locked
+        ? t('locked') + ' ' + item.unlock
+        : count
+          ? String(count)
+          : t('addItem');
+      const detail = locked
+        ? status
+        : !count
+          ? t('empty')
+          : cooling
+            ? t('cooldown')
+            : status;
+      button.title = t(key) + ' · ' + detail;
+      button.setAttribute('aria-label', button.title);
+      button.lastElementChild!.textContent = status;
+    }
+  };
+}

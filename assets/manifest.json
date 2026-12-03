@@ -47,6 +47,12 @@
       "type": "texture",
       "room": "sleep",
       "preload": false
+    },
+    {
+      "key": "items_newborn",
+      "file": "/assets/3d/items_newborn.glb",
+      "type": "glb",
+      "preload": false
     }
   ]
 }

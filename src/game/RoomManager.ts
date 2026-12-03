@@ -1,3 +1,5 @@
+import { trayConfig } from '../config/itemTray';
+import type { Inventory } from '../core/inventory';
 import {
   MathUtils,
   Mesh,
@@ -10,7 +12,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { tripoContract } from '../config/assets';
+import { newbornItems, tripoContract } from '../config/assets';
 import {
   changingView,
   screenConfig,
@@ -37,9 +39,17 @@ export async function createRoomManager(
   legacy: boolean,
 ) {
   const loader = new AssetLoader();
-  const baby = await loader.load(
-    legacy ? 'char_baby_boy_newborn' : tripoContract.key,
-  );
+  const [baby, items] = await Promise.all([
+    loader.load(legacy ? 'char_baby_boy_newborn' : tripoContract.key),
+    loader.load(newbornItems.key),
+  ]);
+  const blanket = items.scene.getObjectByName('item_warm_blanket')!;
+  const mobile = items.scene.getObjectByName('item_music_mobile')!;
+  const spin = mobile.getObjectByName('spin')!;
+  blanket.position.fromArray(trayConfig.blanket);
+  blanket.scale.y = trayConfig.blanketThickness;
+  mobile.scale.setScalar(trayConfig.mobileScale);
+  mobile.position.fromArray(trayConfig.mobile);
   if (!legacy) addTripoColliders(baby.scene);
   const babyColliders = registerColliders(baby.scene);
   const materials = createSoftMaterials(
@@ -263,6 +273,7 @@ export async function createRoomManager(
       if (bouncer) bouncer.visible = !fallback || !standing;
       const surface = anchor ?? loaded.anchor;
       surface.add(baby.scene);
+      if (key === 'sleep') surface.add(blanket, mobile);
 
       const authored = clip !== screenConfig.fallbackClip;
       const transform = authored
@@ -318,6 +329,11 @@ export async function createRoomManager(
   }
   return {
     baby,
+    itemModels: items.scene,
+    showOwned(inventory: Inventory) {
+      blanket.visible = screen === 'sleep' && !!inventory.owned.warm_blanket;
+      mobile.visible = screen === 'sleep' && !!inventory.owned.music_mobile;
+    },
     babyColliders,
     particles,
     resolve,
@@ -356,6 +372,8 @@ export async function createRoomManager(
     },
     update(deltaMs: number) {
       current.lighting.update(deltaMs);
+      if (mobile.visible && screen === 'sleep')
+        spin.rotation.y += deltaMs * trayConfig.spinRadPerMs;
       if (eyeDelayMs > 0) {
         eyeDelayMs -= deltaMs;
         if (eyeDelayMs <= 0) eyes(sleepPose && !lampOn);

@@ -180,7 +180,7 @@ export class BabyController {
         this.tripo = prepareTripoPose((role) => this.bones.get(role)!.bone);
     }
     if (isTripo && asset.animations.length)
-      this.tripoClips = new TripoClips(asset.scene, this.clips);
+      this.tripoClips = new TripoClips(asset.scene, this.clips, this.rng);
     this.configureGaze(asset.scene);
     const poseClip = this.clips.get(pose);
     if (poseClip) {
@@ -367,7 +367,15 @@ export class BabyController {
     followingFinger: boolean,
   ): void {
     if (this.poseOnly) {
-      this.tripoClips!.update(deltaMs * secondsPerMs, now);
+      this.state = activeReaction(this.state, now);
+      for (const { bone, rotation } of this.bones.values())
+        bone.quaternion.copy(rotation);
+      this.updateClip(deltaMs, false, now);
+      this.capturePose();
+      this.morphs.clear();
+      for (const layer of sampleReaction(this.state, now))
+        this.applyLayer(layer);
+      this.applyMorphs();
       return;
     }
     this.setAsleep(stats.asleep, now);
@@ -912,7 +920,8 @@ export class BabyController {
       case 'hungry':
       case 'eat':
         this.morph('mouth_suck', strength);
-        bend('jaw', move);
+        if (this.bones.has('jaw')) bend('jaw', move);
+        else pitch(move);
         break;
       case 'sick':
         this.morph('brows_sad', strength, 'cry', strength * fallback.poutCry);

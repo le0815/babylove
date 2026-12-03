@@ -1,3 +1,4 @@
+import { tripoContract } from '../../src/config/assets';
 import { readFile } from 'node:fs/promises';
 import { expect, test, vi } from 'vitest';
 import {
@@ -62,6 +63,35 @@ test('lamp pose blend reverses continuously and lands on the target at 300 ms', 
   clips.blendBase(asleep, duration);
   clips.update(0.3, 750);
   expect(root.position.x).toBe(1);
+});
+
+test('mixer switches at a pool loop and a lamp toggle interrupts that crossfade', () => {
+  const root = new Object3D();
+  for (const side of ['L', 'R']) {
+    const prop = new Object3D();
+    prop.name = 'player_finger_' + side;
+    root.add(prop);
+  }
+  const poses = ['lie_idle', 'lie_idle_b', 'sleep_idle'].map(
+    (name, x) =>
+      new AnimationClip(name, 1, [
+        new NumberKeyframeTrack('.position[x]', [0, 1], [x, x]),
+      ]),
+  );
+  const clips = new TripoClips(
+    root,
+    new Map(poses.map((clip) => [clip.name, clip])),
+    () => 0.99,
+  );
+  clips.setBase(poses[0]);
+  clips.update(1, 1000);
+  clips.update(0.15, 1150);
+  expect(root.position.x).toBeCloseTo(0.5);
+  clips.blendBase(poses[2], 0.3);
+  clips.update(0, 1150);
+  expect(root.position.x).toBeCloseTo(0.5);
+  clips.update(0.3, 1450);
+  expect(root.position.x).toBeCloseTo(2);
 });
 
 function checkWorldGrip(root: Object3D, side: string) {
@@ -512,7 +542,9 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     );
     const load = mockRoomAssets();
     const room = await createRoomManager({} as WebGLRenderer, 32, false);
-    expect(load).toHaveBeenCalledTimes(1);
+    expect(load.mock.calls.map(([key]) => key).sort()).toEqual(
+      [tripoContract.key, 'items_newborn'].sort(),
+    );
     const root = room.baby.scene;
     const baby = new BabyController(room.baby, 0);
     const body = root.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;

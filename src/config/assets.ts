@@ -1,3 +1,10 @@
+import { idlePools } from './idlePools';
+import { ITEMS } from './items';
+export const newbornItems = {
+  key: 'items_newborn',
+  nodes: Object.keys(ITEMS).map((key) => 'item_' + key),
+  children: { item_music_mobile: ['spin'], item_wet_wipe: ['lid', 'wipe'] },
+};
 import { tripoRig } from './rigTripo';
 export const tripoContract = {
   key: 'char_baby_boy_newborn_tripo_v1',
@@ -5,11 +12,7 @@ export const tripoContract = {
     'idle_bounce',
     'wave_arms',
     'grasp',
-    'stand_idle',
-    'highchair_idle',
-    'tub_idle',
-    'lie_idle',
-    'sleep_idle',
+    ...Object.values(idlePools).flat(),
   ],
   bytes: 1_500_000,
   bones: Object.values(tripoRig),

@@ -1,3 +1,5 @@
+import { idlePools, idleBlend } from '../../config/idlePools';
+import { nextIdleClip } from '../../core/idlePool';
 import {
   AnimationClip,
   AnimationMixer,
@@ -19,18 +21,31 @@ export class TripoClips {
   private readonly mixer: AnimationMixer;
   private idle?: AnimationAction;
   private blend?: {
-    from: AnimationAction;
-    startWeight: number;
+    from: [AnimationAction, number][];
     elapsed: number;
     duration: number;
   };
+  private pool: readonly string[] = [];
+  private baseLoops = 1;
   private readonly overlays = new Map<TripoGesture, AnimationAction>();
   private readonly fingers: Object3D[];
   private active?: AnimationAction;
   private startedAt?: number;
   readonly hasIdle: boolean;
-  constructor(root: Object3D, clips: Map<string, AnimationClip>) {
+  constructor(
+    root: Object3D,
+    private readonly clips: Map<string, AnimationClip>,
+    private readonly rng = Math.random,
+  ) {
     this.mixer = new AnimationMixer(root);
+    this.mixer.addEventListener('loop', ({ action }) => {
+      if (action !== this.idle || this.pool.length < 2) return;
+      const current = action.getClip().name;
+      const name = nextIdleClip(this.pool, current, this.baseLoops, this.rng);
+      this.baseLoops = name === this.pool[0] ? this.baseLoops + 1 : 0;
+      if (name !== current)
+        this.transition(this.clips.get(name)!, idleBlend.fadeSeconds);
+    });
     this.fingers = ['L', 'R'].map((s) =>
       root.getObjectByName('player_finger_' + s)!,
     );
@@ -59,6 +74,7 @@ export class TripoClips {
   }
   setBase(clip: AnimationClip) {
     this.stop();
+    this.selectPool(clip);
     this.idle = this.mixer
       .clipAction(clip)
       .reset()
@@ -67,14 +83,29 @@ export class TripoClips {
     this.mixer.update(0);
   }
   blendBase(clip: AnimationClip, duration: number) {
-    const from = this.idle;
+    this.selectPool(clip);
+    this.transition(clip, duration);
+  }
+  private selectPool(clip: AnimationClip) {
+    this.pool = (idlePools[clip.name] ?? []).filter((name) =>
+      this.clips.has(name),
+    );
+    this.baseLoops = 1;
+  }
+  private transition(clip: AnimationClip, duration: number) {
     const to = this.mixer.clipAction(clip);
-    if (!from || from === to) return;
-    // Reversing a lamp toggle starts from the current pair of weights.
+    if (!this.idle || this.idle === to) return;
+    const outgoing = new Set([
+      ...(this.blend?.from.map(([action]) => action) ?? []),
+      this.idle,
+    ]);
+    outgoing.delete(to);
     if (!to.isRunning()) to.reset().setEffectiveWeight(0).play();
     this.blend = {
-      from,
-      startWeight: from.getEffectiveWeight(),
+      from: Array.from(outgoing, (action) => [
+        action,
+        action.getEffectiveWeight(),
+      ]),
       elapsed: 0,
       duration,
     };
@@ -91,14 +122,15 @@ export class TripoClips {
     if (this.blend && this.idle) {
       const blend = this.blend;
       blend.elapsed += delta;
-      const weight =
-        blend.startWeight * Math.max(0, 1 - blend.elapsed / blend.duration);
-      blend.from.setEffectiveWeight(weight);
-      this.idle.setEffectiveWeight(1 - weight);
-      if (!weight) {
-        blend.from.stop();
-        this.blend = undefined;
+      const remaining = Math.max(0, 1 - blend.elapsed / blend.duration);
+      let weight = 1;
+      for (const [from, initial] of blend.from) {
+        from.setEffectiveWeight(initial * remaining);
+        weight -= initial * remaining;
+        if (!remaining) from.stop();
       }
+      this.idle.setEffectiveWeight(weight);
+      if (!remaining) this.blend = undefined;
     }
     this.idle?.play();
     const next = key && this.overlays.get(key);
