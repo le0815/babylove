@@ -19,6 +19,17 @@ export function createItemTray(
   const tray = document.createElement('section');
   tray.className = 'item-tray';
   tray.setAttribute('aria-label', t('itemTray'));
+  const scroll = document.createElement('div');
+  scroll.className = 'item-tray-scroll';
+  tray.append(scroll);
+  function updateEdges() {
+    const remaining =
+      scroll.scrollWidth - scroll.clientWidth - scroll.scrollLeft;
+    tray.classList.toggle('has-before', scroll.scrollLeft > 1);
+    tray.classList.toggle('has-after', remaining > 1);
+  }
+  scroll.addEventListener('scroll', updateEdges, { passive: true });
+  new ResizeObserver(updateEdges).observe(scroll);
   const note = document.createElement('output');
   note.className = 'item-feedback';
   ui.append(tray, note);
@@ -98,8 +109,12 @@ export function createItemTray(
     img.draggable = false;
     img.alt = '';
     const name = document.createElement('strong');
-    name.textContent = t(key);
-    button.append(img, name, document.createElement('small'));
+    name.textContent = t(key === 'vaccine_hepb' ? 'vaccine_hepb_short' : key);
+    const lock = document.createElement('span');
+    lock.className = 'item-lock';
+    lock.setAttribute('aria-hidden', 'true');
+    lock.textContent = '🔒';
+    button.append(img, lock, name, document.createElement('small'));
     button.onpointerdown = (event) => {
       if (!event.isPrimary || event.button !== 0) return;
       drag = { id: event.pointerId, start: point(event) };
@@ -137,8 +152,10 @@ export function createItemTray(
     if (view !== next) {
       cancel();
       note.textContent = '';
-      tray.replaceChildren(...trayItems[next].map(make));
-      tray.scrollLeft = 0;
+      scroll.replaceChildren(...trayItems[next].map(make));
+      scroll.scrollTo({ left: 0, behavior: 'instant' });
+      scroll.tabIndex = scroll.scrollWidth > scroll.clientWidth ? 0 : -1;
+      updateEdges();
       view = next;
     }
     for (const button of tray.querySelectorAll('button')) {
@@ -153,6 +170,7 @@ export function createItemTray(
       const locked = data.progress.level < item.unlock;
       const cooling = (data.inventory.cooldowns[key] ?? 0) > now;
       button.disabled = locked || !count;
+      button.classList.toggle('locked', locked);
       button.classList.toggle('cooling', cooling);
       const status = locked
         ? t('locked') + ' ' + item.unlock

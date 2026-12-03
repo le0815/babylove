@@ -51,7 +51,7 @@ const strings = {
   close: 'Đóng',
   owned: 'Đã có',
   vaccinated: 'Đã tiêm',
-  locked: '🔒 Mở ở level',
+  locked: 'Mở ở level',
   noCoins: 'Không đủ xu',
   milk_bottle: 'Bình sữa',
   diaper_s: 'Bỉm sơ sinh',
@@ -63,6 +63,7 @@ const strings = {
   fever_syrup: 'Siro hạ sốt',
   warm_blanket: 'Chăn ấm',
   vaccine_hepb: 'Vaccine viêm gan B',
+  vaccine_hepb_short: 'Viêm gan B',
   vaccine_bcg: 'Vaccine lao',
   music_mobile: 'Treo nôi phát nhạc',
 } as const;

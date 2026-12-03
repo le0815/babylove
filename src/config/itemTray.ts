@@ -32,9 +32,9 @@ export const careGestures = {
 export type TrayKey = keyof typeof careGestures;
 export const trayConfig = {
   previewSize: 96,
-  previewPadding: 1.18,
+  previewPadding: 1.05,
   previewCamera: [0.55, 0.46, 1],
-  background: 0xfff3df,
+  previewCameraAbove: [0.55, 1.05, 1],
   sky: 0xfffaf1,
   ground: 0xe9c9b5,
   ambient: 2,
@@ -43,8 +43,9 @@ export const trayConfig = {
   flightArcPx: 40,
   feedbackMs: 1400,
   blanket: [0, 0.082, 0.14],
-  mobile: [-0.1, 0.38, -0.32],
-  mobileScale: 0.55,
+  // Anchor-local, at the head end of the crib (negative Z).
+  mobile: [-0.13, 0.5, -0.28],
+  mobileScale: 0.29,
   blanketThickness: 0.38,
   feedbackRisePx: 18,
   spinRadPerMs: 0.00044,

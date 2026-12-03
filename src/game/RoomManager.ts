@@ -1,6 +1,7 @@
 import { trayConfig } from '../config/itemTray';
 import type { Inventory } from '../core/inventory';
 import {
+  CatmullRomCurve3,
   MathUtils,
   Mesh,
   MeshStandardMaterial,
@@ -8,6 +9,8 @@ import {
   Scene,
   Object3D,
   SkinnedMesh,
+  TubeGeometry,
+  Vector3,
   type Texture,
   type WebGLRenderer,
 } from 'three';
@@ -50,6 +53,20 @@ export async function createRoomManager(
   blanket.scale.y = trayConfig.blanketThickness;
   mobile.scale.setScalar(trayConfig.mobileScale);
   mobile.position.fromArray(trayConfig.mobile);
+  const mobileStand = new Mesh(
+    new TubeGeometry(
+      new CatmullRomCurve3([
+        new Vector3(-0.3, 0.42, -0.31),
+        new Vector3(-0.29, 0.54, -0.31),
+        new Vector3(-0.22, 0.57, -0.3),
+        mobile.position.clone(),
+      ]),
+      16,
+      0.008,
+      8,
+    ),
+    new MeshStandardMaterial({ color: 0xf5dac1, roughness: 0.8 }),
+  );
   if (!legacy) addTripoColliders(baby.scene);
   const babyColliders = registerColliders(baby.scene);
   const materials = createSoftMaterials(
@@ -273,7 +290,10 @@ export async function createRoomManager(
       if (bouncer) bouncer.visible = !fallback || !standing;
       const surface = anchor ?? loaded.anchor;
       surface.add(baby.scene);
-      if (key === 'sleep') surface.add(blanket, mobile);
+      if (key === 'sleep') {
+        surface.add(blanket, mobile);
+        if (!fallback) surface.add(mobileStand);
+      }
 
       const authored = clip !== screenConfig.fallbackClip;
       const transform = authored
@@ -333,6 +353,7 @@ export async function createRoomManager(
     showOwned(inventory: Inventory) {
       blanket.visible = screen === 'sleep' && !!inventory.owned.warm_blanket;
       mobile.visible = screen === 'sleep' && !!inventory.owned.music_mobile;
+      mobileStand.visible = mobile.visible;
     },
     babyColliders,
     particles,

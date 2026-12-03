@@ -16,7 +16,7 @@ export function createRenderer(stage: HTMLElement, canvas: HTMLCanvasElement) {
   const renderer = new WebGLRenderer({
     canvas,
     antialias: tier.antialias,
-    alpha: false,
+    alpha: true,
     powerPreference: 'high-performance',
   });
   renderer.outputColorSpace = SRGBColorSpace;
