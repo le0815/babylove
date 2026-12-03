@@ -1,0 +1,6 @@
+Furniture Kit 2.0 by Kenney (www.kenney.nl)
+https://kenney.nl/assets/furniture-kit
+License: CC0 1.0 (see pack/License.txt)
+Downloaded 2026-12-03 (kenney_furniture-kit.zip, 5.1 MB). Kept: pack/License.txt, pack/Preview.png,
+pack/Sample.png and pack/Models/GLTF format/ (the only files the build scripts read). The DAE/FBX/OBJ/STL
+formats, isometric/side sprites and .url files were removed to keep the repo small; re-download the zip to restore them.
