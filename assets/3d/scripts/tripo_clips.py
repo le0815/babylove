@@ -5,7 +5,9 @@ frame keyed) and a stretch / clearance check on every frame.
                wave between WAVE_MIN..WAVE_MAX (from vertical, outward) with the forearm
                swinging and tilted FOREARM_FWD forward (2 waves, f12-48), come back down (f48-60)
   grasp        31 f (1 s): open f0, closed around the 16 mm adult finger at f9 (tripo_grasp),
-               held to f22, open again at f30; finger bones only, both hands
+               held to f22, open again at f30 (both hands). A3.T9: the arms reach out in front
+               of the chest on the same schedule (OFFER, blended with the closure) so that the
+               grip axis (+Y of hand_*_grip) points at the room's cam_main and the thumb is on top
   idle_bounce  96 f (3.2 s, seamless loop): bouncer sit, two breaths (Spine01/02, clavicles)
                and two soft bounces (pelvis down BOUNCE_MM, hips / knees give, head lags)
 
@@ -16,7 +18,7 @@ head skin (ears included) plus a BVH overlap test.
 Run (Blender 5.3 flatpak, absolute paths):
   flatpak run org.blender.Blender -b --factory-startup \
       -P <repo>/assets/3d/scripts/tripo_clips.py -- --in <weights.glb> --out <with-clips.glb> \
-      [--sheet <dir>] [--wave <centre deg>]
+      [--sheet <dir>] [--wave <preset | centre deg>]   (presets: WAVE_PRESETS, default 55fwd)
 Also writes the hand_L_grip / hand_R_grip empties (add_grips) into the exported GLB.
 """
 import json
@@ -41,16 +43,41 @@ FPS = 30
 # A3.T8: at 35-45 deg the forearm / hand grazed the cheeks (the cheeks are wider than the
 # shoulders). Measured with FOREARM_FWD 12 (smallest arm-to-cheek distance / BVH overlap frames):
 # centre 55 (50-60) 0.88 mm, 39 frames; 65 (60-70) 2.33 mm, 8 frames; 70 (65-75) 5.08 mm, none.
-# Default 70 (no contact); --wave C exports another centre for comparison
-WAVE_CENTER, WAVE_HALF, WAVE_FWD = 70.0, 5.0, 0.3
+# A3.T9 "55fwd": keep the 55 deg upper arm (50-60) and clear the cheek at the elbow instead
+# (the contact was the elbow skin, Forearm/Upperarm blend, against the lower outer cheek; a
+# forearm tilted further forward alone made it worse). Shoulder not lifted (CLAV_UP -0.1),
+# upper arm less forward (0.15), forearm opened 20 deg past the upper arm and tilted 20 deg
+# forward of it. Surface distance forearm/hand skin to head skin (BVH, both ways): 2.89 mm at
+# f25, no overlap in 61 frames (the T8 vertex metric over-read 65 as 2.33 mm; surface: 1.36 mm).
+WAVE_PRESETS = {
+    "55": dict(WAVE_CENTER=55.0, WAVE_FWD=0.3, FOREARM_FWD=12.0, FOREARM_OFF=15.0, CLAV_UP=0.35),
+    "65": dict(WAVE_CENTER=65.0, WAVE_FWD=0.3, FOREARM_FWD=12.0, FOREARM_OFF=15.0, CLAV_UP=0.35),
+    "70": dict(WAVE_CENTER=70.0, WAVE_FWD=0.3, FOREARM_FWD=12.0, FOREARM_OFF=15.0, CLAV_UP=0.35),
+    "55fwd": dict(WAVE_CENTER=55.0, WAVE_FWD=0.15, FOREARM_FWD=20.0, FOREARM_OFF=20.0, CLAV_UP=-0.1),
+}
+WAVE_DEFAULT = "55fwd"
+WAVE_CENTER, WAVE_HALF, WAVE_FWD = 55.0, 5.0, 0.15
 WAVE_MIN, WAVE_MAX = WAVE_CENTER - WAVE_HALF, WAVE_CENTER + WAVE_HALF
-FOREARM_FWD = 12.0  # forearm (and hand) tilted this much further forward than the upper arm (deg)
-FOREARM_OFF = 15.0  # forearm angle from vertical = upper arm angle + this + swing
+FOREARM_FWD = 20.0  # forearm (and hand) tilted this much further forward than the upper arm (deg)
+FOREARM_OFF = 20.0  # forearm angle from vertical = upper arm angle + this + swing
 FOREARM_SWING = 10.0
-CLAV_UP, CLAV_FWD = 0.35, 0.0  # shoulder lift / protraction while the arms are up
+CLAV_UP, CLAV_FWD = -0.1, 0.0  # shoulder lift / protraction while the arms are up
 HAND_OUT = 10.0  # the hand tilts this much further out than the forearm (fingers off the cheek)
 BOUNCE_MM, HIP_GIVE, KNEE_GIVE, HEAD_LAG = 4.0, 3.0, 4.0, 1.5
 BREATH_SPINE1, BREATH_SPINE2, BREATH_CLAV = 1.5, 0.8, 1.0
+# A3.T9 grasp arms. cam_main of room_bedroom.glb seen from the seated Tripo baby (Bedroom.ts:
+# anchor_baby, seatScale 0.86, seatOffset -0.0322, seatDepth -0.05, seatPitch -10) is at
+# (forward 1.545, left 0, up 0.247) m in the rig. The grip cylinder lies across the palm
+# (perpendicular to the hand), so it can point at the camera only with the forearm across the
+# front of the body; with these short arms the hands clear the chest only when the arms reach
+# straight forward: shoulders protracted (clavicle forward), upper arm forward and a little
+# out, forearm forward-inward and down, forearm rolled (supination, SPLIT of it on the forearm,
+# the rest on the hand), then the wrist bends at most OFFER_WRIST deg toward the camera.
+GRASP_CAM = (1.545, 0.0, 0.247)
+OFFER = dict(clav=(0.4, 0.9, 0.1), upper=(1.0, 0.45, 0.05), fore=(0.821, -0.383, -0.423), roll=-45.0,
+             split=0.6)
+OFFER_WRIST = 35.0
+ARM_BONES = ("Clavicle", "Upperarm", "Forearm", "Hand")
 
 
 def smoothstep(x):
@@ -108,7 +135,13 @@ def pose_bounce_low(arm):
     bounce_frame(arm, 24, {})
 
 
-PT.POSE_FN.update({"w_wave_in": lambda arm: arms_up(arm, WAVE_MIN, -FOREARM_SWING),
+def pose_offer(arm):
+    PT.pose_bouncer(arm)
+    GR.grasp(arm, 1.0)
+    offer_arms(arm)
+
+
+PT.POSE_FN.update({"g_offer": pose_offer, "w_wave_in": lambda arm: arms_up(arm, WAVE_MIN, -FOREARM_SWING),
                    "w_wave_out": lambda arm: arms_up(arm, WAVE_MAX, FOREARM_SWING),
                    "i_bounce_low": pose_bounce_low})
 
@@ -130,14 +163,69 @@ def wave_frame(arm, f, cache):
     blend_pose(arm, down, up, t)
 
 
+def grip_frame(arm, s):
+    """Posed centre / +axis (index side, = glTF +Y of hand_<s>_grip) of the grasp cylinder."""
+    cc, ax, _ = GR.cylinders(arm)[s]
+    pb = arm.pose.bones
+    a = Vector(ax).normalized()
+    if a.dot(arm.data.bones[s + "_Index1"].head_local - arm.data.bones[s + "_Pinky1"].head_local) < 0:
+        a = -a
+    M = pb[s + "_Hand"].matrix @ arm.data.bones[s + "_Hand"].matrix_local.inverted()
+    return M @ Vector(cc), (M.to_3x3() @ a).normalized()
+
+
+def grip_cam_deg(arm, s):
+    p, a = grip_frame(arm, s)
+    return math.degrees(a.angle(PT.V(*GRASP_CAM) - p))
+
+
+def offer_arms(arm):
+    """Arms forward, grip axes toward cam_main (on top of the bouncer pose and the grasp)."""
+    for s in "LR":
+        sg = PT.side_sign(s)
+        c, u, fo = OFFER["clav"], OFFER["upper"], OFFER["fore"]
+        PT.aim(PT.P(arm, s + "_Clavicle"), PT.V(c[0], c[1] * sg, c[2]))
+        PT.aim(PT.P(arm, s + "_Upperarm"), PT.V(u[0], u[1] * sg, u[2]))
+        PT.aim(PT.P(arm, s + "_Forearm"), PT.V(fo[0], fo[1] * sg, fo[2]))
+        PT.aim(PT.P(arm, s + "_Hand"), PT.V(fo[0], fo[1] * sg, fo[2]))
+        fb, hb = PT.P(arm, s + "_Forearm"), PT.P(arm, s + "_Hand")
+        ax = (fb.tail - fb.head).normalized()
+        PT.rot_about(fb, ax, OFFER["roll"] * OFFER["split"] * sg)
+        PT.rot_about(hb, ax, OFFER["roll"] * (1 - OFFER["split"]) * sg)
+        used = 0.0
+        for _ in range(3):  # the wrist pivot moves the grip centre: re-aim twice
+            p, a = grip_frame(arm, s)
+            d = PT.V(*GRASP_CAM) - p
+            ang = math.degrees(a.angle(d))
+            if ang < 1.0 or used >= OFFER_WRIST:
+                break
+            step = min(ang, OFFER_WRIST - used)
+            PT.rot_about(hb, a.cross(d).normalized(), step)
+            used += step
+
+
 def grasp_frame(arm, f, cache):
-    PT.clear(arm)
     if f <= 9:
         c = smoothstep(f / 9.0)
     elif f <= 22:
         c = 1.0
     else:
         c = smoothstep((30 - f) / 8.0)
+    if "offer" not in cache:  # arm bones only, bouncer base (idle_bounce has the same arms)
+        PT.clear(arm)
+        PT.pose_bouncer(arm)
+        GR.grasp(arm, 1.0)
+        cache["down"] = capture(arm)
+        offer_arms(arm)
+        cache["offer"] = capture(arm)
+    PT.clear(arm)
+    PT.pose_bouncer(arm)
+    for pb in arm.pose.bones:
+        if pb.name[2:] in ARM_BONES:
+            qa, _ = cache["down"][pb.name]
+            qb, _ = cache["offer"][pb.name]
+            pb.rotation_quaternion = qa.slerp(qb, c)
+    PT.upd()
     GR.grasp(arm, c)
     cache["closure"] = c
 
@@ -163,11 +251,25 @@ def bounce_frame(arm, f, cache):
     PT.rot_about(PT.P(arm, "Head"), lat, HEAD_LAG * (lag - 0.5))
 
 
-def shots(arm, body, poses, out, H):
-    """Contact sheet of wave_arms: every 4th frame, front 3/4 view (tiles 384, 4 x 4)."""
+def sit_keys(body, v):
+    """fix_hip_sit / fix_belly_sit (tripo_fix_sit): 1.0 in the bouncer sit, as in the game."""
+    ks = body.data.shape_keys.key_blocks if body.data.shape_keys else {}
+    for k in ("fix_hip_sit", "fix_belly_sit"):
+        if k in ks:
+            ks[k].value = v
+
+
+def shots(arm, body, baked, out, H):
+    """Contact sheets (tiles 384, 4 per row), fix_*_sit keys at 1:
+      wave_arms_front / _side / _cam_sheet   every 4th frame; cam = perspective from cam_main's
+                                              position in the rig (GRASP_CAM), aimed at the chest
+      idle_bounce_sheet                       every 12th frame (8): row 1-2 cam view of the body,
+                                              row 3-4 hips / groin close-up from the front-left
+      grasp_cam_sheet                         f0 f5 f9 f15 f22 f26 f30 + f15 side, with a 16 mm x
+                                              172 mm adult finger along +Y of the grip"""
     for tr in arm.animation_data.nla_tracks:
         tr.mute = True
-    sc, cam = bpy.context.scene, None
+    sc = bpy.context.scene
     os.makedirs(out, exist_ok=True)
     sc.render.engine = "BLENDER_EEVEE"
     sc.render.resolution_x = sc.render.resolution_y = 384
@@ -183,23 +285,79 @@ def shots(arm, body, poses, out, H):
         ob.rotation_euler = rot
         sc.collection.objects.link(ob)
     cd = bpy.data.cameras.new("cam")
-    cd.type = "ORTHO"
     cam = bpy.data.objects.new("cam", cd)
     sc.collection.objects.link(cam)
     sc.camera = cam
-    for view, vd in (("front", PT.V(1, 0.3, 0.1)), ("side", PT.V(0.15, 1, 0.1))):
+    sit_keys(body, 1.0)
+    camp = arm.matrix_world @ PT.V(*GRASP_CAM)
+    W_ = lambda n: arm.matrix_world @ arm.pose.bones[n].head
+
+    def set_pose(st):
+        for pb in arm.pose.bones:
+            pb.rotation_quaternion, pb.location = st[pb.name]
+        PT.upd()
+
+    def view(kind, t, vd=None, scale=None, lens=110.0):
+        if kind == "cam":
+            cd.type, cd.sensor_fit, cd.lens = "PERSP", "VERTICAL", lens
+            cam.location = camp
+            cam.rotation_euler = (t - camp).to_track_quat("-Z", "Y").to_euler()
+            cd.clip_start, cd.clip_end = 0.05, 10
+        else:
+            cd.type = "ORTHO"
+            PT.look(cam, t, vd, scale)
+
+    def render(p):
+        sc.render.filepath = p
+        bpy.ops.render.render(write_still=True)
+        return p
+
+    for vname in ("front", "side", "cam"):
         tiles = []
-        for f in range(0, len(poses), 4):
-            for pb in arm.pose.bones:
-                pb.rotation_quaternion, pb.location = poses[f][pb.name]
-            PT.upd()
-            t = arm.pose.bones["Head"].head + PT.V(0, 0, 0.08 * H)
-            PT.look(cam, t, vd, 0.95 * H)
-            p = os.path.join(out, "wave_%s_f%02d.png" % (view, f))
-            sc.render.filepath = p
-            bpy.ops.render.render(write_still=True)
-            tiles.append(p)
-        make_sheet(tiles, os.path.join(out, "wave_arms_%s_sheet.png" % view))
+        for f in range(0, len(baked["wave_arms"]), 4):
+            set_pose(baked["wave_arms"][f])
+            t = W_("Head") + PT.V(0, 0, 0.08 * H)
+            if vname == "cam":
+                view("cam", W_("Head") + PT.V(0, 0, 0.05 * H), lens=85.0)
+            else:
+                view("o", t, PT.V(1, 0.3, 0.1) if vname == "front" else PT.V(0.15, 1, 0.1), 0.95 * H)
+            tiles.append(render(os.path.join(out, "wave_%s_f%02d.png" % (vname, f))))
+        make_sheet(tiles, os.path.join(out, "wave_arms_%s_sheet.png" % vname))
+    tiles = []
+    for row in ("cam", "hips"):
+        for f in range(0, 96, 12):
+            set_pose(baked["idle_bounce"][f])
+            if row == "cam":
+                view("cam", (W_("Head") + W_("Pelvis")) / 2 + PT.V(0, 0, 0.06 * H), lens=68.0)
+            else:
+                view("o", (W_("L_Thigh") + W_("R_Thigh")) / 2 + PT.V(0.06 * H, 0.02 * H, 0.0), PT.V(0.85, 0.45, 0.1), 0.5 * H)
+            tiles.append(render(os.path.join(out, "bounce_%s_f%02d.png" % (row, f))))
+    make_sheet(tiles, os.path.join(out, "idle_bounce_sheet.png"))
+    fingers = []
+    mat = bpy.data.materials.new("adult_finger")
+    mat.use_nodes = True
+    mat.node_tree.nodes["Principled BSDF"].inputs[0].default_value = (0.95, 0.72, 0.62, 1)
+    for s in "LR":
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.008, depth=0.172, vertices=24)
+        cy = bpy.context.active_object
+        cy.data.materials.append(mat)
+        fingers.append((s, cy))
+    tiles = []
+    for f, vname in ((0, "cam"), (5, "cam"), (9, "cam"), (15, "cam"), (22, "cam"), (26, "cam"), (30, "cam"), (15, "side")):
+        set_pose(baked["grasp"][f])
+        for s, cy in fingers:  # +Y of the grip: tip 32 mm behind the centre, 140 mm toward the player
+            p, a = grip_frame(arm, s)
+            cy.matrix_world = Matrix.Translation(arm.matrix_world @ (p + a * 0.054)) @ a.to_track_quat("Z", "Y").to_matrix().to_4x4()
+            cy.hide_render = f in (0, 30)  # open hand
+        if vname == "cam":
+            view("cam", (W_("Head") + W_("Spine02")) / 2, lens=95.0)
+        else:
+            view("o", W_("Spine02"), PT.V(0.1, 1, 0.15), 0.8 * H)
+        tiles.append(render(os.path.join(out, "grasp_%s_f%02d.png" % (vname, f))))
+    make_sheet(tiles, os.path.join(out, "grasp_cam_sheet.png"))
+    for _, cy in fingers:
+        bpy.data.objects.remove(cy)
+    sit_keys(body, 0.0)
     for tr in arm.animation_data.nla_tracks:
         tr.mute = False
     PT.clear(arm)
@@ -230,10 +388,13 @@ def main():
     src = a[a.index("--in") + 1]
     dst = a[a.index("--out") + 1] if "--out" in a else None
     sheet_dir = a[a.index("--sheet") + 1] if "--sheet" in a else None
-    global WAVE_CENTER, WAVE_MIN, WAVE_MAX
-    if "--wave" in a:
-        WAVE_CENTER = float(a[a.index("--wave") + 1])
-        WAVE_MIN, WAVE_MAX = WAVE_CENTER - WAVE_HALF, WAVE_CENTER + WAVE_HALF
+    wave = a[a.index("--wave") + 1] if "--wave" in a else WAVE_DEFAULT
+    if wave in WAVE_PRESETS:
+        globals().update(WAVE_PRESETS[wave])
+    else:  # a bare centre (deg) with the T8 arm settings
+        globals().update(WAVE_PRESETS["65"], WAVE_CENTER=float(wave))
+    global WAVE_MIN, WAVE_MAX
+    WAVE_MIN, WAVE_MAX = WAVE_CENTER - WAVE_HALF, WAVE_CENTER + WAVE_HALF
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.fps = FPS
@@ -277,6 +438,17 @@ def main():
         return {(i, j) for i, j in ba.overlap(bh) if not set(arm_t[i]) & set(head_t[j])}
 
     rest_pairs = overlaps(rest)
+    arm_all = tris[armv[tris].all(1)]
+    ai, hi = np.nonzero(armv)[0], np.nonzero(headv)[0]
+
+    def surf_dist(X):
+        """Smallest skin-to-skin distance forearm/hand <-> head (nearest point on the other
+        surface, both ways), mm."""
+        ba = BVHTree.FromPolygons([tuple(p) for p in X], [tuple(t) for t in arm_all])
+        bh = BVHTree.FromPolygons([tuple(p) for p in X], [tuple(t) for t in head_t])
+        d = min(bh.find_nearest(Vector(X[i]))[3] for i in ai)
+        d = min(d, min(ba.find_nearest(Vector(X[i]))[3] for i in hi))
+        return round(d * 1000, 2)
 
     def min_dist(X, A, Bm):
         kd = KDTree(int(Bm.sum()))
@@ -307,6 +479,9 @@ def main():
                 fr["hand_head_mm"] = min_dist(X, armv, headv)
                 fr["hand_cheek_mm"] = min_dist(X, armv, headv & ~earv)
                 fr["arm_head_overlap"] = len(overlaps(X) - rest_pairs)
+                fr["surface_mm"] = surf_dist(X)
+            if clip == "grasp":
+                fr["grip_cam_deg"] = {s: round(grip_cam_deg(arm, s), 1) for s in "LR"}
             frames.append(fr)
             poses.append(capture(arm))
         baked[clip] = poses
@@ -318,9 +493,14 @@ def main():
             rep[clip]["min_forearm_hand_to_head_mm"] = min(x["hand_head_mm"] for x in frames)
             rep[clip]["min_hand_cheek_mm"] = min(x["hand_cheek_mm"] for x in frames)
             rep[clip]["wave_deg"] = [WAVE_MIN, WAVE_MAX]
+            rep[clip]["preset"] = wave
+            ms = min(frames, key=lambda x: x["surface_mm"])
+            rep[clip]["min_surface_mm"] = [ms["surface_mm"], ms["f"]]
             rep[clip]["frames_with_overlap"] = [x["f"] for x in frames if x["arm_head_overlap"]]
         if clip == "grasp":
             rep[clip]["hold_frames"] = [x["f"] for x in frames if x.get("closure") == 1.0]
+            rep[clip]["grip_cam_deg_f15"] = frames[15]["grip_cam_deg"]
+            rep[clip]["pct_over_1_5x_hold_max"] = round(100.0 * max(x["over_1_5x"] for x in frames[9:23]) / len(e), 3)
         PT.clear(arm)
     print("CLIPS_JSON", json.dumps(rep))
     # keys after all measuring (an NLA strip already on the armature would otherwise be evaluated
@@ -349,7 +529,7 @@ def main():
         tr.strips.new(clip, 0, act)
     PT.clear(arm)
     if sheet_dir:
-        shots(arm, body, baked["wave_arms"], sheet_dir, H)
+        shots(arm, body, baked, sheet_dir, H)
     rep_grips = add_grips(arm)
     print("GRIPS_JSON", json.dumps(rep_grips))
     if dst:
