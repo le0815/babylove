@@ -1,0 +1,15 @@
+Asset gốc: Sachet Mockup
+Tác giả gốc: vinish.dev
+Trang nguồn: https://vinish.dev/free-3d-models/bag-and-pouch-mockups#sachet-mockup
+URL tải GLB gốc: https://vinish-models.pages.dev/bag-and-pouch-mockups/sachet-mockup.glb
+Giấy phép: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+Ngày tải: 2026-12-03
+File → key: wet-wipe.glb → wet_wipe
+Tam giác trong GLB: 6.048
+
+Thay đổi của Baby Love: giữ mesh túi, chỉnh tỉ lệ và đổi vật liệu sang màu tím pastel.
+Thêm viền nắp, nắp bật màu mint có pivot ở bản lề, và một tờ khăn.
+Nắp ở tư thế mở. Đặt rotation của Flip_Top_Lid về mặc định (quaternion [0, 0, 0, 1])
+và ẩn Wipe để dùng tư thế đóng.
+
+Credit: Based on "Sachet Mockup" by vinish.dev (https://vinish.dev/free-3d-models/bag-and-pouch-mockups#sachet-mockup), CC BY 4.0. Adapted by Baby Love.

@@ -1,0 +1,11 @@
+Asset: Cough Syrup Bottle
+Tác giả: vinish.dev
+Trang nguồn: https://vinish.dev/free-3d-models/medicine-and-pills#cough-syrup-bottle
+URL tải GLB: https://vinish-models.pages.dev/medicine-and-pills/cough-syrup-bottle.glb
+Giấy phép: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+Ngày tải: 2026-12-03
+File → key: cough-syrup-bottle.glb → fever_syrup
+Tam giác trong GLB: 3.484 (chai 2.596, cốc 888)
+File gốc. Cốc đong là node Dosing_Cup riêng.
+
+Credit: "Cough Syrup Bottle" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0.
