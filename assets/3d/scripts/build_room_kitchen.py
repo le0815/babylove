@@ -13,7 +13,8 @@ Scene contract (ART_3D §8, brief A4.R1):
                the seated baby fills ~45 % of the frame height, tray in the middle of the frame.
   anchor_baby  seat contact point of the high chair (baby's bottom). Local axes = world: +Z up
                (+Y in glTF), baby faces -Y (+Z in glTF), toward cam_main.
-  anchor_tray  top centre of the high chair tray (food lands here).
+  anchor_tray  top centre of the high chair tray (food lands here). The tray top is 0.10 m above
+               the seat and U-shaped around the belly (pose highchair_idle: forearms rest on it).
   hit_fridge   box collider on the fridge behind the baby (opens the shop, food tab).
   window_main  window glass (weather), unlit.
 The fridge, counters, sink, stove, wall shelf, dining table, plant and toaster are Kenney
@@ -42,12 +43,13 @@ FRONT = -2.2
 WALL_H = 2.6
 CHAIR = Vector((0.0, 0.42, 0.0))   # high chair footprint centre
 SEAT_Z = 0.56                      # top of the seat cushion = anchor_baby height
-TRAY_Z = 0.75                      # top of the tray
+TRAY_Z = SEAT_Z + 0.10             # top of the tray (pose highchair_idle: forearms rest on it)
+TRAY_BACK = CHAIR.y - 0.085        # tray edge in front of the belly (>= 0.08 m from the seat contact)
 TRAY_Y = 0.20                      # tray centre (in front of the baby)
-TABLE = (0.0, -0.30, 0.72)         # dining table centre (x, y) and top height
+TABLE = (0.0, -0.45, 0.72)         # dining table centre (x, y) and top height
 WIN = (-0.44, 1.30, 0.5, 0.56)    # window centre x, centre z, width, height
 CAM_PITCH, CAM_DIST = 22.0, 1.20
-AIM = Vector((0.0, 0.36, 0.70))
+AIM = Vector((0.0, 0.36, 0.66))
 FRIDGE_X = 0.24
 
 FLOOR_A, FLOOR_B = "fff4e0", "f3e3cf"
@@ -108,8 +110,7 @@ def build_high_chair(mb):
     mb.box("seat_board", WOOD, (cx, cy, seat_base - 0.015), (0.38, 0.34, 0.035))
     for sx in (-1, 1):
         mb.box("back_post", WOOD, (cx + sx * 0.17, cy + 0.165, SEAT_Z + 0.14), (0.035, 0.035, 0.38))
-        mb.box("arm", WOOD, (cx + sx * 0.18, cy + 0.02, SEAT_Z + 0.135), (0.04, 0.30, 0.03))
-        mb.box("arm_post", WOOD, (cx + sx * 0.18, cy - 0.11, SEAT_Z + 0.06), (0.03, 0.03, 0.14))
+        mb.box("arm_post", WOOD, (cx + sx * 0.2, cy + 0.08, SEAT_Z + 0.035), (0.03, 0.03, 0.07))
     mb.box("back_top", WOOD, (cx, cy + 0.165, SEAT_Z + 0.31), (0.38, 0.035, 0.05))
     mb.box("back_mid", WOOD, (cx, cy + 0.165, SEAT_Z + 0.04), (0.32, 0.03, 0.05))
 
@@ -118,16 +119,22 @@ def build_chair_pads(atlas):
     cx, cy = CHAIR.x, CHAIR.y
     seat = K.rounded_box("seat_pad", "ffb3c7", (cx, cy - 0.005, SEAT_Z - 0.018), (0.31, 0.30, 0.036), 0.016, atlas)
     back = K.rounded_box("back_pad", "ffb3c7", (cx, cy + 0.14, SEAT_Z + 0.16), (0.30, 0.03, 0.27), 0.014, atlas)
-    tray = K.rounded_box("tray", "ffffff", (cx, TRAY_Y, TRAY_Z - 0.012), (0.54, 0.27, 0.024), 0.011, atlas)
-    inset = K.rounded_box("tray_inset", "bfe8c8", (cx, TRAY_Y - 0.01, TRAY_Z - 0.002), (0.46, 0.18, 0.006),
-                          0.003, atlas)
-    lip = K.rounded_box("tray_lip", "ffffff", (cx, TRAY_Y - 0.125, TRAY_Z + 0.006), (0.52, 0.022, 0.024), 0.01,
+    # U-shaped tray hugging the belly: front part up to TRAY_BACK, two wings reaching back beside
+    # the belly where the hands rest (x ~ +-0.09 m)
+    front = TRAY_Y - 0.135
+    depth = TRAY_BACK - front
+    tray = K.rounded_box("tray", "ffffff", (cx, front + depth / 2, TRAY_Z - 0.012), (0.54, depth, 0.024), 0.011, atlas)
+    wings = [K.rounded_box("tray_wing", "ffffff", (cx + sx * 0.18, TRAY_BACK + 0.02, TRAY_Z - 0.012),
+                           (0.18, 0.16, 0.024), 0.011, atlas) for sx in (-1, 1)]
+    inset = K.rounded_box("tray_inset", "bfe8c8", (cx, front + depth / 2 - 0.005, TRAY_Z - 0.002),
+                          (0.46, depth - 0.07, 0.006), 0.003, atlas)
+    lip = K.rounded_box("tray_lip", "ffffff", (cx, front + 0.01, TRAY_Z + 0.006), (0.52, 0.022, 0.024), 0.01,
                         atlas)
     mb = C.MeshBuilder()
-    for sx in (-1, 1):  # tray rails to the arm rests
-        mb.box("tray_rail", "ffffff", (cx + sx * 0.18, TRAY_Y + 0.12, TRAY_Z - 0.03), (0.03, 0.16, 0.02))
+    for sx in (-1, 1):  # tray rails down to the arm posts
+        mb.box("tray_rail", "ffffff", (cx + sx * 0.2, cy + 0.0, TRAY_Z - 0.03), (0.03, 0.18, 0.02))
     rails = mb.build("tray_rails", atlas)
-    return [seat, back, tray, inset, lip, rails]
+    return [seat, back, tray, inset, lip, rails] + wings
 
 
 def build_tray_props(mb):

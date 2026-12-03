@@ -139,12 +139,12 @@ def build_crib(atlas):
                              atlas, cell=0.06))
     obs.append(K.rounded_box("bumper", "ffb3c7", (cx, cy + iy / 2 - 0.035, MATTRESS_Z + 0.09), (ix - 0.02, 0.05, 0.18),
                              0.024, atlas, cell=0.08))
-    # thin folded blanket at the foot end, small pillow under the head (anchor_bed + 0.17 m)
+    # thin folded blanket at the foot end, thin pillow under the head (anchor_bed + 0.12..0.26 m)
     obs.append(K.rounded_box("blanket", "fbd3dc", (cx, cy - iy / 2 + 0.1, MATTRESS_Z + 0.012), (ix - 0.05, 0.13, 0.024),
                              0.01, atlas, cell=0.06))
     obs.append(K.rounded_box("blanket_fold", "ffb3c7", (cx, cy - iy / 2 + 0.163, MATTRESS_Z + 0.026),
                              (ix - 0.05, 0.022, 0.008), 0.004, atlas, cell=0.1))
-    obs.append(K.rounded_box("pillow", "ffe9f0", (cx, cy + 0.02 + 0.17, MATTRESS_Z + 0.012), (0.22, 0.13, 0.024), 0.011,
+    obs.append(K.rounded_box("pillow", "ffe9f0", (cx, cy + 0.02 + 0.19, MATTRESS_Z + 0.008), (0.22, 0.14, 0.016), 0.007,
                              atlas, cell=0.05))
     return obs
 

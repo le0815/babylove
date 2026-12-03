@@ -12,7 +12,8 @@ at anchor_baby / anchor_changing that is never exported).
 Scene contract (ART_3D §8, brief A4.R1):
   cam_main         9:16, vertical FOV 38 deg, front view of the baby tub, looking down ~15 deg;
                    the seated baby fills ~45 % of the frame height.
-  anchor_baby      inner floor of the baby tub where the baby's bottom sits. Local axes = world:
+  anchor_baby      top of the low bath seat in the tub where the baby's bottom sits (pose tub_idle:
+                   back resting on the rear wall ~0.09 m behind, heels on the tub floor). Local axes = world:
                    +Z up (+Y glTF), baby faces -Y (+Z glTF), toward cam_main.
   tub_water        water surface inside the tub (separate mesh, DEV may hide or animate it).
   shower_head      hand shower (separate mesh) resting in its wall holder; children:
@@ -52,6 +53,7 @@ TUB_DIMS = (0.80, 0.50, 0.27)
 CHG = Vector((-1.45, BACK - 0.37, 0.0))   # changing table footprint centre
 CHG_DIMS = (0.82, 0.70, 0.84)
 PAD_T = 0.07
+SEAT_H = 0.032                   # bath seat under the baby's bottom (heels reach the tub floor)
 WIN = (-1.45, 1.62, 0.5, 0.42)   # window centre x, centre z, width, height
 SHOWER = Vector((0.17, BACK - 0.05, 1.02))   # shower holder on the wall
 CAM_PITCH, CAM_DIST = 17.0, 1.26
@@ -164,7 +166,7 @@ def build_pad(atlas, top_z):
     for s in (-1, 1):
         obs.append(K.rounded_box("rail_side", "ffffff", (cx + s * (CHG_DIMS[0] / 2 - 0.02), cy + 0.04, top_z + 0.07),
                                  (0.035, CHG_DIMS[1] - 0.08, 0.14), 0.015, atlas))
-    return obs, Vector((cx, cy + 0.02, top_z + PAD_T))
+    return obs, Vector((cx, cy - 0.01, top_z + PAD_T))
 
 
 def ray_down(sc, x, y, z0=3.0):
@@ -217,14 +219,22 @@ def main():
     pad, chg_anchor = build_pad(atlas, chg_top)
     bpy.context.view_layer.update()
     tub_floor, _ = ray_down(sc, TUB.x, TUB.y, 2.0)
-    water_z = tub_floor.z + 0.085
+    # pose tub_idle: back reclined 20 deg resting on the rear wall 0.088 m behind the seat contact,
+    # heels 0.028 m below the bottom -> a low bath seat under the bottom, water 0.083 m above it
+    d_back = ray_side(sc, Vector((TUB.x, TUB.y, tub_floor.z + 0.14)), (0, 1))
+    seat_y = TUB.y + d_back - 0.088 - 0.01
+    seat_top = tub_floor.z + SEAT_H
+    seat_pt = Vector((TUB.x, seat_y, seat_top))
+    water_z = seat_top + 0.083
     inner = [ray_side(sc, Vector((TUB.x, TUB.y, water_z)), d) for d in ((1, 0), (-1, 0), (0, 1), (0, -1))]
     water_dims = (inner[0] + inner[1] - 0.02, inner[2] + inner[3] - 0.02)
     duck = K.polyhaven(os.path.join(K.CC0, "polyhaven_rubber_duck_toy", "rubber_duck_toy_1k.gltf"), atlas,
                        (TUB.x + 0.15, TUB.y - 0.08, water_z - 0.02), rot_z=-30,
                        dims=(None, None, 0.085), ratio=0.22)
-    print("PARTS", {o.name: C.tri_count(o)[0] for o in [shell] + props + pad + [duck]})
-    static = K.join([shell] + props + pad + [duck], "room_static")
+    bath_seat = K.rounded_box("bath_seat", "ffffff", (TUB.x, seat_y + 0.01, tub_floor.z + SEAT_H / 2),
+                              (0.2, 0.15, SEAT_H), 0.012, atlas, cell=0.05)
+    print("PARTS", {o.name: C.tri_count(o)[0] for o in [shell] + props + pad + [duck, bath_seat]})
+    static = K.join([shell] + props + pad + [duck, bath_seat], "room_static")
 
     # water (separate) and window glass
     wb = K.rounded_box("tub_water", "b8e0ff", (TUB.x, TUB.y, water_z - 0.005),
@@ -241,9 +251,9 @@ def main():
     hit.parent = head
     a_sh = K.empty("anchor_shower", nozzle, "SINGLE_ARROW", rot=(90, 0, 0), size=0.06)
     a_sh.parent = head
-    a_baby = K.empty("anchor_baby", tub_floor)
+    a_baby = K.empty("anchor_baby", seat_pt)
     a_chg = K.empty("anchor_changing", chg_anchor, head_dir="+Y blender / -Z gltf")
-    aim = tub_floor + Vector((0, 0.0, 0.20))
+    aim = seat_pt + Vector((0, 0.0, 0.17))
     cam = K.camera("cam_main", aim, CAM_PITCH, CAM_DIST, VFOV)
     c_aim = chg_anchor + Vector((0, -0.05, 0.05))
     cam_chg = K.camera("cam_changing", c_aim, CHG_PITCH, CHG_DIST, VFOV)
@@ -274,7 +284,7 @@ def main():
         ("feet_end", a_chg.location + Vector((0, -0.25, 0.0))), ("window_main", window.location))}
     baby_h = frame["anchor_baby"][1] - frame["baby_head_top"][1]
     lying = frame_c["feet_end"][1] - frame_c["head_end"][1]
-    hit_targets = [("anchor_baby", tub_floor, 0.001), ("anchor_changing", chg_anchor, 0.001),
+    hit_targets = [("anchor_baby", seat_pt, 0.001), ("anchor_changing", chg_anchor, 0.001),
                    ("anchor_shower", a_sh.matrix_world.translation.copy(), 0.001)]
 
     blend = os.path.join(paths["src"], NAME + ".blend")
@@ -295,7 +305,8 @@ def main():
         ("shower_head", tuple(round(v, 3) for v in head.matrix_world.translation)),
         ("framing cam_main", {k: tuple(round(v, 3) for v in xy) for k, xy in frame.items()}),
         ("framing cam_changing", {k: tuple(round(v, 3) for v in xy) for k, xy in frame_c.items()}),
-        ("seated baby (0.36 m)", "%.0f %% of cam_main" % (baby_h * 100)), ("water", "z %.3f dims %s" % (water_z, tuple(round(v, 3) for v in water_dims))),
+        ("seated baby (0.36 m)", "%.0f %% of cam_main" % (baby_h * 100)),
+        ("tub", "floor z %.3f, rear wall %.3f m behind the seat contact at +0.14 m" % (tub_floor.z, d_back - (seat_y - TUB.y))), ("water", "z %.3f dims %s" % (water_z, tuple(round(v, 3) for v in water_dims))),
         ("lying baby (0.5 m)", "%.0f %% of cam_changing" % (lying * 100)),
         ("bake", "ref %.3f raw min %.3f max %.3f" % (ref, lmin, lmax)),
         ("glb bytes", g["bytes"]), ("glb triangles", g["tris"]), ("glb materials", g["materials"]),
