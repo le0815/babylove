@@ -88,6 +88,7 @@ export class BabyController {
   private readonly localPoint = new Vector3();
   private readonly fading = new Map<AnimationAction, number>();
   private asleep = false;
+  private useRestLegs?: boolean;
   private petClip = 'pet';
   private action: AnimationAction | null = null;
   private clipState: AnimState | null = null;
@@ -209,8 +210,15 @@ export class BabyController {
       : null;
   }
 
-  setAsleep(asleep: boolean, now: number) {
-    if (this.asleep === asleep) return;
+  setScreenClip(name: string, asleep: boolean, now: number, restLegs: boolean) {
+    this.useRestLegs = restLegs;
+    const clip = this.clips.get(name);
+    if (clip) this.tripoClips?.setBase(clip);
+    this.setAsleep(asleep, now, true);
+  }
+
+  setAsleep(asleep: boolean, now: number, reset = false) {
+    if (!reset && this.asleep === asleep) return;
     this.asleep = asleep;
     for (const { bone, rotation, scale } of this.bones.values()) {
       bone.quaternion.copy(rotation);
@@ -413,7 +421,7 @@ export class BabyController {
       this.tilt.value,
     );
     this.morphs.clear();
-    if (this.asleep)
+    if (this.useRestLegs ?? this.asleep)
       for (const [joint, rest] of this.legRest) joint.quaternion.copy(rest);
     if (!this.tripoClips) this.tripo?.(0, 0);
     for (const layer of layers) this.applyLayer(layer);
@@ -514,7 +522,7 @@ export class BabyController {
   }
 
   private updateClip(deltaMs: number, immediate = false, now = 0) {
-    if (this.tripoClips && !this.asleep) {
+    if (this.tripoClips) {
       const key = this.state?.key;
       const gesture =
         key === 'wave_arms'

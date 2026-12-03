@@ -132,6 +132,9 @@ export class InputRouter {
         this.state,
         sample,
         this.pressHit?.object.userData.draggable === true,
+        !!this.pressHit ||
+          this.state.active?.phase === 'stroking' ||
+          (type === 'move' && !!this.hitTest(sample)),
       ),
     );
     if (type === 'move') this.previousStrokeX = sample.x;

@@ -10,10 +10,13 @@ body {
   display: grid;
   place-items: center;
   overflow: hidden;
+  background: radial-gradient(ellipse at center, #f4dbca, #d0b7ba);
 }
 
 #stage {
   position: relative;
+  background: #f9e6d9;
+  overflow: hidden;
   width: min(100vw, calc(100dvh * 9 / 16));
   aspect-ratio: 9 / 16;
   container-type: size;
@@ -55,14 +58,128 @@ body {
 .sleep-lamp {
   position: absolute;
   inset: 4cqw 4cqw auto auto;
-  min-height: 44px;
-  padding: 0 3cqw;
-  border: 1px solid #aaa6d1;
-  border-radius: 10px;
-  color: #f7efff;
-  background: #383257;
-  font:
-    600 14px system-ui,
-    sans-serif;
+}
+
+.screen-nav,
+.room-actions {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2.4cqw, 16px);
+}
+.screen-nav {
+  width: max-content;
+  bottom: max(2.4cqh, env(safe-area-inset-bottom));
+  padding: 6px 10px;
+  border: 1px solid #fff9;
+  border-radius: 100px;
+  background: #fff1e3db;
+  box-shadow: 0 4px 16px #69444940;
+}
+.screen-nav button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: clamp(56px, 16cqw, 84px);
+  flex: none;
+  aspect-ratio: 1;
+  border: 2px solid #fff8;
+  border-radius: 50%;
+  background: #fff4ea;
+  color: #70494a;
   cursor: pointer;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.screen-nav button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto -10% 0;
+  height: var(--level);
+  border-radius: 50% 40% 0 0 / 5px 5px 0 0;
+  background: linear-gradient(
+    var(--water),
+    color-mix(in srgb, var(--water), white 28%)
+  );
+  transition: height 0.4s;
+}
+[data-screen='home'] {
+  --water: #ffb3c1;
+}
+[data-screen='kitchen'] {
+  --water: #ffcf83;
+}
+[data-screen='bathroom'] {
+  --water: #91dacd;
+}
+[data-screen='sleep'] {
+  --water: #c3b4ec;
+}
+.screen-nav button[aria-current='page'] {
+  transform: translateY(-5px);
+  box-shadow:
+    0 0 0 3px #886269,
+    0 5px 8px #68494d33;
+}
+.screen-nav svg {
+  width: 65%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.screen-nav button.low {
+  --water: #ec8386;
+  background: #ffdad7;
+  animation: need-bounce 1.5s infinite;
+}
+@keyframes need-bounce {
+  25% {
+    translate: 0 -5px;
+  }
+  45% {
+    translate: 0 0;
+  }
+}
+.screen-nav button:active,
+.room-actions button:active {
+  scale: 0.93;
+}
+.room-actions {
+  bottom: calc(
+    max(2.4cqh, env(safe-area-inset-bottom)) + clamp(56px, 16cqw, 84px) + 24px
+  );
+}
+.room-actions[hidden] {
+  display: none;
+}
+.room-actions button,
+.sleep-lamp {
+  white-space: nowrap;
+  min-height: 44px;
+  border: 2px solid #fff8;
+  border-radius: 24px;
+  padding: 0 18px;
+  background: #fff1df;
+  color: #68464b;
+  font:
+    600 16px ui-rounded,
+    sans-serif;
+  box-shadow: 0 3px 8px #63444933;
+  cursor: pointer;
+}
+.room-actions button[aria-pressed='true'] {
+  background: #a7dfd6;
+  border-color: #568d86;
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen-nav button.low {
+    animation: none;
+  }
 }

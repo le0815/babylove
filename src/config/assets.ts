@@ -155,8 +155,19 @@ export const roomNodes = new Map<
       later: ['anchor_lamp'],
     },
   ],
-  ['bathroom', { required: ['cam_changing', 'anchor_shower', 'hit_shower'] }],
+  [
+    'bathroom',
+    {
+      required: [
+        'cam_changing',
+        'anchor_changing',
+        'anchor_shower',
+        'hit_shower',
+      ],
+    },
+  ],
   ['kitchen', { required: ['hit_fridge'] }],
+  ['sleep', { required: ['hit_lamp'] }],
   ['playroom', { required: ['hit_toy_shelf'] }],
   ['medicine', { required: ['hit_medicine_cabinet'] }],
 ]);

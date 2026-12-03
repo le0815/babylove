@@ -17,7 +17,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createBaby } from '../../src/core/babyState';
 import { BabyController } from '../../src/game/baby/BabyController';
 import { AssetLoader } from '../../src/game/assets/AssetLoader';
-import { loadBedroom } from '../../src/game/Bedroom';
+import { createRoomManager } from '../../src/game/RoomManager';
+import { screenConfig, screens } from '../../src/config/screens';
 import { Object3D, type WebGLRenderer } from 'three';
 import { createTripoReview } from '../../src/game/baby/TripoReview';
 
@@ -94,7 +95,8 @@ test('seated Tripo fits cam_main and closes both hands reproducibly', async () =
       );
     vi.spyOn(AssetLoader.prototype, 'preload').mockResolvedValue([]);
     vi.spyOn(AssetLoader.prototype, 'load').mockImplementation(load);
-    const room = await loadBedroom({} as WebGLRenderer, 32);
+    const room = await createRoomManager({} as WebGLRenderer, 32, false);
+    (await room.resolve('home', 'tub', true))();
     const asset = room.baby,
       root = asset.scene;
     const baby = new BabyController(asset, 0);
@@ -333,3 +335,116 @@ test('seated Tripo fits cam_main and closes both hands reproducibly', async () =
     vi.unstubAllGlobals();
   }
 }, 15000);
+
+test('loads rooms on demand and keeps one rig across fallback and delivered assets', async () => {
+  vi.stubGlobal('self', globalThis);
+  vi.stubGlobal('createImageBitmap', async () => ({
+    width: 2048,
+    height: 2048,
+  }));
+  try {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const delivered = new Set<string>();
+    vi.spyOn(AssetLoader.prototype, 'has').mockImplementation((key) =>
+      delivered.has(key),
+    );
+    const load = vi
+      .spyOn(AssetLoader.prototype, 'load')
+      .mockImplementation(async (key) => {
+        const fixture = delivered.has(key) ? screenConfig.fallbackRoom : key;
+        const bytes = await readFile(
+          new URL(
+            '../../public/assets/3d/' + fixture + '.glb',
+            import.meta.url,
+          ),
+        );
+        return loader.parseAsync(Uint8Array.from(bytes).buffer, '');
+      });
+    const room = await createRoomManager({} as WebGLRenderer, 32, false);
+    expect(load).toHaveBeenCalledTimes(1);
+    const root = room.baby.scene;
+    const authored = room.baby.animations
+      .find((clip) => clip.name === screenConfig.fallbackClip)!
+      .clone();
+    authored.name = screens.kitchen.clip;
+    room.baby.animations.push(authored);
+    const baby = new BabyController(room.baby, 0);
+    const body = root.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
+    const enter = async (
+      screen: keyof typeof screens,
+      mode: 'tub' | 'changing' = 'tub',
+    ) => {
+      const pose = (await room.resolve(screen, mode))();
+      baby.setScreenClip(pose.clip, room.asleep, 0, pose.restLegs);
+      expect(room.screen).toBe(screen);
+      expect(room.baby.scene).toBe(root);
+      return pose;
+    };
+    const material = body.material as MeshStandardMaterial;
+    const openEyes = material.map!;
+    const closedEyes = openEyes.clone();
+    const texture = vi
+      .spyOn(AssetLoader.prototype, 'loadTexture')
+      .mockResolvedValue(closedEyes);
+    expect((await enter('home')).restLegs).toBe(true);
+    expect(root.parent?.name).toBe('anchor_stand');
+    room.camera.aspect = 9 / 16;
+    room.camera.updateProjectionMatrix();
+    baby.update(
+      16,
+      16,
+      createBaby(0),
+      room.camera.getWorldPosition(new Vector3()),
+      false,
+    );
+    room.scene.updateMatrixWorld(true);
+    body.computeBoundingBox();
+    const bounds = body.boundingBox!.clone().applyMatrix4(body.matrixWorld);
+    expect(bounds.min.y).toBeCloseTo(screenConfig.bedroomFloorY, 3);
+    expect(bounds.min.clone().project(room.camera).y).toBeGreaterThan(-0.75);
+    expect(bounds.max.clone().project(room.camera).y).toBeLessThan(0.8);
+
+    const seat = room.scene.getObjectByName('bouncer')!;
+    expect(seat.visible).toBe(false);
+    expect((await enter('kitchen')).clip).toBe(screens.kitchen.clip);
+    expect(seat.visible).toBe(true);
+    expect(root.parent?.name).toBe('anchor_baby');
+    await enter('bathroom');
+    await enter('bathroom', 'changing');
+    expect(room.mode).toBe('changing');
+    expect(room.camera.name).toBe('cam_sleep');
+    expect(root.parent?.name).toBe('anchor_bassinet');
+    await enter('sleep');
+    room.toggleLamp();
+    await vi.waitFor(() => expect(material.map).toBe(closedEyes));
+    expect(room.asleep).toBe(true);
+    await enter('home');
+    expect(material.map).toBe(openEyes);
+    await enter('sleep');
+    expect(room.asleep).toBe(true);
+    room.toggleLamp();
+    expect(material.map).toBe(openEyes);
+    expect(texture).toHaveBeenCalledTimes(1);
+    expect(
+      vi
+        .mocked(AssetLoader.prototype.load)
+        .mock.calls.filter(([key]) => key === screenConfig.fallbackRoom),
+    ).toHaveLength(1);
+
+    delivered.add(screens.kitchen.room);
+    const bedroom = room.scene;
+    expect((await enter('kitchen')).clip).toBe(screens.kitchen.clip);
+    expect(room.scene).not.toBe(bedroom);
+    expect(bedroom.getObjectById(root.id)).toBeUndefined();
+    const kitchen = room.scene;
+    await enter('sleep');
+    await enter('kitchen');
+    expect(room.scene).toBe(kitchen);
+    expect(
+      load.mock.calls.filter(([key]) => key === screens.kitchen.room),
+    ).toHaveLength(1);
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});

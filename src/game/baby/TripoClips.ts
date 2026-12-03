@@ -17,7 +17,7 @@ const digitTrack = /^[LR]_(Thumb|Index|Mid|Ring|Pinky)[123]\.quaternion$/;
 // arm/digit deltas so an open-hand or standing reference never replaces the seat.
 export class TripoClips {
   private readonly mixer: AnimationMixer;
-  private readonly idle?: AnimationAction;
+  private idle?: AnimationAction;
   private readonly overlays = new Map<TripoGesture, AnimationAction>();
   private readonly fingers: Object3D[];
   private active?: AnimationAction;
@@ -50,6 +50,11 @@ export class TripoClips {
         this.mixer.clipAction(overlay).setLoop(LoopOnce, 1),
       );
     }
+  }
+  setBase(clip: AnimationClip) {
+    this.stop();
+    this.idle = this.mixer.clipAction(clip).reset().play();
+    this.mixer.update(0);
   }
   stop() {
     this.mixer.stopAllAction();
