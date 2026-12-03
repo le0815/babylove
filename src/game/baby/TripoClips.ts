@@ -1,0 +1,107 @@
+import {
+  AnimationClip,
+  AnimationMixer,
+  AnimationUtils,
+  LoopOnce,
+  type AnimationAction,
+  type Object3D,
+} from 'three';
+import { CHARACTER } from '../../config/character';
+
+export type TripoGesture = 'wave_arms' | 'grasp' | 'grasp_L' | 'grasp_R';
+const fade = CHARACTER.tripo.crossfadeMs / 1000;
+
+// The export bakes the entire skeleton into each take. Use only the authored
+// arm/digit deltas so an open-hand or standing reference never replaces the seat.
+export class TripoClips {
+  private readonly mixer: AnimationMixer;
+  private readonly idle?: AnimationAction;
+  private readonly overlays = new Map<TripoGesture, AnimationAction>();
+  private readonly fingers: Object3D[];
+  private active?: AnimationAction;
+  private startedAt?: number;
+  readonly hasIdle: boolean;
+  constructor(root: Object3D, clips: Map<string, AnimationClip>) {
+    this.mixer = new AnimationMixer(root);
+    this.fingers = ['L', 'R'].map((s) =>
+      root.getObjectByName('player_finger_' + s)!,
+    );
+    const idle = clips.get('idle_bounce');
+    this.hasIdle = !!idle;
+    if (idle) this.idle = this.mixer.clipAction(idle);
+    for (const key of ['wave_arms', 'grasp', 'grasp_L', 'grasp_R'] as const) {
+      const wave = key === 'wave_arms';
+      const src = clips.get(wave ? key : 'grasp');
+      if (!src) continue;
+      const tracks = src.tracks
+        .filter(
+          ({ name }) =>
+            (wave
+              ? /^[LR]_(Clavicle|Upperarm|Forearm|Hand)\.quaternion$/
+              : /^[LR]_(Thumb|Index|Mid|Ring|Pinky)[123]\.quaternion$/
+            ).test(name) &&
+            ((key !== 'grasp_L' && key !== 'grasp_R') ||
+              name[0] === key.at(-1)),
+        )
+        .map((track) => track.clone());
+      const overlay = new AnimationClip(key, src.duration, tracks);
+      AnimationUtils.makeClipAdditive(overlay, 0, src);
+      this.overlays.set(
+        key,
+        this.mixer.clipAction(overlay).setLoop(LoopOnce, 1),
+      );
+    }
+  }
+  stop() {
+    this.mixer.stopAllAction();
+    this.active = undefined;
+    this.startedAt = undefined;
+    this.fingers.forEach((prop) => (prop.visible = false));
+  }
+  update(delta: number, now: number, key?: TripoGesture, start?: number) {
+    this.idle?.play();
+    const next = key && this.overlays.get(key);
+    if (next !== this.active || (next && start !== this.startedAt)) {
+      if (this.active)
+        this.active
+          .setEffectiveWeight(this.active.getEffectiveWeight())
+          .fadeOut(fade);
+      if (next) {
+        next.reset().setEffectiveWeight(1).fadeIn(fade).play();
+        next.clampWhenFinished = true;
+      }
+      this.active = next;
+      this.startedAt = start;
+    }
+    if (next && start !== undefined)
+      next.time = Math.max(0, (now - start) / 1000 - delta);
+    this.mixer.update(delta);
+    this.fingers.forEach(
+      (prop, i) =>
+        (prop.visible = !!next && key === (i === 0 ? 'grasp_L' : 'grasp_R')),
+    );
+  }
+  seek(
+    baseTime: number,
+    key: TripoGesture | undefined,
+    time: number,
+    weight: number,
+  ) {
+    if (this.idle) {
+      this.idle.play();
+      this.idle.time = baseTime % this.idle.getClip().duration;
+    }
+    for (const [name, action] of this.overlays) {
+      if (name !== key) {
+        action.stop();
+        continue;
+      }
+      action.play().setEffectiveWeight(weight);
+      action.time = time;
+    }
+    this.mixer.update(0);
+    const applied = !!key && this.overlays.has(key);
+    this.fingers.forEach((prop) => (prop.visible = applied && key === 'grasp'));
+    return applied;
+  }
+}

@@ -161,12 +161,7 @@ if (import.meta.env.DEV) {
 void loadBedroom(renderer, maxParticles, legacy)
   .then((bedroom) => {
     const baby = new BabyController(bedroom.baby, performance.now());
-    if (
-      import.meta.env.DEV &&
-      !legacy &&
-      updateDebug &&
-      query.get('review') === '1'
-    )
+    if (import.meta.env.DEV && !legacy && query.get('review') === '1')
       review = createTripoReview(
         bedroom.baby.scene,
         bedroom.camera,

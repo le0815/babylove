@@ -60,6 +60,7 @@ export function checkAsset(fileName: string, summary: AssetSummary): string[] {
   }
 
   if (tripo) {
+    requireNames('clips', tripoContract.clips, summary.clips);
     requireNames('bones', tripoContract.bones, summary.bones);
     checkBudget('Bones', summary.bones.length, tripoContract.bones.length);
   } else if (type === 'baby') {

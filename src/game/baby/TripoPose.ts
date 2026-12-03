@@ -30,6 +30,22 @@ function aim(b: Bone, child: Bone, target: Vector3) {
   );
 }
 
+export function attachTripoFinger(hand: Bone, side: 'L' | 'R') {
+  const prop = new Mesh(
+    new CylinderGeometry(cfg.radius, cfg.radius, cfg.length, 16),
+    new MeshStandardMaterial({ color: 0xedb99d }),
+  );
+  prop.name = 'player_finger_' + side;
+  prop.position.fromArray(cfg.palm[side].center);
+  prop.quaternion.setFromUnitVectors(
+    new Vector3(0, 1, 0),
+    new Vector3().fromArray(cfg.palm[side].axis).normalize(),
+  );
+  prop.scale.divide(hand.getWorldScale(new Vector3()));
+  hand.add(prop);
+  prop.visible = false;
+}
+
 // Bake local rotations once, in the exported rig's anatomical frame. Interpolation
 // then remains independent of bone roll and never accumulates frame to frame.
 export function prepareTripoPose(get: (role: string) => Bone) {
@@ -57,22 +73,7 @@ export function prepareTripoPose(get: (role: string) => Bone) {
       .normalize();
     if (normal.dot(direction(bone('finger_thumb1'), bone('finger_thumb3'))) < 0)
       normal.negate();
-    const prop = new Mesh(
-      new CylinderGeometry(cfg.radius, cfg.radius, cfg.length, 16),
-      new MeshStandardMaterial({ color: 0xedb99d }),
-    );
-    prop.name = 'player_finger_' + side;
-    const center = point(mid).addScaledVector(normal, cfg.radius);
-    prop.position.copy(hand.worldToLocal(center));
-    prop.quaternion.setFromUnitVectors(
-      new Vector3(0, 1, 0),
-      across
-        .clone()
-        .applyQuaternion(hand.getWorldQuaternion(new Quaternion()).invert()),
-    );
-    prop.scale.divide(hand.getWorldScale(new Vector3()));
-    hand.add(prop);
-    prop.visible = false;
+    const prop = hand.getObjectByName('player_finger_' + side)!;
     const curls = [];
     for (const digit of digits) {
       const thumb = digit === 'thumb';

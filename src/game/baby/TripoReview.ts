@@ -6,7 +6,7 @@ import type { BabyController } from './BabyController';
 const durations = CHARACTER.tripo.reviewMs;
 type Step = keyof typeof durations;
 const steps = Object.keys(durations) as Step[];
-const cameras = ['main', 'hand_L', 'hand_R', 'face'] as const;
+const cameras = ['main', 'hand_L', 'hand_R', 'face', 'side'] as const;
 type Camera = (typeof cameras)[number];
 export interface ReviewControls {
   step(name: Step): void;
@@ -26,6 +26,7 @@ export function createTripoReview(
     time = 0,
     paused = false;
   const cycle = Object.values(durations).reduce<number>((a, b) => a + b, 0);
+  const sideOffset = new Vector3(0.9, 0.19, 0.09);
   const target = new Vector3();
   const controls: ReviewControls = {
     step(name) {
@@ -61,30 +62,56 @@ export function createTripoReview(
         continue;
       }
       const p = offset / durations[key];
-      const wave =
-        key === 'wave_arms'
-          ? Math.min(
-              1,
-              offset / CHARACTER.blendMs,
-              (durations[key] - offset) / CHARACTER.blendMs,
-            )
-          : 0;
-      baby.reviewPose(
-        time,
+      const {
+        crossfadeMs,
+        fps,
+        holdFrame,
+        closedFrame,
+        releaseFrame,
+        lastFrame,
+      } = CHARACTER.tripo;
+      const fadeIn = Math.min(1, offset / crossfadeMs);
+      const fadeOut = Math.min(1, (durations[key] - offset) / crossfadeMs);
+      const waving = key === 'wave_arms';
+      const grasp = key === 'grasp' || key === 'hold' || key === 'release';
+      const wave = waving ? Math.min(fadeIn, fadeOut) : 0;
+      let grip = 0,
+        frame = 0,
+        weight = wave;
+      switch (key) {
+        case 'grasp':
+          grip = p;
+          frame = p * closedFrame;
+          weight = fadeIn;
+          break;
+        case 'hold':
+          grip = 1;
+          frame = holdFrame;
+          weight = 1;
+          break;
+        case 'release':
+          grip = 1 - p;
+          frame = releaseFrame + p * (lastFrame - releaseFrame);
+          weight = fadeOut;
+          break;
+      }
+      baby.reviewPose({
+        now: time,
         wave,
-        key === 'hold'
-          ? 1
-          : key === 'grasp'
-            ? p
-            : key === 'release'
-              ? 1 - p
-              : 0,
-        key === 'look_around' ? Math.sin(2 * Math.PI * p) : 0,
-        Math.sin(2 * Math.PI * CHARACTER.reactions.wave_arms.cycles * p),
-      );
+        grip,
+        weight,
+        key: grasp ? 'grasp' : waving ? 'wave_arms' : undefined,
+        clipTime: grasp ? frame / fps : offset / 1000,
+        lookPhase: key === 'look_around' ? Math.sin(2 * Math.PI * p) : 0,
+        sway: Math.sin(2 * Math.PI * CHARACTER.reactions.wave_arms.cycles * p),
+      });
       break;
     }
-    if (camera !== 'main') {
+    if (camera === 'side') {
+      root.getObjectByName(tripoRig.waist)!.getWorldPosition(target);
+      close.position.copy(target).add(sideOffset);
+      close.lookAt(target);
+    } else if (camera !== 'main') {
       const face = camera === 'face',
         side = camera === 'hand_R' ? 'R' : 'L';
       root

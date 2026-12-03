@@ -282,12 +282,18 @@ export async function loadBedroom(
       baby.scene.scale,
     );
     if (!legacy) {
-      baby.scene.scale.multiplyScalar(CHARACTER.tripo.seatScale);
+      baby.scene.scale.multiplyScalar(
+        sleeping ? CHARACTER.tripo.sleepScale : CHARACTER.tripo.seatScale,
+      );
       if (sleeping) {
         baby.scene.position.y += CHARACTER.tripo.sleepLift;
         baby.scene.position.z += CHARACTER.tripo.sleepCenter;
         baby.scene.rotateX(MathUtils.degToRad(CHARACTER.tripo.sleepPitch));
-      } else baby.scene.position.y += CHARACTER.tripo.seatOffset;
+      } else {
+        baby.scene.position.y += CHARACTER.tripo.seatOffset;
+        baby.scene.position.z += CHARACTER.tripo.seatDepth;
+        baby.scene.rotateX(MathUtils.degToRad(CHARACTER.tripo.seatPitch));
+      }
     }
     seatShadow.mesh.visible = !sleeping;
     bedShadow.mesh.visible = sleeping;
