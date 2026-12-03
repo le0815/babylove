@@ -221,6 +221,7 @@ void createRoomManager(renderer, maxParticles, legacy)
     let desired = initial;
     let desiredMode: BathMode = 'tub';
     let generation = 0;
+    let pendingNavigation: AbortController | undefined;
     let queue = Promise.resolve();
     const fade = async (from: number, to: number) => {
       const animation = canvas.animate([{ opacity: from }, { opacity: to }], {
@@ -236,11 +237,19 @@ void createRoomManager(renderer, maxParticles, legacy)
       if (review || (key === desired && mode === desiredMode)) return queue;
       desired = key;
       desiredMode = mode;
+      pendingNavigation?.abort();
+      const navigation = new AbortController();
+      pendingNavigation = navigation;
       const request = ++generation;
       queue = queue
         .then(async () => {
           if (request !== generation) return;
-          const apply = await rooms.resolve(key, mode);
+          const apply = await rooms.resolve(
+            key,
+            mode,
+            false,
+            navigation.signal,
+          );
           if (request !== generation) return;
           await fade(1, 0);
           try {

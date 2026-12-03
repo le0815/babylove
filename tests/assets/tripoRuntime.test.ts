@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, vi } from 'vitest';
 import {
+  Texture,
   AnimationMixer,
   AnimationClip,
   NumberKeyframeTrack,
@@ -373,6 +374,131 @@ test('seated Tripo fits cam_main and closes both hands reproducibly', async () =
   }
 }, 15000);
 
+function mockRoomAssets() {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  return vi
+    .spyOn(AssetLoader.prototype, 'load')
+    .mockImplementation(async (key) => {
+      const bytes = await readFile(
+        new URL('../../public/assets/3d/' + key + '.glb', import.meta.url),
+      );
+      return loader.parseAsync(Uint8Array.from(bytes).buffer, '');
+    });
+}
+
+test.each([screens.sleep.clip, screens.sleep.asleepClip])(
+  'lamp with %s missing handles fallback and delayed eyes',
+  async (missing) => {
+    vi.stubGlobal('self', globalThis);
+    vi.stubGlobal('createImageBitmap', async () => ({
+      width: 2048,
+      height: 2048,
+    }));
+    try {
+      mockRoomAssets();
+      vi.spyOn(AssetLoader.prototype, 'has').mockReturnValue(true);
+      let finish!: (map: Texture) => void;
+      const texture = vi
+        .spyOn(AssetLoader.prototype, 'loadTexture')
+        .mockReturnValue(
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+        );
+      const room = await createRoomManager({} as WebGLRenderer, 32, false);
+      room.baby.animations = room.baby.animations.filter(
+        (clip) => clip.name !== missing,
+      );
+      const root = room.baby.scene;
+      const controller = new BabyController(room.baby, 0);
+      const body = root.getObjectByProperty(
+        'isSkinnedMesh',
+        true,
+      ) as SkinnedMesh;
+      const material = body.material as MeshStandardMaterial;
+      const open = material.map;
+      const closed = new Texture();
+      const enter = async (key: keyof typeof screens) => {
+        const pose = (await room.resolve(key, 'tub'))();
+        controller.setScreenClip(pose.clip, room.asleep, 0, pose.restLegs);
+        return pose.clip;
+      };
+      const toggle = () =>
+        controller.setLampClip(room.toggleLamp()!, room.asleep, 0);
+      await enter('sleep');
+      expect(texture).toHaveBeenCalledTimes(1);
+      await enter('home');
+      await enter('sleep');
+      toggle();
+      await enter('home');
+
+      // A dark-room entry waits only up to the configured deadline.
+      vi.useFakeTimers();
+      let applied = false;
+      const entry = enter('sleep').then((clip) => {
+        applied = true;
+        return clip;
+      });
+      await vi.advanceTimersByTimeAsync(screenConfig.closedEyesWaitMs - 1);
+      expect(applied).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await entry).toBe(
+        missing === screens.sleep.clip
+          ? screens.sleep.asleepClip
+          : screenConfig.fallbackClip,
+      );
+      const cancel = new AbortController();
+      const pending = room.resolve('sleep', 'tub', false, cancel.signal);
+      await vi.advanceTimersByTimeAsync(0);
+      cancel.abort();
+      await pending;
+      await enter('home');
+      finish(closed);
+      await Promise.resolve();
+      expect(material.map).toBe(open);
+
+      // Enter on the missing clip, then toggle to the available authored pose.
+      await enter('sleep');
+      if (missing === screens.sleep.clip) {
+        toggle();
+        await enter('sleep');
+      }
+      expect(root.position.toArray()).toEqual(
+        screenConfig.fallbackPose.lie_idle.offset,
+      );
+      expect(material.map).toBe(open);
+      toggle();
+      const target = room.asleep
+        ? screens.sleep.asleepClip
+        : screens.sleep.clip;
+      controller.update(16, 16, createBaby(0), new Vector3(), false);
+      expect(root.position.toArray()).toEqual(screens.sleep.offset);
+      expect(root.rotation.toArray().slice(0, 3)).toEqual(
+        screens.sleep.rotation,
+      );
+      const pelvis = root.getObjectByName('Pelvis')!;
+      const actual = pelvis.getWorldPosition(new Vector3());
+      const mixer = new AnimationMixer(root);
+      mixer
+        .clipAction(room.baby.animations.find((clip) => clip.name === target)!)
+        .play();
+      mixer.update(0.016);
+      expect(
+        actual.distanceTo(pelvis.getWorldPosition(new Vector3())),
+      ).toBeLessThan(1e-5);
+      room.update(150);
+      expect(material.map).toBe(room.asleep ? closed : open);
+      toggle();
+      room.update(150);
+      expect(material.map).toBe(open);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
 test('loads rooms on demand and keeps one rig across fallback and delivered assets', async () => {
   vi.stubGlobal('self', globalThis);
   vi.stubGlobal('createImageBitmap', async () => ({
@@ -380,19 +506,11 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     height: 2048,
   }));
   try {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const delivered = new Set<string>([screens.home.room]);
     vi.spyOn(AssetLoader.prototype, 'has').mockImplementation((key) =>
       delivered.has(key),
     );
-    const load = vi
-      .spyOn(AssetLoader.prototype, 'load')
-      .mockImplementation(async (key) => {
-        const bytes = await readFile(
-          new URL('../../public/assets/3d/' + key + '.glb', import.meta.url),
-        );
-        return loader.parseAsync(Uint8Array.from(bytes).buffer, '');
-      });
+    const load = mockRoomAssets();
     const room = await createRoomManager({} as WebGLRenderer, 32, false);
     expect(load).toHaveBeenCalledTimes(1);
     const root = room.baby.scene;
@@ -501,11 +619,24 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
         false,
       );
       room.scene.updateMatrixWorld(true);
-      body.computeBoundingBox();
       const anchor = root.parent!.getWorldPosition(new Vector3());
-      const bounds = body.boundingBox!.clone().applyMatrix4(body.matrixWorld);
+      if (mode === 'changing' || screen === 'sleep' || screen === 'kitchen') {
+        const bone = root
+          .getObjectByName(screen === 'kitchen' ? 'Pelvis' : 'Spine01')!
+          .getWorldPosition(new Vector3());
+        const furniture = room.scene.getObjectByName('room_static')!;
+        const down = new Raycaster(bone, new Vector3(0, -1, 0));
+        const support = down.intersectObject(furniture)[0].point;
+        const below = support.clone();
+        below.y -= 0.3;
+        body.computeBoundingSphere();
+        // Sample the underside of the skinned back or bottom directly below the joint.
+        const skin = new Raycaster(below, new Vector3(0, 1, 0)).intersectObject(
+          body,
+        )[0].point;
+        expect(Math.abs(skin.y - support.y)).toBeLessThan(0.012);
+      }
       if (mode === 'changing' || screen === 'sleep') {
-        expect(Math.abs(bounds.min.y - anchor.y)).toBeLessThan(0.012);
         const head = root
           .getObjectByName('hit_head')!
           .getWorldPosition(new Vector3());

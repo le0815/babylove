@@ -68,6 +68,7 @@ export async function createRoomManager(
   let closedMap: Texture | undefined;
   let texture: Promise<void> | undefined;
   let eyeDelayMs = 0;
+  let sleepPose = false;
   function loadEyes() {
     texture ??= loader
       .loadTexture(screenConfig.closedEyes)
@@ -82,6 +83,7 @@ export async function createRoomManager(
           map.minFilter = open.minFilter;
         }
         closedMap = map;
+        if (sleepPose && !lampOn && eyeDelayMs <= 0) eyes(true);
       })
       .catch(() => {
         texture = undefined;
@@ -176,7 +178,26 @@ export async function createRoomManager(
   let screen: ScreenKey = 'home';
   let mode: BathMode = 'tub';
   let lampOn = true;
-  async function resolve(key: ScreenKey, bath: BathMode, review = false) {
+  function placeBaby(
+    transform: Pick<typeof screens.sleep, 'offset' | 'rotation'>,
+    scale: number,
+  ) {
+    baby.scene.position.fromArray(transform.offset);
+    const [x, y, z] = transform.rotation;
+    baby.scene.rotation.set(
+      MathUtils.degToRad(x),
+      MathUtils.degToRad(y),
+      MathUtils.degToRad(z),
+    );
+    baby.scene.scale.setScalar(scale);
+  }
+
+  async function resolve(
+    key: ScreenKey,
+    bath: BathMode,
+    review = false,
+    signal?: AbortSignal,
+  ) {
     const view =
       key === 'bathroom' && bath === 'changing' ? changingView : screens[key];
     let fallback =
@@ -210,7 +231,21 @@ export async function createRoomManager(
     if (!(node instanceof PerspectiveCamera))
       warn('Missing camera: ' + placement.camera);
     if (!anchor) warn('Missing anchor: ' + placement.anchor);
-    if (key === 'sleep' && !legacy) await loadEyes();
+    if (key === 'sleep' && !legacy) {
+      const preload = loadEyes();
+      if (!lampOn && !closedMap && !signal?.aborted) {
+        let timer: ReturnType<typeof setTimeout>;
+        let cancel!: () => void;
+        const deadline = new Promise<void>((resolve) => {
+          cancel = resolve;
+          timer = setTimeout(resolve, screenConfig.closedEyesWaitMs);
+          signal?.addEventListener('abort', cancel, { once: true });
+        });
+        await Promise.race([preload, deadline]);
+        clearTimeout(timer!);
+        signal?.removeEventListener('abort', cancel);
+      }
+    }
     const requestedClip =
       key === 'sleep' && !lampOn ? screens.sleep.asleepClip : view.clip;
     const clip =
@@ -235,14 +270,7 @@ export async function createRoomManager(
         : fallback || legacy
           ? placement
           : screenConfig.fallbackPose[view.clip];
-      baby.scene.position.fromArray(transform.offset);
-      const [x, y, z] = transform.rotation;
-      baby.scene.rotation.set(
-        MathUtils.degToRad(x),
-        MathUtils.degToRad(y),
-        MathUtils.degToRad(z),
-      );
-      baby.scene.scale.setScalar(authored ? view.scale : placement.scale);
+      placeBaby(transform, authored ? view.scale : placement.scale);
       if (legacy && fallback) {
         baby.scene.position.set(0, 0, 0);
         baby.scene.rotation.set(0, 0, 0);
@@ -277,7 +305,8 @@ export async function createRoomManager(
         !night || lampOn,
       );
       eyeDelayMs = 0;
-      eyes(night && !lampOn);
+      sleepPose = night && clip === screens.sleep.asleepClip;
+      eyes(sleepPose && !lampOn);
       return {
         clip,
         restLegs:
@@ -318,13 +347,18 @@ export async function createRoomManager(
       lampOn = !lampOn;
       current.lighting.toggle();
       eyeDelayMs = screenConfig.sleepBlendMs / 2;
-      return lampOn ? screens.sleep.clip : screens.sleep.asleepClip;
+      const target = lampOn ? screens.sleep.clip : screens.sleep.asleepClip;
+      const available =
+        !legacy && baby.animations.some((clip) => clip.name === target);
+      sleepPose = !lampOn && available;
+      if (available) placeBaby(screens.sleep, screens.sleep.scale);
+      return target;
     },
     update(deltaMs: number) {
       current.lighting.update(deltaMs);
       if (eyeDelayMs > 0) {
         eyeDelayMs -= deltaMs;
-        if (eyeDelayMs <= 0) eyes(!lampOn);
+        if (eyeDelayMs <= 0) eyes(sleepPose && !lampOn);
       }
     },
   };

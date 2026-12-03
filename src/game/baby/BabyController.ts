@@ -232,7 +232,11 @@ export class BabyController {
 
   setLampClip(name: string, asleep: boolean, now: number) {
     const clip = this.clips.get(name);
-    if (this.poseOnly && clip && this.tripoClips) {
+    if (clip && this.tripoClips) {
+      if (!this.poseOnly) {
+        this.setScreenClip(name, asleep, now, false);
+        return;
+      }
       this.asleep = asleep;
       if (asleep) this.react('sleep', now);
       else this.state = null;
