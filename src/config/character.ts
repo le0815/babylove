@@ -13,6 +13,11 @@ export const CHARACTER = {
     waveSwing: 5,
     yaw: 30,
     nod: 20,
+    poseYawDegrees: 2.4,
+    posePitchDegrees: 1.6,
+    // Metres from Head in the standing bind frame (+Y crown, +Z face).
+    mouth: [0, 0.037, 0.103],
+    aboveHead: [0, 0.23, 0.045],
     curl: [65, 80, 65],
     thumb: [42, 35, 40],
     crossfadeMs: 150,

@@ -2,6 +2,8 @@ import { tripoContract } from '../../src/config/assets';
 import { readFile } from 'node:fs/promises';
 import { expect, test, vi } from 'vitest';
 import {
+  Bone,
+  Quaternion,
   Texture,
   AnimationMixer,
   AnimationClip,
@@ -397,7 +399,7 @@ test('seated Tripo fits cam_main and closes both hands reproducibly', async () =
     expect(fallbackBaby.reactionPath).toBe('procedural');
     expect(
       fallbackAsset.scene.getObjectByName('player_finger_L')!.visible,
-    ).toBe(true);
+    ).toBe(false);
   } finally {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -715,6 +717,76 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     expect(
       load.mock.calls.filter(([key]) => key === screens.kitchen.room),
     ).toHaveLength(1);
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+test('Tripo reactions preserve the authored skeleton and posed gaze follows anatomical axes', async () => {
+  vi.stubGlobal('self', globalThis);
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1 }));
+  try {
+    mockRoomAssets();
+    const loader = new AssetLoader();
+    const asset = await loader.load(tripoContract.key);
+    const reference = await loader.load(tripoContract.key);
+    const controller = new BabyController(asset, 0, () => 0);
+    const head = reference.scene.getObjectByName('Head')!;
+    const bindFrame = head.getWorldQuaternion(new Quaternion()).invert();
+    const mixer = new AnimationMixer(reference.scene);
+    const stats = createBaby(0);
+    for (const clip of [
+      'stand_idle',
+      'highchair_idle',
+      'tub_idle',
+      'lie_idle',
+      'sleep_idle',
+    ]) {
+      const sleeping = clip === 'sleep_idle';
+      controller.setScreenClip(clip, sleeping, 0, false);
+      const action = mixer.clipAction(
+        reference.animations.find((c) => c.name === clip)!,
+      );
+      action.reset().play();
+      if (clip === 'stand_idle')
+        controller.react('giggle', 0, { zone: 'belly', point: null });
+      for (const sign of [-1, 1]) {
+        mixer.update(0.35);
+        const frame = head
+          .getWorldQuaternion(new Quaternion())
+          .multiply(bindFrame);
+        const forward = new Vector3(0, 0, 1);
+        const target = new Vector3(sign, sign, 1)
+          .applyQuaternion(frame)
+          .add(head.getWorldPosition(new Vector3()));
+        controller.update(350, action.time * 1000, stats, target, true);
+        asset.scene.traverse((node) => {
+          if (!(node instanceof Bone)) return;
+          const expected = reference.scene.getObjectByName(node.name)!;
+          expect(node.scale.distanceTo(expected.scale)).toBeLessThan(1e-6);
+          if (node.name === 'Head' && clip !== 'stand_idle' && !sleeping) {
+            const actual = node
+              .getWorldQuaternion(new Quaternion())
+              .multiply(bindFrame);
+            const direction = forward
+              .applyQuaternion(actual)
+              .applyQuaternion(frame.invert());
+            expect(direction.x * sign).toBeGreaterThan(0.01);
+            expect(direction.y * sign).toBeGreaterThan(0.01);
+            expect(node.quaternion.angleTo(expected.quaternion)).toBeLessThan(
+              MathUtils.degToRad(3),
+            );
+          } else {
+            expect(
+              node.quaternion.angleTo(expected.quaternion),
+              node.name,
+            ).toBeLessThan(0.001);
+          }
+        });
+      }
+      action.stop();
+    }
   } finally {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

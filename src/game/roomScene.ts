@@ -1,4 +1,5 @@
 import {
+  Object3D,
   Color,
   DirectionalLight,
   HemisphereLight,
@@ -11,7 +12,7 @@ import {
   Vector3,
   MathUtils,
 } from 'three';
-import type { Object3D } from 'three';
+import { CHARACTER } from '../config/character';
 import { tripoRig } from '../config/rigTripo';
 import { RENDER } from '../config/render';
 
@@ -46,6 +47,20 @@ export function addTripoColliders(root: Object3D) {
     proxy.visible = false;
     joint.add(proxy);
   };
+  const head = root.getObjectByName(tripoRig.head)!;
+  for (const [name, offset] of [
+    ['mouth', CHARACTER.tripo.mouth],
+    ['head_top', CHARACTER.tripo.aboveHead],
+  ] as const) {
+    const anchor = new Object3D();
+    anchor.name = name;
+    anchor.position.copy(
+      head.worldToLocal(
+        head.getWorldPosition(new Vector3()).add(new Vector3(...offset)),
+      ),
+    );
+    head.add(anchor);
+  }
   attach('head', 'head', 0.092, new Vector3(0, 0.1, 0.015));
   attach('belly', 'waist', 0.061, new Vector3(0, 0.015, 0.026));
   attach('chest', 'chest', 0.052, new Vector3(0, 0, 0.022));

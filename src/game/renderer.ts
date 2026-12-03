@@ -1,5 +1,6 @@
 import { NeutralToneMapping, SRGBColorSpace, WebGLRenderer } from 'three';
 import type { PerspectiveCamera } from 'three';
+import { screens, screenConfig } from '../config/screens';
 import { RENDER } from '../config/render';
 import { clampDpr } from '../core/display';
 
@@ -32,6 +33,15 @@ export function createRenderer(stage: HTMLElement, canvas: HTMLCanvasElement) {
 
     renderer.setDrawingBufferSize(width, height, getDpr());
     if (camera) {
+      if (camera.name === screens.home.camera)
+        camera.setViewOffset(
+          width,
+          height,
+          0,
+          height * screenConfig.homeFrameShift,
+          width,
+          height,
+        );
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     }

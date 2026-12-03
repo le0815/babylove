@@ -2,7 +2,7 @@ import { newGame } from './core/newGame';
 import { startAutosave } from './core/autosave';
 import { useItem } from './core/care';
 import { ITEMS, type ItemKey } from './config/items';
-import { careGestures, type TrayKey } from './config/itemTray';
+import { careGestures, itemAnchors } from './config/itemTray';
 import { renderItemIcons } from './game/ItemModels';
 import { createItemTray } from './ui/ItemTray';
 import './style.css';
@@ -326,12 +326,8 @@ void createRoomManager(renderer, maxParticles, legacy)
           (mode) => navigate('bathroom', mode),
           toggleLamp,
         );
-    function targetPoint(key: TrayKey) {
-      const body =
-        key === 'diaper_s' || key === 'baby_soap' || key === 'wet_wipe';
-      const node =
-        rooms.baby.scene.getObjectByName(body ? 'hit_belly' : 'mouth') ??
-        rooms.babyColliders.get('hit_head')!;
+    function targetPoint(anchor: string) {
+      const node = rooms.baby.scene.getObjectByName(anchor)!;
       const point = node.getWorldPosition(new Vector3()).project(rooms.camera);
       const bounds = canvas!.getBoundingClientRect();
       return {
@@ -369,7 +365,12 @@ void createRoomManager(renderer, maxParticles, legacy)
               message = t(result);
             }
             refresh();
-            return { result, message, target: targetPoint(key) };
+            return {
+              result,
+              message,
+              target: () => targetPoint(itemAnchors[key]),
+              aboveHead: targetPoint('head_top'),
+            };
           },
         );
     if (!reviewing) startAutosave(persist);

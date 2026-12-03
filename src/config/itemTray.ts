@@ -30,6 +30,18 @@ export const careGestures = {
 } as const satisfies Partial<Record<ItemKey, Reaction>>;
 
 export type TrayKey = keyof typeof careGestures;
+export const itemAnchors = {
+  milk_bottle: 'mouth',
+  pacifier: 'mouth',
+  vitamin_d: 'mouth',
+  fever_syrup: 'mouth',
+  rattle: 'hand_L_grip',
+  vaccine_bcg: 'hand_L_grip',
+  vaccine_hepb: 'hand_L_grip',
+  wet_wipe: 'hit_belly',
+  baby_soap: 'hit_belly',
+  diaper_s: 'hit_belly',
+} as const satisfies Record<TrayKey, string>;
 export const trayConfig = {
   previewSize: 96,
   previewPadding: 1.05,

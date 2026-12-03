@@ -6,8 +6,9 @@ import { t } from '../i18n/vi';
 
 type Point = { x: number; y: number };
 type Feedback = {
-  target: Point;
-  result: 'ok' | 'empty' | 'refused' | 'cooldown';
+  target: () => Point;
+  aboveHead: Point;
+  result: 'locked' | 'ok' | 'empty' | 'refused' | 'cooldown';
   message: string;
 };
 export function createItemTray(
@@ -62,29 +63,46 @@ export function createItemTray(
     drag = undefined;
   }
   function activate(key: TrayKey, start: Point, origin: Point) {
-    const { target, result, message } = use(key);
+    const { target, aboveHead, result, message } = use(key);
     if (result === 'ok' || result === 'refused') {
       const img = ghost(key, start);
       const translate = (p: Point) => ({
         translate: p.x - start.x + 'px ' + (p.y - start.y) + 'px',
       });
-      const frames = [
-        translate(start),
-        translate({
-          x: (start.x + target.x) / 2,
-          y: (start.y + target.y) / 2 - trayConfig.flightArcPx,
-        }),
-        translate(target),
-      ];
-      if (result === 'refused') frames.push(translate(origin));
-      img.animate(frames, {
+      function flightFrames() {
+        const end = target();
+        const frames = [
+          translate(start),
+          translate({
+            x: (start.x + end.x) / 2,
+            y: (start.y + end.y) / 2 - trayConfig.flightArcPx,
+          }),
+          translate(end),
+        ];
+        if (result === 'refused') frames.push(translate(origin));
+        return frames;
+      }
+      const flight = img.animate(flightFrames(), {
         duration: trayConfig.flightMs * (result === 'refused' ? 2 : 1),
         easing: 'ease-in-out',
-      }).onfinish = () => img.remove();
+      });
+      const effect = flight.effect as KeyframeEffect;
+      const room = view;
+      function follow() {
+        if (!img.isConnected) return;
+        if (view !== room || flight.playState === 'finished') {
+          img.remove();
+          return;
+        }
+        effect.setKeyframes(flightFrames());
+        requestAnimationFrame(follow);
+      }
+      flight.onfinish = () => img.remove();
+      requestAnimationFrame(follow);
     }
     clearTimeout(timer);
     note.textContent = message;
-    place(note, target);
+    place(note, aboveHead);
     for (const animation of note.getAnimations()) animation.cancel();
     note.animate(
       [
@@ -116,7 +134,7 @@ export function createItemTray(
     lock.textContent = '🔒';
     button.append(img, lock, name, document.createElement('small'));
     button.onpointerdown = (event) => {
-      if (!event.isPrimary || event.button !== 0) return;
+      if (button.disabled || !event.isPrimary || event.button !== 0) return;
       drag = { id: event.pointerId, start: point(event) };
       button.setPointerCapture(event.pointerId);
     };
@@ -139,12 +157,13 @@ export function createItemTray(
         Math.hypot(p.x - drag.start.x, p.y - drag.start.y) >=
           LAYOUT.dragStartDistance;
       cancel();
-      if (!dragged || hitBaby(p))
+      if (!button.disabled && (!dragged || hitBaby(p)))
         activate(key, dragged ? p : center(button), center(button));
     };
     button.onpointercancel = button.onlostpointercapture = cancel;
     button.onclick = (event) => {
-      if (event.detail === 0) activate(key, center(button), center(button));
+      if (!button.disabled && event.detail === 0)
+        activate(key, center(button), center(button));
     };
     return button;
   }

@@ -5,7 +5,7 @@ import { grantCare } from './progression';
 import type { SaveData } from './save';
 export function useItem(save: SaveData, key: ItemKey, now: number) {
   const item: ItemDefinition = ITEMS[key];
-  const fail = (result: 'refused' | 'empty' | 'cooldown') => ({
+  const fail = (result: 'refused' | 'empty' | 'cooldown' | 'locked') => ({
     save,
     result,
     expGained: 0,
@@ -14,6 +14,7 @@ export function useItem(save: SaveData, key: ItemKey, now: number) {
     milestones: [],
     soothe: false,
   });
+  if (save.progress.level < item.unlock) return fail('locked');
   if (item.passive) return fail('empty');
   if (
     item.kind === 'consumable'

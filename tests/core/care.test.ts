@@ -40,3 +40,20 @@ it('refuses food above 90 but accepts it at 90', () => {
     ).expGained,
   ).toBe(5);
 });
+
+it('rejects owned level-locked items without modifying the save', () => {
+  const input = {
+    ...save,
+    inventory: {
+      ...save.inventory,
+      counts: { vitamin_d: 1 },
+      owned: { pacifier: true, vaccine_bcg: true },
+    },
+  };
+  for (const key of ['pacifier', 'vitamin_d', 'vaccine_bcg'] as const) {
+    const result = useItem(input, key, 1000);
+    expect(result.result).toBe('locked');
+    expect(result.save).toBe(input);
+    expect(result.soothe).toBe(false);
+  }
+});

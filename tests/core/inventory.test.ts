@@ -61,6 +61,7 @@ it('migrates v2 inventory and applies mobile during sleep', () => {
 it('passive items cannot be used actively', () => {
   const s = {
     ...base,
+    progress: { ...base.progress, level: 8 },
     inventory: {
       ...base.inventory,
       owned: { warm_blanket: true, music_mobile: true },
