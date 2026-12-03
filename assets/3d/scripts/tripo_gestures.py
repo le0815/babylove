@@ -283,12 +283,17 @@ def head_look(arm, target, w, max_yaw=28.0, max_pitch=22.0):
 BASES = {}  # base name -> (N, fn, neutral, kind)
 
 
-def base_call(base, arm, fb):
+def base_call(base, arm, fb, cache):
+    """The base clip's pose at (fractional) frame fb, contacts solved with the clip's real placement
+    G, but not placed yet (the gesture layers work in the unplaced rig frame; make_frame places)."""
     N, fn, _, kind = BASES[base]
-    if base == "stand_idle":
-        fn(arm, fb, {}, N)
-    else:
-        fn(arm, fb, {"G": Matrix.Identity(4)})
+    cache["noplace"] = True
+    fn(arm, fb, cache)
+    cache["noplace"] = False
+
+
+GUARD_DEEP = {"stand_idle": -0.008}  # the standing forearm rests against the round flank (base: -5 mm)
+GUARD_PLANE = {"highchair_idle": lambda: TP.REF["tray_z"], "lie_idle": lambda: 0.0, "sleep_idle": lambda: 0.0}
 
 
 def make_frame(spec):
@@ -301,7 +306,7 @@ def make_frame(spec):
     def fn(arm, f, cache):
         t = f / N
         fb = (f * Nb * k / N) % Nb
-        base_call(base, arm, fb)
+        base_call(base, arm, fb, cache)
         pb = arm.pose.bones
         c = lambda n: ch(spec, n, t)
         if base == "stand_idle" and (c("sway") or c("swt")):
@@ -330,6 +335,21 @@ def make_frame(spec):
                 fr = fl * math.sin(2 * math.pi * (spec.get("flutter_cycles", 3.0) * t * (1 + 0.11 * i) + ph)) * window(t, 0.15)
                 am[fg] = fb0 + c(s + "c") + c(s + "c" + fg[0]) + fr
             set_fingers(arm, s, am)
+        # goal poses: the arm blends (local rotations, slerp by <s>g) from the base pose toward a resting
+        # pose solved like a base clip (TP.solve_arm: wrist target, hand on a surface)
+        for s in "LR":
+            w = c(s + "g")
+            if w > 1e-4 and spec.get("goal", {}).get(s):
+                qb = TP.chain_keep(arm, s)
+                off = (c(s + "gx"), c(s + "gy"), c(s + "gz"))
+                TP.solve_arm(arm, s, spec["goal"][s], cache, stamp=TP.stamp_of(cache, f, "g" + s), T_off=off)
+                qg = TP.chain_keep(arm, s)
+                for nm in qb:
+                    a_, b_ = qb[nm], qg[nm]
+                    if a_.dot(b_) < 0:
+                        b_ = -b_
+                    pb[s + "_" + nm].rotation_quaternion = a_.slerp(b_, min(1.0, w))
+                PT.upd()
         # arms
         cache.setdefault("reach", {})
         for s in "LR":
@@ -396,6 +416,16 @@ def make_frame(spec):
                     wrist_extras(arm, s, roll, flex, dev)
                 cache.setdefault("clear_mm", {})[s] = min(cache.get("clear_mm", {}).get(s, 99.0), round(sd * 1000, 2))
             cache["reach"][s] = max(cache["reach"].get(s, 0.0), short)
+        # hands and forearms never end inside the trunk / thighs, the tray or the mattress
+        if spec.get("guard", True) and "ctx" in cache:
+            pl = GUARD_PLANE.get(base)
+            for s in "LR":
+                if c(s + "tw") > 1e-6:
+                    continue  # hand anchored on the head: its own clearance test applies
+                mv = TP.guard_arm(arm, s, cache, plane=pl() if pl else None, stamp=TP.stamp_of(cache, f, "guard"),
+                                  deep=GUARD_DEEP.get(base, -0.0015))
+                if mv:
+                    cache.setdefault("guard_mm", {})[s] = max(cache.get("guard_mm", {}).get(s, 0.0), mv)
         if c("look"):
             side = spec.get("look_side", "R")
             PT.upd()
@@ -624,8 +654,68 @@ GEST["stand_idle_b"].update(sway=osc(3.0, 2, 0.0, 0.18), swt=osc(1.0, 2, 0.0, 0.
 GEST["stand_idle_c"].update(sway=osc(-2.0, 1, 0.0, 0.2), swt=osc(-0.8, 1, 0.0, 0.2))
 GEST["stand_idle_d"].update(sway=osc(2.0, 3, 0.0, 0.25), swt=osc(0.8, 3, 0.0, 0.25))
 # contact sheets sample the slaps / splashes at their top
+# A5.PF: a clearly visible wind-up (hand ~3-4 cm above the tray) before each slap lands back on it
+GEST["highchair_idle_b"].update(Lel=sc_(_slapL, 38), Rel=sc_(_slapR, 38), Lsw=sc_(_slapL, 10), Rsw=sc_(_slapR, 10),
+                                Lflex=sc_(_slapL, -38), Rflex=sc_(_slapR, -38))
 GEST["highchair_idle_b"]["shots"] = (0.18, 0.225, 0.36, 0.56, 0.86)
 GEST["tub_idle_b"]["shots"] = (0.18, 0.225, 0.42, 0.6, 0.84)
+# ---- A5.PF (pose fix): the bases now rest the hands on the tray / water / mattress / chest; the variants
+# below are re-planned for that (they start and end on the base pose, holds in the air kept short)
+GEST["highchair_idle_d"] = dict(  # pats / rubs the tray: the hands slide forward and back on it in turn, fingers open
+    base="highchair_idle", N=210,  # and close, the head looks down at the hands
+    Lf=kseq((0.08, 0), (0.2, 14), (0.32, 3), (0.44, 15), (0.56, 0)),
+    Rf=kseq((0.3, 0), (0.42, 13), (0.54, 2), (0.66, 14), (0.8, 0)),
+    Ll=kseq((0.16, 0), (0.3, -5), (0.46, 0)), Rl=kseq((0.4, 0), (0.54, -5), (0.7, 0)),
+    Lc=kseq((0.1, 0), (0.2, -0.25), (0.3, 0.45), (0.42, -0.2), (0.54, 0.4), (0.62, 0)),
+    Rc=kseq((0.32, 0), (0.42, -0.25), (0.52, 0.45), (0.64, -0.2), (0.76, 0.4), (0.86, 0)),
+    hp=kseq((0.08, 0), (0.22, 12), (0.5, 9), (0.75, 13), (0.92, 0)),
+    hy=kseq((0.1, 0), (0.25, 8), (0.45, 6), (0.55, -7), (0.75, -8), (0.9, 0)),
+    flutter=0.05,
+)
+# splashes: the trunk tips forward at every slap so the hands hit the water
+GEST["tub_idle_b"].update(tp=kseq((0.1, 0), (0.2, 6), (0.24, 8), (0.32, 2), (0.44, 7), (0.47, 8), (0.55, 2), (0.62, 7),
+                                  (0.65, 8), (0.72, 7), (0.75, 8), (0.8, 2), (0.86, 7), (0.89, 8), (0.96, 0)))
+GEST["tub_idle_c"].update(look=kseq((0.1, 0), (0.3, 0.5), (0.7, 0.5), (0.9, 0)), look_side="LR")
+# lying: the reach toward the feet is held ~1 s, not 3, the right side ~0.5 s behind the left
+GEST["lie_idle_c"].update(
+    Lpw=kseq((0.12, 0), (0.28, 0.85), (0.4, 0.9), (0.56, 0)), Rpw=kseq((0.19, 0), (0.35, 0.9), (0.47, 0.85), (0.63, 0)),
+    Lknee=kseq((0.1, 0), (0.26, -24), (0.4, -18), (0.58, 0)), Rknee=kseq((0.17, 0), (0.33, -22), (0.47, -26), (0.65, 0)),
+    Lfoot=kseq((0.1, 0), (0.28, -12), (0.4, -6), (0.58, 0)), Rfoot=kseq((0.17, 0), (0.35, -10), (0.47, -14), (0.65, 0)),
+    Lel=kseq((0.26, 0), (0.33, 12), (0.4, 0)), Rel=kseq((0.33, 0), (0.4, 12), (0.47, 0)),
+    Lc=kseq((0.22, 0), (0.28, -0.2), (0.34, 0.6), (0.4, -0.1), (0.46, 0.6), (0.56, 0)),
+    Rc=kseq((0.29, 0), (0.35, 0.55), (0.41, -0.15), (0.47, 0.6), (0.53, -0.1), (0.63, 0)),
+    hp=kseq((0.12, 0), (0.3, 8), (0.5, 8), (0.66, 0)))
+GEST["lie_idle_d"].update(Lpl=kseq((0.1, 0), (0.3, 0.9), (0.7, 0.9), (0.88, 0)))
+_ARM_MATTRESS = dict(pre=dict(upper=(-0.3, 0.88, -0.38), fore=(-0.4, 0.78, -0.45), hand=(-0.6, 0.68, -0.45)),
+                     T=(0.14, 0.04, 0.03), d=(0.2, -0.3, -0.93), n=None, wmax=75.0, surf=("plane", 0.0),
+                     band=(0.0002, 0.0025))
+GEST["sleep_idle_b"] = dict(  # the right hand slides off the belly and lies on the mattress beside the body (hand and
+    base="sleep_idle", N=240, cycles=1,  # forearm end on the mattress), stays, comes back; the left stays on the belly
+    goal={"R": _ARM_MATTRESS},
+    Rg=kseq((0.12, 0), (0.34, 1.0), (0.72, 1.0), (0.92, 0)),
+    Rc=kseq((0.3, 0), (0.4, -0.15), (0.7, -0.15), (0.85, 0)), RcI=kseq((0.5, 0), (0.53, -0.3), (0.58, 0)),
+    LcM=kseq((0.6, 0), (0.63, 0.15), (0.68, 0)),
+    hy=kseq((0.2, 0), (0.45, -3), (0.7, -3), (0.9, 0)),
+    flutter=0.03, flutter_cycles=1.5,
+)
+GEST["sleep_idle_c"] = dict(  # the right arm goes up beside the head and lies on the mattress there (hand on the
+    base="sleep_idle", N=240, cycles=1,  # mattress), the left hand stays on the chest
+    goal={"R": dict(pre=dict(upper=(-0.2, 0.95, 0.25), fore=(-0.35, 0.8, 0.45), hand=(-0.45, 0.7, 0.5)),
+                    T=(0.165, 0.075, 0.012), d=(0.35, 0.5, -0.8), n=None, wmax=70.0, surf=("plane", 0.0),
+                    band=(0.0002, 0.0025))},
+    Rg=kseq((0.1, 0), (0.3, 1.0), (0.74, 1.0), (0.94, 0)),
+    Rc=kseq((0.15, 0), (0.35, 0.15), (0.72, 0.15), (0.92, 0)), RcI=kseq((0.5, 0), (0.53, -0.3), (0.58, 0)),
+    hy=kseq((0.15, 0), (0.4, 6), (0.7, 6), (0.92, 0)),
+    LcM=kseq((0.45, 0), (0.48, 0.2), (0.55, 0)),
+    flutter=0.03, flutter_cycles=1.5,
+)
+# lie_idle_b: smaller arm waves (elbows kept soft, not snapped straight)
+GEST["lie_idle_b"].update(Lsw=wob((12, 2.5, 0.0), (4, 6, 0.3)), Rsw=wob((11, 2, 0.2), (4, 5, 0.0)),
+                          Lel=bias(4, wob((10, 3, 0.2))), Rel=bias(4, wob((9, 2.5, 0.5))),
+                          Lab=bias(3, wob((6, 2, 0.1))), Rab=bias(3, wob((-5, 2.5, 0.4))),
+                          Lroll=osc(12, 2.5, 0.1), Rroll=osc(11, 2, 0.5))
+GEST["sleep_idle_b"]["shots"] = (0.2, 0.34, 0.5, 0.72, 0.85)
+GEST["sleep_idle_c"]["shots"] = (0.18, 0.3, 0.5, 0.74, 0.86)
 ORDER = list(GEST)
 
 
@@ -736,12 +826,15 @@ def measure(ctx, name, every=1):
            "over_2x_worst": max(r["over_2x"] for r in rows), "max_ratio": max(r["max"] for r in rows),
            "overlap_max_tris": ovsum, "overlap_frames": [r["f"] for r in rows if r.get("overlap")][:40],
            "seam_start_vs_base_f0_deg": round(seam(poses[0]), 4), "seam_end_vs_base_f0_deg": round(seam(poses[-1]), 4),
+           "seam_bones": sorted(((round(math.degrees(min(poses[0][b][0].rotation_difference(b0[b][0]).angle, 7)), 2), b)
+                                 for b in b0), reverse=True)[:4],
            "reach_short_mm": {k: round(v, 1) for k, v in cache.get("reach", {}).items()},
            "anchor_clearance_min_mm": cache.get("clear_mm", {})}
     for k in rows[0]:
-        if k.endswith("_mm"):
+        if k.endswith("_mm") or k.endswith("_deg"):
             vals = [r[k] for r in rows if r.get(k) is not None]
-            rep[k] = [min(vals), max(vals)]
+            rep[k] = [min(vals), max(vals)] if vals else None
+    rep["guard_moves_mm"] = cache.get("guard_mm", {})
     for k in rows[every]:
         if k.startswith("hand") and k.endswith("_mm") and k not in rep:
             vals = [r[k] for r in rows if k in r]
@@ -752,38 +845,11 @@ def measure(ctx, name, every=1):
 
 
 # ------------------------------------------------------------------ renders
-def strip(ctx, name, poses, out, cam):
-    arm = ctx.arm
-    sc = bpy.context.scene
+def strip(ctx, name, poses, out, cam, ground):
+    """6 frames (0 and the shots) x 3 views (front, side, top), see TP.render_review."""
     N = len(poses) - 1
     fr = [0] + [int(round(N * x)) for x in GEST[name].get("shots", (0.2, 0.35, 0.5, 0.65, 0.8))]
-    base = GEST[name]["base"]
-    view = {"stand_idle": (0.55, -1, 0.25), "highchair_idle": (0.45, -1, 0.3), "tub_idle": (0.45, -1, 0.35),
-            "lie_idle": (0.0, -0.35, 1.0), "sleep_idle": (0.0, -0.35, 1.0)}[base]
-    view = GEST[name].get("view", view)
-    box = None
-    for f in fr:
-        for pb in arm.pose.bones:
-            pb.rotation_quaternion, pb.location = poses[f][pb.name]
-        PT.upd()
-        X = ctx.posed()
-        lo, hi = X.min(0), X.max(0)
-        box = (lo, hi) if box is None else (np.minimum(box[0], lo), np.maximum(box[1], hi))
-    c = Vector(((box[0] + box[1]) / 2).tolist())
-    ext = float(max(box[1] - box[0])) * 1.08
-    tiles = []
-    for f in fr:
-        for pb in arm.pose.bones:
-            pb.rotation_quaternion, pb.location = poses[f][pb.name]
-        PT.upd()
-        PT.look(cam, c, view, ext)
-        p = os.path.join(out, "_%s_f%03d.png" % (name, f))
-        sc.render.filepath = p
-        bpy.ops.render.render(write_still=True)
-        tiles.append(p)
-    TP.sheet(tiles, os.path.join(out, name + ".png"), cols=6)
-    for p in tiles:
-        os.remove(p)
+    TP.render_review(ctx, name, GEST[name]["base"], poses, fr, out, cam, ground)
     return fr
 
 
@@ -796,6 +862,7 @@ def main():
     every = int(opt("--every", "1"))
     if opt("--patch"):  # tuning: python statements run on this module (e.g. GEST["x"].update(...))
         exec(opt("--patch"), globals())
+    TP.apply_refs(TP.room_refs(opt("--rooms", TP.ROOMS)))
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.fps = FPS
@@ -838,15 +905,13 @@ def main():
         os.makedirs(sheet_dir, exist_ok=True)
         cam, plane = TP.scene_setup(sc)
         for n in names:
-            rep[n]["sheet_frames"] = strip(ctx, n, baked[n], sheet_dir, cam)
+            rep[n]["sheet_frames"] = strip(ctx, n, baked[n], sheet_dir, cam, plane)
         bpy.data.objects.remove(plane)
         bpy.data.objects.remove(cam)
         with open(os.path.join(sheet_dir, "gestures_report.json"), "w") as fh:
             json.dump(rep, fh, indent=1)
     if not dst:
         return
-    if set(names) != set(ORDER):
-        raise SystemExit("export needs every gesture clip (no --clips)")
     for n in names:
         act = bpy.data.actions.new(n)
         ad.action = act
