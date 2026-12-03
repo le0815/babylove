@@ -46,8 +46,8 @@ TRAY_Z = 0.75                      # top of the tray
 TRAY_Y = 0.20                      # tray centre (in front of the baby)
 TABLE = (0.0, -0.30, 0.72)         # dining table centre (x, y) and top height
 WIN = (-0.44, 1.30, 0.5, 0.56)    # window centre x, centre z, width, height
-CAM_PITCH, CAM_DIST = 14.0, 1.12
-AIM = Vector((0.0, 0.40, 0.80))
+CAM_PITCH, CAM_DIST = 22.0, 1.20
+AIM = Vector((0.0, 0.36, 0.70))
 FRIDGE_X = 0.24
 
 FLOOR_A, FLOOR_B = "fff4e0", "f3e3cf"
@@ -130,12 +130,28 @@ def build_chair_pads(atlas):
     return [seat, back, tray, inset, lip, rails]
 
 
+def build_tray_props(mb):
+    """Bowl of porridge, spoon and milk bottle on the high chair tray (kept off the tray centre,
+    where game food lands at anchor_tray)."""
+    x, y, z = CHAIR.x, TRAY_Y - 0.01, TRAY_Z
+    mb.cylinder("bowl", "ffb3c7", (x - 0.13, y, z + 0.028), 0.042, 0.055, segs=24, radius_top=0.062)
+    mb.cylinder("bowl_rim", "ffffff", (x - 0.13, y, z + 0.056), 0.064, 0.006, segs=24)
+    mb.ellipsoid("porridge", "fff4e0", (x - 0.13, y, z + 0.052), (0.054, 0.054, 0.012), segs=20, rings=6)
+    mb.limb("spoon_handle", "85c1f2", (x - 0.06, y - 0.07, z + 0.008), (x + 0.04, y - 0.085, z + 0.008), 0.006,
+            segs=8, rings=4, overlap=0.1)
+    mb.ellipsoid("spoon_bowl", "85c1f2", (x - 0.075, y - 0.067, z + 0.01), (0.022, 0.016, 0.007), segs=12, rings=6)
+    bx = x + 0.15
+    mb.cylinder("bottle", "ffffff", (bx, y + 0.01, z + 0.055), 0.03, 0.11, segs=18)
+    mb.cylinder("bottle_milk", "fff4e0", (bx, y + 0.01, z + 0.04), 0.031, 0.075, segs=18)
+    mb.cylinder("bottle_collar", "c9b6f0", (bx, y + 0.01, z + 0.12), 0.032, 0.022, segs=18)
+    mb.ellipsoid("bottle_teat", "f6d27a", (bx, y + 0.01, z + 0.142), (0.017, 0.017, 0.026), segs=14, rings=8)
+
+
 def build_table_props(mb):
     tx, ty, tz = TABLE
-    mb.cylinder("plate", "ffffff", (tx - 0.38, ty - 0.08, tz + 0.008), 0.11, 0.016, segs=28, radius_top=0.12)
-    mb.cylinder("plate_rim", "ffb3c7", (tx - 0.38, ty - 0.08, tz + 0.017), 0.085, 0.003, segs=28)
-    mb.cylinder("cup", "85c1f2", (tx + 0.40, ty - 0.02, tz + 0.05), 0.035, 0.1, segs=18, radius_top=0.04)
-    mb.cylinder("napkin", "ffd966", (tx + 0.25, ty - 0.14, tz + 0.006), 0.07, 0.012, segs=4)
+    mb.cylinder("plate", "ffffff", (tx - 0.45, ty - 0.1, tz + 0.008), 0.09, 0.016, segs=28, radius_top=0.1)
+    mb.cylinder("plate_rim", "ffb3c7", (tx - 0.45, ty - 0.1, tz + 0.017), 0.07, 0.003, segs=28)
+    mb.cylinder("cup", "85c1f2", (tx + 0.45, ty, tz + 0.05), 0.035, 0.1, segs=18, radius_top=0.04)
 
 
 def build_shelf(mb):
@@ -177,6 +193,7 @@ def main():
     build_shell(mb)
     build_high_chair(mb)
     build_table_props(mb)
+    build_tray_props(mb)
     build_shelf(mb)
     build_fridge_deco(mb)
     shell = mb.build("shell", atlas)
@@ -239,6 +256,7 @@ def main():
     req = ("cam_main", "anchor_baby", "anchor_tray", "hit_fridge", "window_main", "room_static")
     frame = {n: K.view(sc, cam, p) for n, p in (
         ("anchor_baby", a_baby.location), ("baby_head_top", a_baby.location + Vector((0, 0, 0.36))),
+        ("face", a_baby.location + Vector((0, -0.1, 0.26))),
         ("anchor_tray", a_tray.location), ("hit_fridge (centre)", hit.location),
         ("window_main", window.location))}
     baby_h = frame["anchor_baby"][1] - frame["baby_head_top"][1]
