@@ -1,0 +1,11 @@
+Asset: Folded Blanket (Ski Resort and Snow Park)
+Tác giả: 3D Assets
+Trang nguồn: https://3dassets.dev/assets/ski-resort-and-snow-park-folded-blanket-2697431f
+Giấy phép: CC0 1.0 Universal (Public Domain) — https://creativecommons.org/publicdomain/zero/1.0/
+Ngày tải: 2026-12-03
+URL tải: https://cdn.3dassets.dev/assets/26035/v1/model.glb
+
+File → key:
+- folded-blanket.glb → warm_blanket
+
+Trang mẫu ghi “made with AI tools”.

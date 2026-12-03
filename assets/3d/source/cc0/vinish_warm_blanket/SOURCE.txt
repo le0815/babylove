@@ -1,0 +1,11 @@
+Asset: Patchwork Quilt
+Tác giả: vinish.dev
+Trang nguồn: https://vinish.dev/free-3d-models/pillows-and-blankets#patchwork-quilt
+URL tải GLB: https://vinish-models.pages.dev/pillows-and-blankets/patchwork-quilt.glb
+Giấy phép: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+Ngày tải: 2026-12-03
+File → key: patchwork-quilt.glb → warm_blanket
+Tam giác trong GLB: 2.124
+File gốc.
+
+Credit: "Patchwork Quilt" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0.

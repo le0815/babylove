@@ -1,0 +1,9 @@
+Asset: Cosmetic glass dropper bottle 30 mL
+Tác giả: Innerscene
+Trang nguồn: https://www.innerscene.com/tools/library/3d-parts/cosmetic-glass-dropper-bottle-30-ml-d40b4f94
+Giấy phép: CC0 1.0 Universal (Public Domain) — https://creativecommons.org/publicdomain/zero/1.0/
+Ngày tải: 2026-12-03
+URL tải: https://www.innerscene.com/api/library/cosmetic-glass-dropper-bottle-30-ml-d40b4f94/download
+
+File → key:
+- cosmetic-glass-dropper-bottle-30-ml.glb → vitamin_d
