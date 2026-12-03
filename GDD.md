@@ -12,6 +12,7 @@
 | 2.0 | 2026-11-30 | Chuyển sang **3D trên web** (three.js). Viết lại §1 nền tảng/phong cách, §8 phòng & tương tác (chi tiết từng chức năng chính), §9 nhân vật 3D & hoạt ảnh, §12 màn hình & camera, §15 lộ trình. Bổ sung cơ chế học từ chơi thử My Talking Tom. Giữ nguyên chỉ số, vật phẩm, sự kiện, level, kinh tế. |
 | 2.1 | 2026-11-30 | Chủ dự án duyệt: 3D + bỏ pixel art, phong cách toon chibi, màn tắm §8.3.1, quy tắc thức dậy §8.4. Thêm **cơ chế vắng mặt** (§3.2): vắng > 24 giờ → mọi chỉ số về 0 → chơi lại từ đầu. LEAD chốt lộ trình M3D-0 → M3D-1 trước M2. |
 | 2.2 | 2026-11-30 | Chủ dự án chốt công cụ 3D: **Blender chạy bằng script** (đã cài Blender 5.3); AI tạo 3D chưa dùng (§17 mục 9). |
+| 2.4 | 2026-12-01 | Chủ dự án bỏ tự dựng mô hình: bé tạo bằng **Tripo** (AI tạo 3D + auto-rig), phòng và đồ vật lấy từ thư viện CC0 (Kenney, Poly Haven, Quaternius). Biểu cảm mặt đổi bằng texture mắt/miệng thay cho morph. Màn tạo bé cho chọn **1 trong 5 kiểu** mỗi giới (§2, §17 mục 13–14). |
 | 2.3 | 2026-11-30 | Chủ dự án đặt mục tiêu **chất lượng đồ hoạ và cảm giác tương tác nhân vật ngang My Talking Tom** (chỉ học kỹ thuật, nhân vật/hình ảnh vẫn là của Baby Love). Đổi sang **3D mềm** (bỏ viền toon), sơ sinh **ngồi ghế rung nhìn thẳng camera** ở phòng chính (nằm nôi khi ngủ), không dùng micro (§17 mục 10–12). |
 
 ## 1. Tổng quan
@@ -31,7 +32,15 @@
 
 ## 2. Bắt đầu game
 1. Màn chào (bé 3D trong nôi, camera trôi chậm) → **Chơi mới** / **Tiếp tục** (nếu có save).
-2. Chọn **bé trai** hoặc **bé gái** (hai mô hình 3D đặt cạnh nhau, chạm để chọn, bé được chọn vẫy tay), đặt **tên** (1–12 ký tự).
+2. Chọn **bé trai** hoặc **bé gái** (hai mô hình 3D đặt cạnh nhau, chạm để chọn, bé được chọn vẫy tay), rồi chọn **kiểu bé** (5 kiểu mỗi giới, khác nhau ở tóc và nét dễ thương/tinh nghịch, vuốt trái/phải để xem từng bé 3D; mặc định kiểu chuẩn), đặt **tên** (1–12 ký tự). Kiểu bé lưu trong hồ sơ và không đổi được sau khi tạo [ĐỀ XUẤT: cho đổi kiểu trong Cài đặt].
+
+   | Kiểu | Bé trai | Bé gái |
+   |---|---|---|
+   | chuẩn (`v1`) | trọc, một lọn tóc xoăn trên đỉnh | một lọn tóc + nơ hồng |
+   | `h1` | tóc nâu xoăn bồng (dễ thương) | hai bím nhỏ buộc nơ (dễ thương) |
+   | `h2` | tóc đen dựng tua tủa (tinh nghịch) | tóc đen bob mái bằng, kẹp dâu (tinh nghịch) |
+   | `h3` | tóc đen để chỏm (vui vẻ) | tóc xoăn nâu đỏ, băng đô nơ (dễ thương) |
+   | `h4` | tóc nâu đỏ vuốt lệch (tinh nghịch) | tóc đen búi củ tỏi, chun hồng (cả hai) |
 3. Vào Phòng ngủ, hướng dẫn ngắn (chạm bé, mở Bếp, cho bú lần đầu). Bắt đầu với **50 xu** và túi đồ: 3 bình sữa, 3 bỉm, 5 khăn ướt, 2 sữa tắm (chủ dự án duyệt 2026-11-28).
 
 ### 2.1 Hướng dẫn lần đầu [ĐỀ XUẤT]
@@ -404,6 +413,9 @@ Nhại giọng qua micro; tài khoản/đồng bộ đám mây; nạp tiền th�
 10. **(2026-11-30, chủ dự án)** Mục tiêu chất lượng: đồ hoạ và tương tác nhân vật **ngang My Talking Tom**; tương tác biến tấu cho em bé (không bạo lực). Chỉ học kỹ thuật và nhịp (docs/PLAYTEST_MY_TALKING_TOM.md, docs/REFERENCE_MTT_VISUALS.md), không sao chép nhân vật, hình ảnh, âm thanh, tên gọi. Phong cách đổi sang **3D mềm**: đổ bóng mượt, không viền, mắt bóng có đốm sáng, rim light, bóng tiếp xúc giả (ART_3D §1). Mô hình vẫn dựng bằng script Blender, nâng cấp kỹ thuật dựng khối hữu cơ (không dùng AI tạo 3D).
 11. **(2026-11-30, chủ dự án)** Khung hình phòng chính: sơ sinh ngồi ghế rung nhìn thẳng camera, ~45% chiều cao khung; nằm nôi khi ngủ (§9).
 12. **(2026-11-30, chủ dự án)** Không dùng micro / nhại giọng (§16 giữ nguyên).
+
+13. **(2026-12-01, chủ dự án)** Thay mục 9: **không tự dựng mô hình nữa**. Bé tạo bằng dịch vụ AI tạo 3D (Tripo, HD v3.1, texture 2K, ~14k tam giác, auto-rig biped 78 khớp chung cho mọi kiểu); phòng và đồ vật lấy từ thư viện CC0, chỉ tạo bằng Tripo khi không hợp phong cách. Blender chỉ còn dùng để xử lý file (đổi tên/bớt xương, collider `hit_*`, empty, chuẩn hoá kích thước, gắn biểu cảm). Ngân sách có hạn: chọn phương án rẻ mà không giảm nhiều chất lượng.
+14. **(2026-12-01, chủ dự án)** Biểu cảm mặt (chớp mắt, cười, khóc…) đổi bằng **texture mắt/miệng** thay cho morph target. Bé chuẩn: `boy-v1`, `girl-v1`; thêm 4 kiểu tóc mỗi giới (§2).
 
 ## 18. Câu hỏi còn chờ chủ dự án duyệt
 Đã trả lời 2026-11-30: chuyển 3D, phong cách, màn tắm, quy tắc thức dậy, lộ trình, công cụ 3D (xem §17).

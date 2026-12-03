@@ -159,8 +159,13 @@ Tên clip = key hoạt ảnh trong GDD §9 (`snake_case`), mỗi clip một NLA 
 - Thứ tự duyệt: blockout (khối thô, tỉ lệ) → mô hình hoàn chỉnh + màu → rig + morph (ảnh từng biểu cảm) → clip P0.
 - Bé luôn duyệt cùng phòng thực tế (ánh sáng phòng ảnh hưởng toon shading).
 
-## 13. Công cụ làm mô hình (chủ dự án chốt 2026-11-30: **cách A**)
-> Quyết định: dùng **A (Blender bằng script)** cho mọi tài nguyên, kể cả bé. Chưa dùng B; chỉ xét lại B hoặc D nếu bé dựng bằng script không đạt khi duyệt M3D-0. Biểu cảm mặt bằng texture (đề xuất cuối mục) vẫn chờ duyệt cùng ảnh blockout.
+## 13. Công cụ làm mô hình (chủ dự án chốt lại 2026-12-01: **bên thứ ba**)
+> **Quyết định mới (2026-12-01, thay cho cách A):** không tự dựng mô hình nữa.
+> - **Bé:** tạo bằng **Tripo** (HD v3.1, texture 2K, `face_limit` 14000), dáng chữ A, rồi auto-rig `biped` (78 khớp, có xương từng ngón tay và `L_Eye`/`R_Eye`, chung cho cả 10 kiểu). File gốc nằm ở `assets/3d/source/tripo/<giới>-<kiểu>.glb`; mô tả (prompt) và ID nằm trong `results.json`/`rig.json` cùng thư mục.
+> - **Phòng và đồ vật:** lấy từ thư viện CC0 (Kenney, Poly Haven, Quaternius). Món nào lệch phong cách thì tạo bằng Tripo. Mọi file bên ngoài đều ghi nguồn và giấy phép vào `assets/LICENSES.md`.
+> - **Biểu cảm:** đổi bằng texture mắt/miệng (atlas + dịch UV), không dùng morph. Vì vậy các yêu cầu morph ở §5 hết hiệu lực với bé Tripo.
+> - **Vai trò của Blender:** chỉ còn xử lý file (đổi tên hoặc bớt xương, chuẩn hoá chiều cao, `hit_*`, empty, gắn lớp biểu cảm, clip). Không dựng hình.
+> - Phần dưới đây giữ làm lịch sử và hướng dẫn chạy Blender.
 
 ### 13.1 Cách chạy Blender (đã kiểm tra 2026-11-30)
 - Blender **5.3**, cài qua flatpak (`org.blender.Blender`), có quyền đọc ghi toàn máy.
