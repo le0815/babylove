@@ -10,6 +10,8 @@ import { CHARACTER } from '../../config/character';
 
 export type TripoGesture = 'wave_arms' | 'grasp' | 'grasp_L' | 'grasp_R';
 const fade = CHARACTER.tripo.crossfadeMs / 1000;
+const armTrack = /^[LR]_(Clavicle|Upperarm|Forearm|Hand)\.quaternion$/;
+const digitTrack = /^[LR]_(Thumb|Index|Mid|Ring|Pinky)[123]\.quaternion$/;
 
 // The export bakes the entire skeleton into each take. Use only the authored
 // arm/digit deltas so an open-hand or standing reference never replaces the seat.
@@ -36,10 +38,7 @@ export class TripoClips {
       const tracks = src.tracks
         .filter(
           ({ name }) =>
-            (wave
-              ? /^[LR]_(Clavicle|Upperarm|Forearm|Hand)\.quaternion$/
-              : /^[LR]_(Thumb|Index|Mid|Ring|Pinky)[123]\.quaternion$/
-            ).test(name) &&
+            (armTrack.test(name) || (!wave && digitTrack.test(name))) &&
             ((key !== 'grasp_L' && key !== 'grasp_R') ||
               name[0] === key.at(-1)),
         )

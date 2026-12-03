@@ -2,7 +2,6 @@ import {
   Bone,
   CapsuleGeometry,
   MathUtils,
-  Matrix4,
   Mesh,
   MeshStandardMaterial,
   type Object3D,
@@ -33,29 +32,6 @@ function aim(b: Bone, child: Bone, target: Vector3) {
   );
 }
 
-// Keep the exported grip's +Y and centre even when an animated ancestor
-// stretches: rebuild an orthonormal world frame, then express it in grip space.
-class PlayerFinger extends Mesh {
-  private readonly inverseGrip = new Matrix4();
-  private readonly xAxis = new Vector3();
-  private readonly yAxis = new Vector3();
-  private readonly zAxis = new Vector3();
-
-  override updateMatrix() {
-    if (!this.parent) return super.updateMatrix();
-    const grip = this.parent.matrixWorld;
-    this.xAxis.setFromMatrixColumn(grip, 0);
-    this.yAxis.setFromMatrixColumn(grip, 1).normalize();
-    this.zAxis.crossVectors(this.xAxis, this.yAxis).normalize();
-    this.xAxis.crossVectors(this.yAxis, this.zAxis);
-    this.matrix
-      .makeBasis(this.xAxis, this.yAxis, this.zAxis)
-      .copyPosition(grip);
-    this.matrix.premultiply(this.inverseGrip.copy(grip).invert());
-    this.matrixWorldNeedsUpdate = true;
-  }
-}
-
 export function attachTripoFingers(
   root: Object3D,
   applyMaterial?: (prop: Mesh) => void,
@@ -72,10 +48,7 @@ export function attachTripoFingers(
       capSegments,
       radialSegments,
     ).translate(0, (wristReach - tipReach) / 2, 0);
-    const prop = new PlayerFinger(
-      geometry,
-      new MeshStandardMaterial({ color }),
-    );
+    const prop = new Mesh(geometry, new MeshStandardMaterial({ color }));
     prop.name = name;
     applyMaterial?.(prop);
     prop.visible = false;

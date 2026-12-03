@@ -23,7 +23,7 @@ export const CHARACTER = {
     lastFrame: 30,
     playerFinger: {
       diameter: 0.016,
-      tipReach: 0.032, // -Y from the grip, ~10 mm past the seated pinky.
+      tipReach: 0.032, // Model metres from the grip towards the pinky (-Y).
       wristReach: 0.14, // +Y from the grip towards the player's wrist.
       capSegments: 4,
       radialSegments: 16,
