@@ -48,6 +48,7 @@ from tripo_clips import capture, make_sheet as _unused_sheet, quat_sign_fix  # n
 
 FPS = 30
 TAU = 2 * math.pi
+ROOMS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build"))
 P = PT.P
 V = PT.V
 
@@ -147,33 +148,421 @@ def leg(arm, s, hip_flex=0.0, abduct=0.0, ext_rot=0.0, knee=0.0, foot=0.0):
     PT.rot_about(fo, foot_axis, foot)
 
 
+# ------------------------------------------------------------------ curves (loopable keys)
+def mono(keys, t):
+    """Monotone cubic Hermite (Fritsch-Carlson) through keys [(t, v)], t in 0..1; zero slope at
+    the first and last key (a clip that starts and ends on its keys loops without a kink)."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    if t >= keys[-1][0]:
+        return keys[-1][1]
+    xs = [k[0] for k in keys]
+    ys = [k[1] for k in keys]
+    n = len(xs)
+    d = [(ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]) for i in range(n - 1)]
+    m = [0.0] * n
+    for i in range(1, n - 1):
+        m[i] = 0.0 if d[i - 1] * d[i] <= 0 else (d[i - 1] + d[i]) / 2
+    for i in range(n - 1):
+        if d[i] == 0:
+            m[i] = m[i + 1] = 0.0
+            continue
+        a, b = m[i] / d[i], m[i + 1] / d[i]
+        s = a * a + b * b
+        if s > 9:
+            tt = 3 / math.sqrt(s)
+            m[i], m[i + 1] = tt * a * d[i], tt * b * d[i]
+    i = max(j for j in range(n - 1) if xs[j] <= t)
+    h = xs[i + 1] - xs[i]
+    u = (t - xs[i]) / h
+    h00, h10, h01, h11 = 2 * u ** 3 - 3 * u ** 2 + 1, u ** 3 - 2 * u ** 2 + u, -2 * u ** 3 + 3 * u ** 2, u ** 3 - u ** 2
+    return h00 * ys[i] + h10 * h * m[i] + h01 * ys[i + 1] + h11 * h * m[i + 1]
+
+
+def K(*pairs):
+    """Loop keys: value 0 at t = 0 and t = 1 added when missing."""
+    k = list(pairs)
+    if k[0][0] > 0:
+        k = [(0.0, 0.0)] + k
+    if k[-1][0] < 1:
+        k = k + [(1.0, 0.0)]
+    return lambda t: mono(k, t % 1.0)
+
+
+def wave(cycles, phase=0.0):
+    """sin wave with a whole number of cycles over the clip (loops)."""
+    return lambda t: math.sin(TAU * (cycles * t + phase))
+
+
+# ------------------------------------------------------------------ room references (A5.PF)
+SEAT_SCALE = 0.86  # src/config/character.ts tripo.seatScale: the baby is drawn 0.86 x in the kitchen and tub
+REF = {"tray_z": 0.10 / SEAT_SCALE, "tray_hole_x": 0.07 / SEAT_SCALE, "tray_edge_y": -0.085 / SEAT_SCALE,
+       "water_z": 0.083 / SEAT_SCALE}
+
+
+def room_refs(build_dir):
+    """Tray top / belly cut-out (room_kitchen.glb: anchor_baby, anchor_tray, ray casts) and the water
+    surface (room_bathroom.glb: anchor_baby, tub_water), in baby units from anchor_baby (front = -Y).
+    Clears the Blender file; call before importing the baby."""
+    k = os.path.join(build_dir, "room_kitchen.glb")
+    b = os.path.join(build_dir, "room_bathroom.glb")
+    if not (os.path.exists(k) and os.path.exists(b)):
+        print("ROOM_REFS missing room GLBs, using defaults")
+        return dict(REF)
+    out = {}
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=k)
+    sc = bpy.context.scene
+    dg = bpy.context.evaluated_depsgraph_get()
+    ab = bpy.data.objects["anchor_baby"].matrix_world.translation.copy()
+    at = bpy.data.objects["anchor_tray"].matrix_world.translation.copy()
+
+    def down(x, y):
+        hit, loc, *_ = sc.ray_cast(dg, Vector((ab.x + x, ab.y + y, ab.z + 0.25)), Vector((0, 0, -1)))
+        return loc.z - ab.z if hit and loc.z > ab.z + 0.02 else None
+
+    out["tray_z"] = (at.z - ab.z) / SEAT_SCALE
+    out["tray_anchor_y"] = (at.y - ab.y) / SEAT_SCALE
+    out["tray_wing_z"] = [round(w / SEAT_SCALE, 4) if w else None for w in (down(0.10, -0.03), down(0.12, 0.0))]
+    out["tray_hole_x"] = next(x / 1000 for x in range(0, 200) if down(x / 1000, -0.03) is not None) / SEAT_SCALE
+    out["tray_edge_y"] = -next(y / 1000 for y in range(0, 200) if down(0.0, -y / 1000) is not None) / SEAT_SCALE
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=b)
+    ab = bpy.data.objects["anchor_baby"].matrix_world.translation.copy()
+    wt = bpy.data.objects["tub_water"]
+    out["water_z"] = (max((wt.matrix_world @ Vector(c)).z for c in wt.bound_box) - ab.z) / SEAT_SCALE
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    out = {kk: (round(v, 4) if isinstance(v, float) else v) for kk, v in out.items()}
+    print("ROOM_REFS", json.dumps(out))
+    return out
+
+
+# ------------------------------------------------------------------ arm contact solver (A5.PF)
+ARM = ("Upperarm", "Forearm", "Hand")
+
+
+def chain_keep(arm, s):
+    return {n: arm.pose.bones[s + "_" + n].rotation_quaternion.copy() for n in ARM}
+
+
+def chain_set(arm, s, keep):
+    for n, q in keep.items():
+        arm.pose.bones[s + "_" + n].rotation_quaternion = q
+    PT.upd()
+
+
+def _frame3(x, y, fallback):
+    x = x.normalized()
+    z = x.cross(y)
+    if z.length < 1e-6:
+        z = x.cross(fallback)
+    z.normalize()
+    y = z.cross(x)
+    return Matrix((x, y, z)).transposed()
+
+
+def ik_arm(arm, s, T, pole_add=None):
+    """Wrist (Hand head) to T; the elbow stays a hinge bending to the side it bends to now (plus
+    pole_add). Returns how far (mm) T was out of reach."""
+    up, fo, ha = P(arm, s + "_Upperarm"), P(arm, s + "_Forearm"), P(arm, s + "_Hand")
+    S, E, W = up.head.copy(), fo.head.copy(), ha.head.copy()
+    a, b = (E - S).length, (W - E).length
+    D = T - S
+    d0 = D.length
+    d = min(max(d0, abs(a - b) + 0.002), (a + b) * 0.985)
+    dn = D.normalized()
+    perp = (E - S) - dn * (E - S).dot(dn)
+    pn = perp.normalized() if perp.length > 1e-6 else V(0, 0, -1)
+    if pole_add is not None and pole_add.length > 1e-6:
+        pn = pn + pole_add
+        pn = (pn - dn * pn.dot(dn)).normalized()
+    c = max(-1.0, min(1.0, (a * a + d * d - b * b) / (2 * a * d)))
+    E2 = S + dn * (a * c) + pn * (a * math.sqrt(1 - c * c))
+    T2 = S + dn * d
+    M1 = _frame3(E - S, W - S, pn)
+    M2 = _frame3(E2 - S, T2 - S, pn)
+    pb_m = Matrix.Translation(S) @ (M2 @ M1.transposed()).to_4x4() @ Matrix.Translation(-S)
+    up.matrix = pb_m @ up.matrix
+    PT.upd()
+    E_, W_ = fo.head.copy(), ha.head.copy()
+    PT.aim_vec(fo, W_ - E_, T2 - E_)
+    return max(0.0, d0 - (a + b) * 0.985) * 1000
+
+
+def elbow_deg(arm, s):
+    """Elbow flexion (0 = straight arm)."""
+    up, fo = P(arm, s + "_Upperarm"), P(arm, s + "_Forearm")
+    return math.degrees((up.tail - up.head).angle(fo.tail - fo.head))
+
+
+def elbow_add(arm, s, deg):
+    """Bend (+) or open (-) the elbow about its own hinge, kept within 3..150 deg."""
+    if not deg:
+        return
+    up, fo = P(arm, s + "_Upperarm"), P(arm, s + "_Forearm")
+    u = (up.tail - up.head).normalized()
+    f = (fo.tail - fo.head).normalized()
+    ax = u.cross(f)
+    if ax.length < 0.05:
+        ax = u.cross(F_ax()) * PT.side_sign(s)
+    cur = math.degrees(u.angle(f))
+    deg = max(3.0 - cur, min(150.0 - cur, deg))
+    PT.rot_about(fo, ax.normalized(), deg)
+
+
+def orient_hand(arm, s, d=None, n=None, split=0.5, wmax=45.0, amount=1.0):
+    """Hand bone toward d (wrist bend capped at wmax deg off the forearm), palm normal toward n
+    (roll shared by forearm and hand)."""
+    fb, hb = P(arm, s + "_Forearm"), P(arm, s + "_Hand")
+    for _ in range(2):
+        if n is not None:
+            roll_palm(arm, s, n, split, amount)
+        if d is not None:
+            fd = (fb.tail - fb.head).normalized()
+            want = Vector(d).normalized()
+            ang = fd.angle(want)
+            if ang > math.radians(wmax):
+                want = fd.slerp(want, math.radians(wmax) / ang)
+            PT.aim(hb, want)
+
+
+class Sub:
+    """Fast linear-blend skinning of a vertex subset (pre-placement armature space)."""
+
+    def __init__(self, ctx, idx):
+        self.idx = np.asarray(idx)
+        W = ctx.W[self.idx]
+        cols = np.nonzero(W.sum(0) > 0)[0]
+        Wc = W[:, cols]
+        self.W = Wc / np.maximum(Wc.sum(1, keepdims=True), 1e-12)
+        self.h = np.c_[ctx.rest[self.idx], np.ones(len(self.idx))]
+        self.names = [ctx.names[c] for c in cols]
+
+    def posed(self, arm):
+        M = SK.bone_mats(arm, self.names)
+        per = np.einsum("bij,vj->vbi", M[:, :3, :], self.h)
+        return np.einsum("vb,vbi->vi", self.W, per)
+
+
+HANDB = ("Hand", "Thumb", "Index", "Mid", "Ring", "Pinky")
+
+
+class Body:
+    """Skin pieces for the solver: each hand + forearm, and the guard surface (trunk, thighs, shins)
+    that hands and forearms must stay outside of."""
+
+    def __init__(self, ctx):
+        dom = ctx.dom
+        hand = np.array([d[2:].startswith(HANDB) for d in dom])
+        self.limb = {}
+        for s in "LR":
+            side = np.array([d.startswith(s + "_") for d in dom])
+            hv = np.nonzero(hand & side)[0]
+            fv = np.nonzero(dom == s + "_Forearm")[0]
+            self.limb[s] = (Sub(ctx, np.r_[hv, fv]), len(hv))
+        guard = ctx.grp["torso"] | ctx.grp["pelvis"] | np.isin(
+            dom, ["L_Clavicle", "R_Clavicle", "L_Thigh", "R_Thigh", "L_Calf", "R_Calf"])
+        tt = ctx.tris[guard[ctx.tris].all(1)]
+        vid = np.unique(tt)
+        remap = np.full(len(dom), -1)
+        remap[vid] = np.arange(len(vid))
+        self.trunk = Sub(ctx, vid)
+        self.ttris = [tuple(int(i) for i in t) for t in remap[tt]]
+        self.stamp, self.tree = None, None
+
+    def trunk_tree(self, arm, stamp):
+        if stamp is None or stamp != self.stamp or self.tree is None:
+            X = self.trunk.posed(arm)
+            self.tree = BVHTree.FromPolygons([tuple(p) for p in X], self.ttris)
+            self.stamp = stamp
+        return self.tree
+
+
+DEEP = 0.012
+
+
+def sd_tree(tree, X, step=2):
+    """Smallest signed distance (m) of the points to the surface (< 0 = inside), the outward normal
+    there and the point."""
+    best = (9.0, Vector((0, 0, 1)), None)
+    for p in X[::step]:
+        q = Vector(p)
+        loc, n, _, d = tree.find_nearest(q)
+        if loc is None:
+            continue
+        # the guard surface is open (neck, arm and leg holes): a far point whose nearest triangle sits on a
+        # hole rim can read as inside, so only points within DEEP count as inside
+        sd = d if ((q - loc).dot(n) >= 0 or d > DEEP) else -d
+        if sd < best[0]:
+            best = (sd, n.copy(), q)
+    return best
+
+
+def body_of(ctx):
+    if not hasattr(ctx, "_body"):
+        ctx._body = Body(ctx)
+    return ctx._body
+
+
+def mirror(v, s):
+    return Vector((v[0] * PT.side_sign(s), v[1], v[2]))
+
+
+def solve_arm(arm, s, A, cache, stamp=None, T_off=None):
+    """Two-bone IK of one arm to a wrist target given in the placed clip frame (x for the left
+    arm, mirrored for the right), hand aimed (d) and palm turned (n), then the target nudged along
+    the surface normal until the hand / forearm skin rests on A["surf"] (("plane", z) in the placed
+    frame or "trunk") within A["band"] (m), never inside the trunk / thighs.
+    Returns {sd_mm, guard_mm, short_mm, it}."""
+    ctx = cache["ctx"]
+    B = body_of(ctx)
+    G = cache.get("G") or Matrix.Identity(4)
+    Gi, R = G.inverted(), G.to_3x3()
+    Ri = R.inverted()
+    if A.get("pre"):
+        pre = A["pre"]
+        arm_chain(arm, s, None, pre.get("upper"), pre.get("fore"), pre.get("hand"))
+    T = Gi @ mirror(A["T"], s)
+    if T_off is not None:
+        T = T + Ri @ mirror(T_off, s)
+    tree = B.trunk_tree(arm, stamp)
+    d = Ri @ mirror(A["d"], s) if A.get("d") else None
+    n = A.get("n")
+    if n == "surf":
+        loc, nn, _, _ = tree.find_nearest(T)
+        n = -nn
+    elif n is not None:
+        n = Ri @ mirror(n, s)
+    pole = Ri @ mirror(A["pole"], s) if A.get("pole") else None
+    surf = A.get("surf")
+    lo, hi = A.get("band", (0.0002, 0.0025))
+    goal = A.get("gap", (lo + hi) / 2)
+    keep = chain_keep(arm, s)
+    sub, nh = B.limb[s]
+    Rn, tn = np.array(R), np.array(G.translation)
+    info = {}
+    for it in range(14):
+        chain_set(arm, s, keep)
+        short = ik_arm(arm, s, T, pole)
+        orient_hand(arm, s, d, n, A.get("split", 0.5), A.get("wmax", 45.0), A.get("roll", 1.0))
+        X = sub.posed(arm)
+        gsd, gn, _ = sd_tree(tree, X)
+        sd, sn = None, None
+        if surf == "trunk":
+            sd, sn = gsd, gn
+        elif surf:
+            z = (X @ Rn.T + tn)[:, 2] - surf[1]
+            sd, sn = float(z.min()), Ri @ Vector((0, 0, 1))
+        info = {"sd_mm": round(sd * 1000, 2) if sd is not None else None, "guard_mm": round(gsd * 1000, 2),
+                "short_mm": round(short, 1), "it": it}
+        if surf != "trunk" and gsd < 0.0003:
+            T = T + gn * (0.0008 - gsd)
+            continue
+        if surf and (sd < lo or sd > hi):
+            if short > 0.5 and sd > hi:
+                break  # out of reach: nothing more to gain
+            T = T + sn * (goal - sd)
+            continue
+        break
+    cache.setdefault("solve", {})[s] = info
+    return info
+
+
+def guard_arm(arm, s, cache, plane=None, stamp=None, lo=0.0002, deep=-0.0015):
+    """Push a hand / forearm that a gesture moved into the trunk / thighs (or below the plane z in
+    the placed frame) back out by moving the wrist (IK, the hand keeps its orientation relative to
+    the forearm)."""
+    ctx = cache["ctx"]
+    B = body_of(ctx)
+    G = cache.get("G") or Matrix.Identity(4)
+    R = G.to_3x3()
+    Ri = R.inverted()
+    Rn, tn = np.array(R), np.array(G.translation)
+    tree = B.trunk_tree(arm, stamp)
+    sub, nh = B.limb[s]
+    pb = arm.pose.bones
+    moved = 0.0
+    for it in range(6):
+        X = sub.posed(arm)
+        gsd, gn, _ = sd_tree(tree, X, step=3)
+        push = None
+        if gsd < deep:  # only a real crossing (the resting forearm may graze the round belly)
+            push = gn * (0.0008 - gsd)
+        if plane is not None:
+            z = float(((X @ Rn.T + tn)[:, 2] - plane).min())
+            if z < lo:
+                v = Ri @ Vector((0, 0, 1)) * (lo + 0.0004 - z)
+                push = v if push is None else push + v
+        if push is None:
+            break
+        ik_arm(arm, s, pb[s + "_Hand"].head + push)  # the hand rides on the forearm (child bone)
+        moved += push.length
+    return round(moved * 1000, 2)
+
+
 # ------------------------------------------------------------------ poses
-ST = dict(upper=(0.28, 0.62, -0.89), fore=(0.68, 0.47, -0.86), hand=(0.68, 0.37, -0.89), clav=(0.0, 0.95, -0.15),
-          roll=0.5, split=0.3, fingers=0.35, sway_mm=2.5, sway_tilt=1.2, arm_swing=3.0,
-          breath=(1.5, 0.8, 1.0), head_nod=1.5)
+def lean(arm, deg, head_back=0.7):
+    """Spine flexion forward (+) shared by Spine01 / Spine02, the head gives back head_back of it."""
+    PT.rot_about(P(arm, "Spine01"), L_ax(), deg * 0.5)
+    PT.rot_about(P(arm, "Spine02"), L_ax(), deg * 0.5)
+    PT.rot_about(P(arm, "Head"), L_ax(), -deg * head_back)
+
+
+def head_move(arm, yaw=0.0, nod=0.0, tilt=0.0):
+    """yaw + = looks to the baby's left, nod + = looks down (toward the chest), tilt + = ear to the
+    left shoulder."""
+    hd = P(arm, "Head")
+    if yaw:
+        PT.rot_about(hd, U_ax(), yaw)
+    if nod:
+        PT.rot_about(hd, L_ax(), nod)
+    if tilt:
+        PT.rot_about(hd, F_ax(), -tilt)
+
+
+def fingers_lr(arm, base, t, amp=0.08, cycles=2, lag=0.3):
+    """Relaxed fingers, a slow open / close that the right hand does lag (part of a cycle) later."""
+    for s in "LR":
+        ph = 0.0 if s == "L" else lag
+        GR.grasp(arm, max(0.0, base + amp * math.sin(TAU * (cycles * t + ph))), sides=s)
+
+
+# standing: arms hang at the sides, the round belly keeps them a little off the body (abducted), the
+# elbows soft (~15 deg), hands beside the hips, palms toward the body, shoulders down
+ST = dict(N=180, clav_drop=5.0, upper=(0.05, 0.5, -0.87), fore=(0.24, 0.36, -0.9), hand=(0.22, 0.24, -0.94),
+          palm=(0.15, -1.0, 0.0), split=0.4, fingers=0.4, breath=(2.6, 1.2, 1.3), breaths=4,
+          sway_mm=4.0, sway_tilt=1.8, arm_swing=4.0, arm_lag=0.07, el_wave=5.0)
+ST_HEAD = dict(yaw=K((0.1, 0), (0.22, 11), (0.38, 10), (0.5, 0), (0.64, -7), (0.76, -8), (0.88, 0)),
+               nod=K((0.1, 0), (0.24, 3), (0.4, -2), (0.62, 2), (0.85, 0)),
+               tilt=K((0.12, 0), (0.28, 4), (0.45, 1), (0.66, -3), (0.86, 0)))
 
 
 def stand_neutral(arm):
     PT.clear(arm)
-    for s in "LR":
-        arm_chain(arm, s, ST["clav"], ST["upper"], ST["fore"], ST["hand"])
-        sg = PT.side_sign(s)
-        roll_palm(arm, s, V(0.25, -1.0 * sg, 0.0), ST.get("split", 0.6), ST.get("roll", 1.0))  # palms toward the thighs
     fingers(arm, ST["fingers"])
+    for s in "LR":
+        sg = PT.side_sign(s)
+        PT.rot_about(P(arm, s + "_Clavicle"), F_ax(), -ST["clav_drop"] * sg)
+        arm_chain(arm, s, None, ST["upper"], ST["fore"], ST["hand"])
+        roll_palm(arm, s, V(ST["palm"][0], ST["palm"][1] * sg, ST["palm"][2]), ST["split"])
 
 
-def stand_frame(arm, f, cache, N=120):
+def stand_frame(arm, f, cache, N=None):
+    N = N or ST["N"]
     t = f / N
     stand_neutral(arm)
-    br = 0.5 - 0.5 * math.cos(TAU * 3 * t)
-    sw = math.sin(TAU * t)
-    # arms swing a little with the weight shift (opposite), then the breath
+    fingers_lr(arm, ST["fingers"], t, 0.07, 2, 0.35)
+    br = 0.5 - 0.5 * math.cos(TAU * ST["breaths"] * t)
+    sw = math.sin(TAU * t)  # one weight shift left / right per clip
     for s in "LR":
-        PT.rot_about(P(arm, s + "_Upperarm"), L_ax(), ST["arm_swing"] * sw * PT.side_sign(s) * 0.5)
-        PT.rot_about(P(arm, s + "_Upperarm"), F_ax(), -ST["arm_swing"] * 0.5 * br * PT.side_sign(s))
+        sg = PT.side_sign(s)
+        lag = 0.0 if s == "L" else ST["arm_lag"]  # the right arm follows ~0.4 s later
+        sws = math.sin(TAU * (t - lag))
+        PT.rot_about(P(arm, s + "_Upperarm"), L_ax(), ST["arm_swing"] * sws * sg * 0.5)
+        PT.rot_about(P(arm, s + "_Upperarm"), F_ax(), -ST["arm_swing"] * 0.4 * br * sg)
+        elbow_add(arm, s, ST["el_wave"] * (0.5 + 0.5 * math.sin(TAU * (2 * t + (0.15 if s == "L" else 0.45)))))
     breathe(arm, br, *ST["breath"])
-    PT.rot_about(P(arm, "Head"), L_ax(), ST["head_nod"] * math.sin(TAU * 2 * t + 0.7))
-    PT.rot_about(P(arm, "Head"), F_ax(), -ST["sway_tilt"] * 0.8 * math.sin(TAU * t - 0.5))
+    head_move(arm, ST_HEAD["yaw"](t), ST_HEAD["nod"](t), ST_HEAD["tilt"](t))
     plant_shift(arm, ST["sway_mm"] / 1000.0 * sw, ST["sway_tilt"] * sw)
 
 
@@ -201,9 +590,34 @@ def plant_shift(arm, dx, tilt):
     PT.rot_about(pb["Waist"], F_ax(), tilt * 0.8)
 
 
-HC = dict(hip=90.0, abduct=6.0, ext=4.0, knee=88.0, foot=8.0, recline=10.0, upright=0.6,
-          upper=(0.55, 0.6, -0.45), fore=(1.0, 0.1, -0.05), hand=(1.0, 0.06, -0.1), clav=None, roll=0.3, split=0.5,
-          fingers=0.3, breath=(1.3, 0.7, 0.8), head_nod=1.2)
+
+
+def stamp_of(cache, f, tag):
+    return (id(cache), tag, round(float(f), 4))
+
+
+def ride(arm, s, A, cache, f, tag, off=(0.0, 0.0, 0.0)):
+    return solve_arm(arm, s, A, cache, stamp=stamp_of(cache, f, tag), T_off=off)
+
+
+def done(arm, cache):
+    if "G" in cache and not cache.get("noplace"):
+        place(arm, cache["G"])
+
+
+# high chair: sits upright, leans a little toward the tray, both hands rest on the tray (palms down on
+# the tray wings beside the belly: the arms are too short for the tray front), they slide on it
+HC = dict(N=150, hip=90.0, abduct=6.0, ext=4.0, knee=88.0, foot=8.0, recline=10.0, upright=0.6, lean=0.0,
+          fingers=0.3, breath=(2.0, 1.0, 1.0), breaths=4, rock=0.8,
+          arm=dict(pre=dict(upper=(0.25, 0.65, -0.7), fore=(0.75, 0.4, -0.5), hand=(0.85, 0.2, -0.5)),
+                   T=(0.106, -0.03, 0.13), d=(-0.3, -1.0, -0.35), n=None, pole=(0.6, 0.3, 0.0), split=0.5,
+                   surf=("plane", REF["tray_z"]), band=(0.0002, 0.0025)))
+HC_MOVE = dict(Ly=K((0.12, 0), (0.26, -0.008), (0.42, -0.006), (0.56, 0)),
+               Ry=K((0.4, 0), (0.54, -0.007), (0.7, -0.008), (0.84, 0)),
+               Lx=K((0.6, 0), (0.72, 0.006), (0.86, 0)), Rx=K((0.1, 0), (0.22, 0.005), (0.34, 0)),
+               yaw=K((0.08, 0), (0.2, -9), (0.36, -8), (0.48, 0), (0.6, 7), (0.74, 8), (0.86, 0)),
+               nod=K((0.1, 0), (0.22, 5), (0.4, 3), (0.62, 6), (0.86, 0)),
+               tilt=K((0.15, 0), (0.3, -3), (0.5, 0), (0.7, 3), (0.9, 0)))
 
 
 def recline(arm, C):
@@ -215,92 +629,142 @@ def recline(arm, C):
     PT.rot_about(P(arm, "Head"), L_ax(), r * C["upright"] * 0.4)
 
 
-def highchair_neutral(arm):
+def seat_neutral(arm, C):
     PT.clear(arm)
     for s in "LR":
-        leg(arm, s, HC["hip"] - HC["recline"], HC["abduct"], HC["ext"], HC["knee"], HC["foot"])
-    recline(arm, HC)
+        leg(arm, s, C["hip"] - C["recline"], C["abduct"], C["ext"], C["knee"], C["foot"])
+    recline(arm, C)
+    if C.get("lean"):
+        lean(arm, C["lean"])
+    fingers(arm, C["fingers"])
     for s in "LR":
-        arm_chain(arm, s, HC.get("clav"), HC["upper"], HC["fore"], HC["hand"])
-        roll_palm(arm, s, V(0, 0, -1), HC.get("split", 0.6), HC.get("roll", 1.0))
-    fingers(arm, HC["fingers"])
+        pre = C["arm"]["pre"]
+        arm_chain(arm, s, None, pre["upper"], pre["fore"], pre["hand"])
 
 
-def highchair_frame(arm, f, cache, N=120):
+def highchair_neutral(arm):
+    seat_neutral(arm, HC)
+
+
+def highchair_frame(arm, f, cache, N=None):
+    N = N or HC["N"]
     t = f / N
     highchair_neutral(arm)
-    br = 0.5 - 0.5 * math.cos(TAU * 3 * t)
+    fingers_lr(arm, HC["fingers"], t, 0.12, 3, 0.4)
+    br = 0.5 - 0.5 * math.cos(TAU * HC["breaths"] * t)
     breathe(arm, br, *HC["breath"])
-    PT.rot_about(P(arm, "Head"), L_ax(), HC["head_nod"] * math.sin(TAU * 2 * t + 0.4))
-    PT.rot_about(P(arm, "Head"), U_ax(), 2.0 * math.sin(TAU * t))
-    # the hands stay on the tray: the forearms give back the breath lift of the shoulders
-    place(arm, cache["G"])
+    lean(arm, HC["rock"] * math.sin(TAU * t), 0.8)
+    head_move(arm, HC_MOVE["yaw"](t), HC_MOVE["nod"](t), HC_MOVE["tilt"](t))
+    for s in "LR":
+        ride(arm, s, HC["arm"], cache, f, "hc", (HC_MOVE[s + "x"](t), HC_MOVE[s + "y"](t), 0.0))
+    done(arm, cache)
 
 
-TB = dict(hip=75.0, abduct=9.0, ext=10.0, knee=25.0, foot=-8.0, recline=20.0, upright=0.6,
-          upper=(0.2, 0.6, -0.5), fore=(0.6, 0.3, -0.4), hand=(0.6, 0.24, -0.48), roll=0.0, split=0.5,
-          fingers=0.2, paddle_fore=9.0, paddle_hand=16.0, breath=(1.4, 0.8, 0.8))
+# tub: sits in the water leaning back a little, arms hang at the sides with soft elbows, the hands
+# rest in the water surface beside the hips and paddle (slide) on it in turn
+TB = dict(N=120, hip=75.0, abduct=9.0, ext=10.0, knee=25.0, foot=-8.0, recline=20.0, upright=0.6, lean=0.0,
+          fingers=0.2, breath=(2.0, 1.0, 1.0), breaths=3, paddle=0.012, dip=6.0,
+          arm=dict(pre=dict(upper=(0.2, 0.6, -0.5), fore=(0.6, 0.3, -0.4), hand=(0.6, 0.24, -0.48)),
+                   T=(0.13, -0.03, 0.12), d=(0.2, -0.4, -0.9), n=None, split=0.5, wmax=40.0,
+                   surf=("plane", REF["water_z"]), band=(-0.004, 0.003), gap=-0.001))
+TB_MOVE = dict(yaw=K((0.1, 0), (0.25, 8), (0.42, 7), (0.55, 0), (0.7, -6), (0.85, 0)),
+               nod=K((0.15, 0), (0.3, 4), (0.5, 2), (0.7, 4), (0.9, 0)),
+               sway=wave(1, 0.1))
 
 
 def tub_neutral(arm):
-    PT.clear(arm)
-    for s in "LR":
-        leg(arm, s, TB["hip"] - TB["recline"], TB["abduct"], TB["ext"], TB["knee"], TB["foot"])
-    recline(arm, TB)
-    for s in "LR":
-        arm_chain(arm, s, None, TB["upper"], TB["fore"], TB["hand"])
-        roll_palm(arm, s, V(0, 0, -1), TB.get("split", 0.6), TB.get("roll", 1.0))
-    fingers(arm, TB["fingers"])
+    seat_neutral(arm, TB)
 
 
-def tub_frame(arm, f, cache, N=90):
+def tub_frame(arm, f, cache, N=None):
+    N = N or TB["N"]
     t = f / N
     tub_neutral(arm)
-    for s in "LR":
-        ph = TAU * 2 * t + (0 if s == "L" else math.pi)  # two paddles per hand, in turn
-        fb, hb = P(arm, s + "_Forearm"), P(arm, s + "_Hand")
-        lift = math.sin(ph)
-        axis = (fb.tail - fb.head).normalized().cross(U_ax()).normalized()
-        PT.rot_about(fb, axis, TB["paddle_fore"] * lift)
-        PT.rot_about(hb, axis, TB["paddle_hand"] * math.sin(ph - 0.9))
-    br = 0.5 - 0.5 * math.cos(TAU * 2 * t)
+    fingers_lr(arm, TB["fingers"], t, 0.1, 2, 0.15)
+    br = 0.5 - 0.5 * math.cos(TAU * TB["breaths"] * t)
     breathe(arm, br, *TB["breath"])
-    PT.rot_about(P(arm, "Head"), U_ax(), 3.0 * math.sin(TAU * t))
-    place(arm, cache["G"])
+    for nm, w in (("Spine01", 0.45), ("Spine02", 0.55)):
+        PT.rot_about(P(arm, nm), F_ax(), 1.5 * TB_MOVE["sway"](t) * w)
+    head_move(arm, TB_MOVE["yaw"](t), TB_MOVE["nod"](t), -1.5 * TB_MOVE["sway"](t))
+    # two paddles per clip: the trunk tips forward (dip) so the hands reach into the water, the right
+    # hand ~0.5 s behind the left
+    dip = 0.5 - 0.5 * math.cos(TAU * 2 * t)
+    lean(arm, TB["dip"] * dip, 0.8)
+    for s in "LR":
+        ph = 0.0 if s == "L" else 0.12
+        y = TB["paddle"] * math.sin(TAU * (2 * t - ph))
+        ride(arm, s, TB["arm"], cache, f, "tb", (0.0, y, 0.0))
+    done(arm, cache)
 
 
-LI = dict(hip=50.0, abduct=12.0, ext=8.0, knee=60.0, foot=5.0,
-          upper=(0.1, 0.9, 0.0), fore=(0.5, 0.45, 0.5), hand=(0.5, 0.36, 0.5), roll=0.5, split=0.5,
-          fingers=0.45, head_flex=6.0, head_turn=0.0, head_tilt=0.0,
-          belly=1.6, clav=0.6, breaths=3)
-SL = dict(LI, hip=40.0, abduct=16.0, ext=10.0, knee=50.0, foot=10.0,
-          upper=(0.6, 0.5, -0.6), fore=(1.0, -0.3, -0.3), hand=(1.0, -0.24, -0.4), roll=0.0, arm_raise=4.5,
-          breath_raise=1.5, fingers=0.8, head_turn=22.0, head_tilt=6.0, belly=2.0, clav=0.4, breaths=2)
+# lying awake (changing table, bassinet with the lamp on): frog legs, arms fall out to the sides and
+# down onto the mattress (the shoulders sit ~85 mm above it on this round body, so the hand and the
+# end of the forearm reach it, not the upper arm), slow kicks in turn, glances
+LI = dict(N=150, hip=50.0, abduct=12.0, ext=8.0, knee=60.0, foot=5.0, fingers=0.45, head_flex=6.0, head_turn=0.0,
+          head_tilt=0.0, belly=2.8, clav=0.6, breaths=4, retract=15.0, kick=4.5, kick_lag=0.08,
+          arm=dict(pre=dict(upper=(-0.3, 0.88, -0.38), fore=(-0.4, 0.78, -0.45), hand=(-0.6, 0.68, -0.45)),
+                   T=(0.14, 0.04, 0.03), d=(0.2, -0.3, -0.93), n=None, split=0.5, wmax=75.0,
+                   surf=("plane", 0.0), band=(0.0002, 0.0025)),
+          offR=(0.0, -0.01, 0.0),
+          yaw=K((0.1, 0), (0.24, 14), (0.4, 12), (0.52, 0), (0.66, -10), (0.8, -11), (0.9, 0)),
+          nod=K((0.2, 0), (0.35, 4), (0.6, 2), (0.8, 0)),
+          slide=dict(Ly=K((0.3, 0), (0.42, 0.007), (0.55, 0)), Ry=K((0.62, 0), (0.74, 0.008), (0.88, 0))))
+# asleep: looser frog legs, head turned to one side, both hands laid on the chest / belly (palms down,
+# forearms on the body), slow deep belly breaths the hands ride on
+SL = dict(LI, hip=40.0, abduct=16.0, ext=10.0, knee=50.0, foot=10.0, fingers=0.35, head_turn=22.0, head_tilt=6.0,
+          belly=3.4, clav=0.4, breaths=3, retract=0.0, kick=1.2, kick_lag=0.1,
+          arm=dict(pre=dict(upper=(0.433, 0.660, 0.065), fore=(0.290, -1.031, -0.506), hand=(0.169, -0.785, -0.422)),
+                   T=(0.046, 0.003, 0.142), d=(-0.5, -0.8, -0.2), n=(0, 0, -1), surf="trunk", pole=(0.308, 0.373, 0.342),
+                   split=0.62, roll=0.31, wmax=18.6, band=(0.0002, 0.0025)),
+          offR=(0.0, -0.012, 0.0),
+          yaw=K((0.3, 0), (0.5, 1.5), (0.7, 0)), nod=K((0.2, 0), (0.5, 1.0), (0.8, 0)),
+          slide=dict(Ly=K((0.5, 0), (0.6, 0.002), (0.7, 0)), Ry=K((0.2, 0), (0.3, 0.002), (0.4, 0))))
 
 
 def lie_neutral(arm, C):
     PT.clear(arm)
     for s in "LR":
+        sg = PT.side_sign(s)
         leg(arm, s, C["hip"], C["abduct"], C["ext"], C["knee"], C["foot"])
-        arm_chain(arm, s, None, C["upper"], C["fore"], C["hand"])
-        # sleep: hands resting on the belly, the upper arm lifted just enough to clear it
-        PT.rot_about(P(arm, s + "_Upperarm"), L_ax(), -C.get("arm_raise", 0.0))
-        roll_palm(arm, s, V(0.6, 0, 0.8), C.get("split", 0.6), C.get("roll", 1.0))  # palms up / toward the head
+        if C.get("retract"):  # shoulders fall back toward the mattress
+            PT.rot_about(P(arm, s + "_Clavicle"), U_ax(), C["retract"] * sg)
+        pre = C["arm"]["pre"]
+        arm_chain(arm, s, None, pre["upper"], pre["fore"], pre["hand"])
     fingers(arm, C["fingers"])
     PT.rot_about(P(arm, "Head"), L_ax(), C["head_flex"])
     PT.rot_about(P(arm, "Head"), U_ax(), C["head_turn"])
     PT.rot_about(P(arm, "Head"), F_ax(), C["head_tilt"])
 
 
-def lie_frame_cfg(C, N=120):
-    def fn(arm, f, cache):
+def leg_wiggle(arm, s, hip=0.0, knee=0.0):
+    th = P(arm, s + "_Thigh")
+    if hip:
+        PT.rot_about(th, L_ax(), -hip)
+    if knee:
+        ca = P(arm, s + "_Calf")
+        ax = th.matrix.to_3x3() @ arm.data.bones[s + "_Thigh"].matrix_local.to_3x3().inverted() @ L_ax()
+        PT.rot_about(ca, ax, knee)
+
+
+def lie_frame_cfg(tag, C):
+    def fn(arm, f, cache, N=None):
+        N = N or C["N"]
         t = f / N
         lie_neutral(arm, C)
+        fingers_lr(arm, C["fingers"], t, 0.1 if tag == "li" else 0.04, 2, 0.4)
         br = 0.5 - 0.5 * math.cos(TAU * C["breaths"] * t)
-        for s in "LR":  # the hands ride the rising belly
-            PT.rot_about(P(arm, s + "_Upperarm"), L_ax(), -C.get("breath_raise", 0.0) * br)
         belly_breath(arm, br * C["belly"], C["clav"] * br)
-        place(arm, cache["G"])
+        for s in "LR":  # small kicks, the right leg kick_lag of the cycle behind
+            ph = 0.0 if s == "L" else C["kick_lag"]
+            k = 0.5 - 0.5 * math.cos(TAU * (2 * t - ph))
+            leg_wiggle(arm, s, C["kick"] * 0.4 * k, -C["kick"] * k)
+        PT.rot_about(P(arm, "Head"), U_ax(), C["yaw"](t))
+        PT.rot_about(P(arm, "Head"), L_ax(), C["nod"](t))
+        for s in "LR":
+            off = Vector(C["offR"]) if s == "R" else Vector((0, 0, 0))
+            off = off + Vector((0.0, C["slide"][s + "y"](t), 0.0))
+            ride(arm, s, C["arm"], cache, f, tag, tuple(off))
+        done(arm, cache)
     return fn
 
 
@@ -393,16 +857,22 @@ def lie_G(ctx, X):
 # ------------------------------------------------------------------ clips
 LIE_CFG = {"lie_idle": LI, "sleep_idle": SL}
 CLIPS = {
-    "stand_idle": (120, stand_frame, stand_neutral, None),
-    "highchair_idle": (120, highchair_frame, highchair_neutral, "seat"),
-    "tub_idle": (90, tub_frame, tub_neutral, "seat"),
-    "lie_idle": (120, lie_frame_cfg(LI), lambda arm: lie_neutral(arm, LI), "lie"),
-    "sleep_idle": (120, lie_frame_cfg(SL), lambda arm: lie_neutral(arm, SL), "lie"),
+    "stand_idle": (ST["N"], stand_frame, stand_neutral, None),
+    "highchair_idle": (HC["N"], highchair_frame, highchair_neutral, "seat"),
+    "tub_idle": (TB["N"], tub_frame, tub_neutral, "seat"),
+    "lie_idle": (LI["N"], lie_frame_cfg("li", LI), lambda arm: lie_neutral(arm, LI), "lie"),
+    "sleep_idle": (SL["N"], lie_frame_cfg("sl", SL), lambda arm: lie_neutral(arm, SL), "lie"),
 }
-EXTREME = {"stand_idle": 30, "highchair_idle": 20, "tub_idle": 11, "lie_idle": 20, "sleep_idle": 30}
+EXTREME = {"stand_idle": 40, "highchair_idle": 40, "tub_idle": 30, "lie_idle": 40, "sleep_idle": 40}
 OLD = ("wave_arms", "grasp", "idle_bounce")
 SYM_PAIRS = ["Clavicle", "Upperarm", "Forearm", "Hand", "Thigh", "Calf", "Foot", "ToeBase"]
 FINGER_PAIRS = ["Mid3", "Thumb3", "Index3", "Pinky3"]
+
+
+def apply_refs(refs):
+    REF.update(refs)
+    HC["arm"]["surf"] = ("plane", REF["tray_z"])
+    TB["arm"]["surf"] = ("plane", REF["water_z"])
 
 
 def symmetry_mm(arm, skip=(), pairs=None):
@@ -428,6 +898,7 @@ def setup_clip(ctx, name, cache):
     arm = ctx.arm
     N, fn, neutral, kind = CLIPS[name]
     cache.clear()
+    cache["ctx"] = ctx
     if kind:
         neutral(arm)
         breathe(arm, 0.0, 0, 0, 0)
@@ -470,9 +941,10 @@ def measure_clip(ctx, name, frames_every=1):
            "over_2x_worst": max(r["over_2x"] for r in rows), "max_ratio": max(r["max"] for r in rows),
            "overlap_max_tris": ovsum, "loop_err_deg": round(math.degrees(loop_err), 4)}
     for k in rows[0]:
-        if k.endswith("_mm") and k != "zmin_mm":
-            vals = [r[k] for r in rows]
-            rep[k] = [min(vals), max(vals)]
+        if (k.endswith("_mm") or k.endswith("_deg")) and k != "zmin_mm":
+            vals = [r[k] for r in rows if r.get(k) is not None]
+            rep[k] = [min(vals), max(vals)] if vals else None
+    rep["solve_last"] = cache.get("solve")
     rep["zmin_mm"] = [min(r["zmin_mm"] for r in rows), max(r["zmin_mm"] for r in rows)]
     # symmetry of the neutral pose (no breath, sway or paddle; placed like the clip)
     CLIPS[name][2](arm)
@@ -522,6 +994,38 @@ def contact(ctx, name, X):
         out["legs_zmin_mm"] = round(float(X[legs, 2].min()) * 1000, 2)
         out["head_zmin_mm"] = round(float(X[g["head"], 2].min()) * 1000, 2)
         out["back_zmin_mm"] = round(float(X[g["torso"] | g["pelvis"], 2].min()) * 1000, 2)
+    out.update(arm_metrics(ctx, name, X))
+    return out
+
+
+def arm_metrics(ctx, base, X):
+    """Elbow flexion per arm (deg, 0 = straight) and the contact numbers of the hands (mm, placed
+    frame): highchair hand skin above the tray top (only over the tray, not the belly cut-out), tub
+    hand skin vs the water surface, lie / sleep hand and arm skin above the mattress, and the
+    signed distance hand / forearm to the trunk (< 0 = inside)."""
+    arm = ctx.arm
+    out = {"elbowL_deg": round(elbow_deg(arm, "L"), 1), "elbowR_deg": round(elbow_deg(arm, "R"), 1)}
+    B = body_of(ctx)
+    tree = None
+    if base in ("stand_idle", "lie_idle", "sleep_idle"):
+        tree = BVHTree.FromPolygons([tuple(p) for p in X[B.trunk.idx]], B.ttris)
+    for s in "LR":
+        sub, nh = B.limb[s]
+        H, Fo = X[sub.idx[:nh]], X[sub.idx[nh:]]
+        if base == "highchair_idle":
+            over = (np.abs(H[:, 0]) >= REF["tray_hole_x"]) | (H[:, 1] <= REF["tray_edge_y"])
+            out["hand%s_tray_mm" % s] = round(float(H[over, 2].min() - REF["tray_z"]) * 1000, 2) if over.any() else None
+            out["fore%s_tray_mm" % s] = round(float(Fo[:, 2].min() - REF["tray_z"]) * 1000, 2)
+        elif base == "tub_idle":
+            out["hand%s_water_mm" % s] = round(float(H[:, 2].min() - REF["water_z"]) * 1000, 2)
+        elif base in ("lie_idle", "sleep_idle"):
+            up = X[ctx.dom == s + "_Upperarm"]
+            out["hand%s_mattress_mm" % s] = round(float(H[:, 2].min()) * 1000, 2)
+            out["fore%s_mattress_mm" % s] = round(float(Fo[:, 2].min()) * 1000, 2)
+            out["upper%s_mattress_mm" % s] = round(float(up[:, 2].min()) * 1000, 2)
+        if tree is not None:
+            out["hand%s_body_mm" % s] = round(sd_tree(tree, H, 2)[0] * 1000, 2)
+            out["fore%s_body_mm" % s] = round(sd_tree(tree, Fo, 2)[0] * 1000, 2)
     return out
 
 
@@ -615,6 +1119,76 @@ def sheet(tiles, path, cols=4, T=512):
     bpy.data.images.remove(im)
 
 
+REVIEW_VIEWS = (("front", (0, -1, 0.12)), ("side", (1, 0, 0.06)), ("top", (0.0, -0.1, 1.0)))
+REVIEW_T = 400
+
+
+def review_props(base):
+    """Stand-ins for the review renders: the kitchen tray (U shape, top at REF tray_z) and the bath
+    water (translucent, top at REF water_z)."""
+    objs = []
+
+    def box(name, lo, hi, color, alpha=1.0):
+        bpy.ops.mesh.primitive_cube_add(size=1)
+        o = bpy.context.active_object
+        o.name = name
+        o.scale = [h - l for l, h in zip(lo, hi)]
+        o.location = [(h + l) / 2 for l, h in zip(lo, hi)]
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        bs = m.node_tree.nodes["Principled BSDF"]
+        bs.inputs[0].default_value = (*color, 1)
+        if alpha < 1:
+            bs.inputs["Alpha"].default_value = alpha
+            m.surface_render_method = "BLENDED"
+        o.data.materials.append(m)
+        objs.append(o)
+
+    if base == "highchair_idle":
+        z, hx, ey = REF["tray_z"], REF["tray_hole_x"], REF["tray_edge_y"]
+        box("tray", (-0.3, -0.3, z - 0.025), (0.3, ey, z), (0.92, 0.92, 0.88))
+        for sx in (-1, 1):
+            a, b = sorted((sx * hx, sx * 0.3))
+            box("tray_wing", (a, ey - 0.001, z - 0.025), (b, 0.06, z), (0.92, 0.92, 0.88))
+    elif base == "tub_idle":
+        box("water", (-0.3, -0.3, REF["water_z"] - 0.003), (0.3, 0.3, REF["water_z"]), (0.4, 0.68, 0.95), 0.4)
+    return objs
+
+
+def render_review(ctx, name, base, poses, frames, out, cam, ground):
+    """6 frames x 3 views (front, side, top) on one sheet: views are rows, frames are columns."""
+    arm = ctx.arm
+    sc = bpy.context.scene
+    sc.render.resolution_x = sc.render.resolution_y = REVIEW_T
+    props = review_props(base)
+    ground.location.z = -0.12 if base in ("highchair_idle", "tub_idle") else 0.0
+    box = None
+    for f in frames:
+        for pb in arm.pose.bones:
+            pb.rotation_quaternion, pb.location = poses[f][pb.name]
+        PT.upd()
+        X = ctx.posed()
+        box = (X.min(0), X.max(0)) if box is None else (np.minimum(box[0], X.min(0)), np.maximum(box[1], X.max(0)))
+    c = Vector(((box[0] + box[1]) / 2).tolist())
+    ext = float(max(box[1] - box[0])) * 1.1
+    tiles = []
+    for vn, vd in REVIEW_VIEWS:
+        for f in frames:
+            for pb in arm.pose.bones:
+                pb.rotation_quaternion, pb.location = poses[f][pb.name]
+            PT.upd()
+            PT.look(cam, c, vd, ext)
+            p = os.path.join(out, "_%s_%s_f%03d.png" % (name, vn, f))
+            sc.render.filepath = p
+            bpy.ops.render.render(write_still=True)
+            tiles.append(p)
+    sheet(tiles, os.path.join(out, name + ".png"), cols=len(frames), T=REVIEW_T)
+    for p in tiles:
+        os.remove(p)
+    for o in props:
+        bpy.data.objects.remove(o)
+
+
 # ------------------------------------------------------------------ main
 def main():
     a = sys.argv[sys.argv.index("--") + 1:]
@@ -625,6 +1199,7 @@ def main():
     keys_only = "--keys-only" in a
     for k, v in json.loads(opt("--set", "{}")).items():  # tuning: --set '{"HC": {"recline": 8}}'
         globals()[k].update({kk: tuple(vv) if isinstance(vv, list) else vv for kk, vv in v.items()})
+    apply_refs(room_refs(opt("--rooms", ROOMS)))
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.fps = FPS
@@ -653,7 +1228,7 @@ def main():
     PT.set_axes(arm, ctx.H)
     GR.solve(arm, body)
     PT.clear(arm)
-    rep = {"tris": len(ctx.tris), "bones": len(arm.data.bones), "edges": int(len(ctx.e)),
+    rep = {"room_refs": dict(REF), "tris": len(ctx.tris), "bones": len(arm.data.bones), "edges": int(len(ctx.e)),
            "old_ranges": {n: list(bpy.data.actions[n].frame_range) for n in OLD}}
     baked = {}
     for n in names:
@@ -665,7 +1240,10 @@ def main():
                 fn(arm, f, cache) if n != "stand_idle" else fn(arm, f, cache, N)
                 X = ctx.posed()
                 poses.append(capture(arm))
-                rep[n + "_f%d" % f] = {"stretch": ctx.stretch(X), **contact(ctx, n, X),
+                r_, _ = SK.ratio(ctx.rest, X, ctx.e)
+                from collections import Counter
+                where = Counter(ctx.dom[ctx.e[r_ > 1.5][:, 0]].tolist()).most_common(5)
+                rep[n + "_f%d" % f] = {"stretch": ctx.stretch(X), "where": where, "rolls": {k: round(v, 1) for k, v in ROLLS.items()}, "solve": cache.get("solve"), **contact(ctx, n, X),
                                        "overlap": {"%s/%s" % k: len(v) for k, v in ctx.overlaps(X).items() if v},
                                        "sym": symmetry_mm(arm), "tilt": cache.get("tilt")}
             baked[n] = poses
@@ -679,8 +1257,9 @@ def main():
         os.makedirs(sheet_dir, exist_ok=True)
         cam, plane = scene_setup(sc)
         for n in names:
-            fr = [0, 1] if keys_only else [0, EXTREME[n]]
-            render_clip(ctx, n, baked[n], sheet_dir, cam, fr)
+            N = CLIPS[n][0]
+            fr = [0, 1] if keys_only else [int(round(N * k / 6)) for k in range(6)]
+            render_review(ctx, n, n, baked[n], fr, sheet_dir, cam, plane)
         bpy.data.objects.remove(plane)
         bpy.data.objects.remove(cam)
         with open(os.path.join(sheet_dir, "poses_report.json"), "w") as fh:
@@ -709,7 +1288,7 @@ def main():
     for t in ad.nla_tracks:
         t.mute = False
     PT.clear(arm)
-    sc.frame_start, sc.frame_end = 0, 120
+    sc.frame_start, sc.frame_end = 0, max(CLIPS[n][0] for n in names)
     bpy.ops.object.select_all(action="DESELECT")
     for o in [arm, body] + grips:
         o.select_set(True)
