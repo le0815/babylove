@@ -22,6 +22,12 @@ function drawGlyph(ctx: CanvasRenderingContext2D, kind: ParticleKind) {
   ctx.fillStyle = kinds[kind].color;
   ctx.beginPath();
   switch (kind) {
+    case 'confetti':
+      ctx.rotate(-0.26);
+      ctx.fillRect(0.16, 0.36, 0.26, 0.53);
+      ctx.fillStyle = kinds.sparkle.color;
+      ctx.fillRect(0.56, 0.33, 0.21, 0.34);
+      return;
     case 'heart':
       ctx.moveTo(0.5, 0.93);
       ctx.bezierCurveTo(0.33, 0.78, 0.03, 0.58, 0.03, 0.33);

@@ -57,7 +57,8 @@ const rig = CHARACTER.tripo;
 export const screenConfig = {
   seatShadow: { radiusX: 0.13, radiusZ: 0.17, offsetZ: 0.03, opacity: 0.42 },
   bedShadow: { radiusX: 0.17, radiusZ: 0.27, offsetZ: 0.04, opacity: 0.35 },
-  homeFrameShift: 0.13,
+  homeFrameShift: 0.08,
+  kitchenFrameShift: -0.095,
   fadeMs: 200,
   closedEyesWaitMs: 100,
   sleepBlendMs: 300,

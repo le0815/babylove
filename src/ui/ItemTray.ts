@@ -1,4 +1,4 @@
-import { ITEMS } from '../config/items';
+import { ITEMS, type ItemKey } from '../config/items';
 import { trayConfig, trayItems, type TrayKey } from '../config/itemTray';
 import { LAYOUT } from '../config/ui';
 import type { SaveData } from '../core/save';
@@ -13,9 +13,10 @@ type Feedback = {
 };
 export function createItemTray(
   ui: HTMLElement,
-  icons: Map<TrayKey, string>,
+  icons: ReadonlyMap<ItemKey, string>,
   hitBaby: (p: Point) => boolean,
   use: (key: TrayKey) => Feedback,
+  openShop: (key: TrayKey) => void,
 ) {
   const tray = document.createElement('section');
   tray.className = 'item-tray';
@@ -134,7 +135,13 @@ export function createItemTray(
     lock.textContent = '🔒';
     button.append(img, lock, name, document.createElement('small'));
     button.onpointerdown = (event) => {
-      if (button.disabled || !event.isPrimary || event.button !== 0) return;
+      if (
+        button.disabled ||
+        button.dataset.empty === 'true' ||
+        !event.isPrimary ||
+        event.button !== 0
+      )
+        return;
       drag = { id: event.pointerId, start: point(event) };
       button.setPointerCapture(event.pointerId);
     };
@@ -162,7 +169,9 @@ export function createItemTray(
     };
     button.onpointercancel = button.onlostpointercapture = cancel;
     button.onclick = (event) => {
-      if (!button.disabled && event.detail === 0)
+      if (button.disabled) return;
+      if (button.dataset.empty === 'true') openShop(key);
+      else if (event.detail === 0)
         activate(key, center(button), center(button));
     };
     return button;
@@ -188,17 +197,20 @@ export function createItemTray(
             );
       const locked = data.progress.level < item.unlock;
       const cooling = (data.inventory.cooldowns[key] ?? 0) > now;
-      button.disabled = locked || !count;
+      button.dataset.empty = String(!count);
+      button.disabled = locked || !!data.inventory.vaccinated[key];
       button.classList.toggle('locked', locked);
       button.classList.toggle('cooling', cooling);
       const status = locked
         ? t('locked') + ' ' + item.unlock
-        : count
-          ? String(count)
-          : t('addItem');
+        : data.inventory.vaccinated[key]
+          ? t('vaccinated')
+          : count
+            ? String(count)
+            : t('addItem');
       const detail = locked
         ? status
-        : !count
+        : !count && !button.disabled
           ? t('empty')
           : cooling
             ? t('cooldown')

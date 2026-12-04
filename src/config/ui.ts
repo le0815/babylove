@@ -24,3 +24,24 @@ export const LAYOUT = {
   idleMin: 5000,
   idleMax: 12000,
 } as const;
+
+export const feedbackConfig = {
+  devMaxExp: 100000,
+  statsMs: 2000,
+  flightMs: 950,
+  toastMs: 2400,
+  rewardOffsetPx: 24,
+  levelReactionPriority: 4,
+  confettiCount: 24,
+  confettiRadius: 0.15,
+} as const;
+
+export const shopConfig = {
+  previewFrames: 12,
+  previewRotationMs: 6000,
+  vibrationMs: 15,
+  millisecondsPerMinute: 60_000,
+  chimeHz: 880,
+  chimeSeconds: 0.16,
+  chimeVolume: 0.035,
+} as const;

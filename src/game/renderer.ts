@@ -26,6 +26,7 @@ export function createRenderer(stage: HTMLElement, canvas: HTMLCanvasElement) {
   renderer.setClearColor(RENDER.clearColor);
 
   let camera: PerspectiveCamera | undefined;
+  let frameShift = 0;
 
   function resize() {
     const { width, height } = stage.getBoundingClientRect();
@@ -33,15 +34,16 @@ export function createRenderer(stage: HTMLElement, canvas: HTMLCanvasElement) {
 
     renderer.setDrawingBufferSize(width, height, getDpr());
     if (camera) {
-      if (camera.name === screens.home.camera)
+      if (frameShift)
         camera.setViewOffset(
           width,
           height,
           0,
-          height * screenConfig.homeFrameShift,
+          height * frameShift,
           width,
           height,
         );
+      else if (camera.view?.enabled) camera.clearViewOffset();
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     }
@@ -57,8 +59,13 @@ export function createRenderer(stage: HTMLElement, canvas: HTMLCanvasElement) {
   return {
     renderer,
     maxParticles: tier.maxParticles,
-    setCamera(nextCamera: PerspectiveCamera) {
+    setCamera(nextCamera: PerspectiveCamera, kitchen = false) {
       camera = nextCamera;
+      frameShift = kitchen
+        ? screenConfig.kitchenFrameShift
+        : camera.name === screens.home.camera
+          ? screenConfig.homeFrameShift
+          : 0;
       resize();
     },
     syncDpr() {

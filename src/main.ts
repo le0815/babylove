@@ -1,3 +1,8 @@
+import { createHud, type Reward } from './ui/Hud';
+import { createShop } from './ui/Shop';
+import { buy } from './core/inventory';
+import { grantExp } from './core/progression';
+import { feedbackConfig } from './config/ui';
 import { newGame } from './core/newGame';
 import { startAutosave } from './core/autosave';
 import { useItem } from './core/care';
@@ -51,6 +56,8 @@ declare global {
       playIdle(name: string | null): void;
       go(key: ScreenKey): Promise<void>;
       bathMode(mode: BathMode): Promise<void>;
+      grantExp(n: number): void;
+      grantCoins(n: number): void;
       grant(key: ItemKey, n: number): void;
       setLamp(on: boolean): void;
       readonly review?: ReviewControls;
@@ -85,6 +92,7 @@ let active:
   | {
       navigate(key: ScreenKey, mode?: BathMode): Promise<void>;
       refresh(): void;
+      feedback(outcome: Reward): void;
       setLamp(on: boolean): void;
       rooms: Awaited<ReturnType<typeof createRoomManager>>;
       baby: BabyController;
@@ -96,7 +104,10 @@ const startedAt = Date.now();
 let data =
   load(localStorage, startedAt)?.data ??
   newGame('boy', t('defaultName'), startedAt);
-const persist = () => save(localStorage, data, Date.now());
+const persist = () => {
+  const now = Date.now();
+  if (save(localStorage, data, now)) data = { ...data, savedAt: now };
+};
 const gazeOrigin = new Vector3();
 const gazePoint = new Vector3();
 let lastGesture: RoutedGesture | null = null;
@@ -141,6 +152,28 @@ if (import.meta.env.DEV) {
     async bathMode(mode) {
       if (mode === 'tub' || mode === 'changing')
         await active?.navigate('bathroom', mode);
+    },
+    grantExp(n) {
+      if (
+        !active ||
+        !Number.isSafeInteger(n) ||
+        n <= 0 ||
+        n > feedbackConfig.devMaxExp
+      )
+        return;
+      const outcome = grantExp(data.progress, n);
+      data = { ...data, progress: outcome.state };
+      persist();
+      active.refresh();
+      active.feedback(outcome);
+    },
+    grantCoins(n) {
+      const coins = data.progress.coins + n;
+      if (!Number.isSafeInteger(n) || !Number.isSafeInteger(coins) || coins < 0)
+        return;
+      data = { ...data, progress: { ...data.progress, coins } };
+      persist();
+      active?.refresh();
     },
     grant(key, n) {
       if (!Object.hasOwn(ITEMS, key) || !Number.isSafeInteger(n) || n <= 0)
@@ -224,6 +257,9 @@ void createRoomManager(renderer, maxParticles, legacy)
   .then(async (rooms) => {
     const reviewing =
       import.meta.env.DEV && !legacy && query.get('review') === '1';
+    const itemPreviews = reviewing
+      ? undefined
+      : renderItemIcons(renderer, rooms.itemModels);
     const initial = reviewing ? 'home' : screenKey(query.get('screen'));
     const apply = await rooms.resolve(initial, 'tub', reviewing);
     const { clip, restLegs } = apply();
@@ -248,7 +284,8 @@ void createRoomManager(renderer, maxParticles, legacy)
     let touches = emptyTouches;
     let rewards: readonly number[] = [];
     let rewardedStroke: number | undefined;
-    setCamera(rooms.camera);
+    const frameRoom = () => setCamera(rooms.camera, rooms.screen === 'kitchen');
+    frameRoom();
     const input = new InputRouter(canvas, () => rooms.camera);
     let desired = initial;
     let desiredMode: BathMode = 'tub';
@@ -293,7 +330,7 @@ void createRoomManager(renderer, maxParticles, legacy)
             data.baby = { ...data.baby, asleep: rooms.asleep };
             baby.setScreenClip(clip, rooms.asleep, performance.now(), restLegs);
             touches = emptyTouches;
-            setCamera(rooms.camera);
+            frameRoom();
             refresh();
           } finally {
             await fade(0, 1);
@@ -335,11 +372,49 @@ void createRoomManager(renderer, maxParticles, legacy)
         y: bounds.top + ((1 - point.y) * bounds.height) / 2,
       };
     }
-    const tray = reviewing
-      ? undefined
-      : createItemTray(
+    const shop = itemPreviews
+      ? createShop(
           ui,
-          renderItemIcons(renderer, rooms.itemModels),
+          itemPreviews,
+          () => data,
+          (key) => {
+            const outcome = buy(data, key, Date.now());
+            if (outcome.result !== 'ok') return false;
+            data = outcome.save;
+            persist();
+            refresh();
+            return true;
+          },
+        )
+      : undefined;
+    const hud = reviewing
+      ? undefined
+      : createHud(
+          ui,
+          () => data,
+          () => shop?.open(),
+        );
+    function feedback(outcome: Reward) {
+      if (outcome.expGained || outcome.coinsGained)
+        hud?.reward(outcome, targetPoint('head_top'));
+      if (outcome.levelUps.length) {
+        const head = baby.headPoint(new Vector3());
+        rooms.particles.emit('confetti', head, feedbackConfig.confettiCount, {
+          radius: feedbackConfig.confettiRadius,
+        });
+        if (!rooms.asleep)
+          baby.react(
+            'wave_arms',
+            performance.now(),
+            undefined,
+            feedbackConfig.levelReactionPriority,
+          );
+      }
+    }
+    const tray = itemPreviews
+      ? createItemTray(
+          ui,
+          itemPreviews.icons,
           (p) => rooms.babyColliders.has(input.targetAt(p.x, p.y) ?? ''),
           (key) => {
             const before = data.baby;
@@ -353,6 +428,7 @@ void createRoomManager(renderer, maxParticles, legacy)
                 rooms.asleep ? 'sleep_stir' : careGestures[key],
                 performance.now(),
               );
+              feedback(outcome);
               const gains = (
                 Object.keys(ITEMS[key].effects) as StatKey[]
               ).flatMap((stat) => {
@@ -372,9 +448,13 @@ void createRoomManager(renderer, maxParticles, legacy)
               aboveHead: targetPoint('head_top'),
             };
           },
-        );
+          (key) => shop?.open(ITEMS[key].tab),
+        )
+      : undefined;
     if (!reviewing) startAutosave(persist);
     function refresh() {
+      hud?.refresh();
+      shop?.refresh();
       tray?.(
         rooms.screen === 'bathroom' ? rooms.mode : rooms.screen,
         data,
@@ -388,6 +468,7 @@ void createRoomManager(renderer, maxParticles, legacy)
       const direction = keyDirection(event.key);
       if (
         review ||
+        ui.querySelector('dialog[open]') ||
         !direction ||
         event.altKey ||
         event.ctrlKey ||
@@ -466,13 +547,27 @@ void createRoomManager(renderer, maxParticles, legacy)
         mood === 'gain' &&
         (!stroking || rewardedStroke !== gesture.start.t)
       ) {
-        const reward = rewardTouch(data.baby, rewards, gesture.t);
-        data.baby = reward.state;
+        const reward = rewardTouch(data, rewards, Date.now());
+        data = reward.save;
+        if (reward.reward) {
+          persist();
+          refresh();
+          feedback(reward.reward);
+        }
         rewards = reward.touches;
         if (stroking) rewardedStroke = gesture.start.t;
       }
     });
-    active = { rooms, baby, input, reactionFx, navigate, refresh, setLamp };
+    active = {
+      rooms,
+      baby,
+      input,
+      reactionFx,
+      navigate,
+      refresh,
+      setLamp,
+      feedback,
+    };
   })
   .catch((error: unknown) => {
     console.error(error);

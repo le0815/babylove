@@ -33,6 +33,8 @@ test('decodes and exercises both newborn views', async () => {
         bezierCurveTo() {},
         quadraticCurveTo() {},
         setTransform() {},
+        rotate() {},
+        fillRect() {},
         fill() {},
         stroke() {},
       }),

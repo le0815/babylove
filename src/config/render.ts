@@ -78,6 +78,18 @@ export const RENDER = {
     eyeOffset: [0.043, 0.088, 0.095],
     surfaceLift: 0.034,
     kinds: {
+      confetti: {
+        color: '#ffa6bd',
+        lifetime: [0.9, 1.5],
+        speed: [0.55, 0.95],
+        spread: 0.65,
+        gravity: -1.6,
+        size: 0.055,
+        scale: [0.6, 1, 0.8],
+        peakAt: 0.15,
+        fadeIn: 0.04,
+        fadeOut: 0.7,
+      },
       heart: {
         color: '#ff8faf',
         lifetime: [0.65, 0.95],
