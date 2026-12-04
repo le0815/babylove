@@ -5,17 +5,11 @@ import type { SaveData } from '../core/save';
 import { t } from '../i18n/vi';
 
 type Point = { x: number; y: number };
-type Feedback = {
-  target: () => Point;
-  aboveHead: Point;
-  result: 'locked' | 'ok' | 'empty' | 'refused' | 'cooldown';
-  message: string;
-};
 export function createItemTray(
   ui: HTMLElement,
   icons: ReadonlyMap<ItemKey, string>,
   hitBaby: (p: Point) => boolean,
-  use: (key: TrayKey) => Feedback,
+  use: (key: TrayKey, from: Point, origin: Point, dragged: boolean) => void,
   openShop: (key: TrayKey) => void,
   lockedNotice: () => void,
   accepts: (key: TrayKey, dragged: boolean) => boolean,
@@ -66,51 +60,13 @@ export function createItemTray(
     drag?.ghost?.remove();
     drag = undefined;
   }
-  function activate(key: TrayKey, start: Point, origin: Point) {
-    const { target, aboveHead, result, message } = use(key);
-    if (result === 'ok' || result === 'refused') {
-      const img = ghost(key, start);
-      const translate = (p: Point) => ({
-        translate: p.x - start.x + 'px ' + (p.y - start.y) + 'px',
-      });
-      function flightFrames() {
-        const end = target();
-        const frames = [
-          translate(start),
-          translate({
-            x: (start.x + end.x) / 2,
-            y: (start.y + end.y) / 2 - trayConfig.flightArcPx,
-          }),
-          translate(end),
-        ];
-        if (result === 'refused') frames.push(translate(origin));
-        return frames;
-      }
-      const flight = img.animate(flightFrames(), {
-        duration: trayConfig.flightMs * (result === 'refused' ? 2 : 1),
-        easing: 'ease-in-out',
-      });
-      const effect = flight.effect as KeyframeEffect;
-      const room = view;
-      function follow() {
-        if (!img.isConnected) return;
-        if (view !== room || flight.playState === 'finished') {
-          img.remove();
-          return;
-        }
-        effect.setKeyframes(flightFrames());
-        requestAnimationFrame(follow);
-      }
-      flight.onfinish = () => img.remove();
-      requestAnimationFrame(follow);
-    }
+  function notice(message: string) {
     clearTimeout(timer);
     note.textContent = message;
-    place(note, aboveHead);
     for (const animation of note.getAnimations()) animation.cancel();
     note.animate(
       [
-        { opacity: 1, translate: '0 0' },
+        { opacity: 1 },
         { opacity: 1 },
         { opacity: 0, translate: '0 -' + trayConfig.feedbackRisePx + 'px' },
       ],
@@ -137,15 +93,11 @@ export function createItemTray(
     lock.setAttribute('aria-hidden', 'true');
     lock.textContent = '🔒';
     button.append(img, lock, name, document.createElement('small'));
+    let emptyOnPress = false;
     button.onpointerdown = (event) => {
-      if (
-        sleepLocked ||
-        button.disabled ||
-        button.dataset.empty === 'true' ||
-        !event.isPrimary ||
-        event.button !== 0
-      )
-        return;
+      if (!event.isPrimary || event.button !== 0) return;
+      emptyOnPress = button.dataset.empty === 'true';
+      if (sleepLocked || button.disabled || emptyOnPress) return;
       cancel();
       drag = { id: event.pointerId, start: point(event) };
       button.setPointerCapture(event.pointerId);
@@ -173,26 +125,29 @@ export function createItemTray(
         !sleepLocked &&
         !button.disabled &&
         accepts(key, dragged) &&
-        (!dragged || hitBaby(p))
+        (!dragged || key === 'baby_soap' || key === 'wet_wipe' || hitBaby(p))
       )
-        activate(key, dragged ? p : center(button), center(button));
+        use(key, dragged ? p : center(button), center(button), dragged);
     };
     button.onpointercancel = button.onlostpointercapture = cancel;
     button.onclick = (event) => {
       if (sleepLocked) return lockedNotice();
       if (button.disabled) return;
-      if (button.dataset.empty === 'true') openShop(key);
-      else if (event.detail === 0 && accepts(key, true))
-        activate(key, center(button), center(button));
+      if (button.dataset.empty === 'true') {
+        // A successful interaction can empty the slot between pointerup and click.
+        if (event.detail === 0 || emptyOnPress) openShop(key);
+      } else if (event.detail === 0 && accepts(key, false)) {
+        use(key, center(button), center(button), false);
+      }
     };
     return button;
   }
-  return (
+  function refresh(
     next: keyof typeof trayItems,
     data: SaveData,
     now: number,
     asleepElsewhere: boolean,
-  ) => {
+  ) {
     if (sleepLocked !== asleepElsewhere) {
       cancel();
       sleepLocked = asleepElsewhere;
@@ -245,5 +200,6 @@ export function createItemTray(
       button.setAttribute('aria-label', button.title);
       button.lastElementChild!.textContent = status;
     }
-  };
+  }
+  return { refresh, notice };
 }

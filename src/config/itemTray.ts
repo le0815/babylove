@@ -10,8 +10,8 @@ export const trayItems = {
     'vaccine_hepb',
     'vaccine_bcg',
   ],
-  kitchen: ['milk_bottle'],
-  tub: ['baby_soap', 'wet_wipe'],
+  kitchen: ['milk_bottle', 'wet_wipe'],
+  tub: ['baby_soap', 'wet_wipe', 'diaper_s'],
   changing: ['diaper_s', 'wet_wipe'],
   sleep: ['pacifier'],
 } as const satisfies Record<string, readonly ItemKey[]>;
@@ -20,7 +20,7 @@ export const careGestures = {
   milk_bottle: 'eat',
   baby_soap: 'bath',
   wet_wipe: 'bath',
-  diaper_s: 'kick',
+  diaper_s: 'wave_arms',
   rattle: 'wave_arms',
   pacifier: 'soothe',
   vitamin_d: 'eat',
@@ -52,7 +52,6 @@ export const trayConfig = {
   ambient: 2,
   sun: 2,
   flightMs: 400,
-  flightArcPx: 40,
   feedbackMs: 1400,
   blanket: [0, 0.082, 0.14],
   // Anchor-local, at the head end of the crib (negative Z).
@@ -61,4 +60,17 @@ export const trayConfig = {
   blanketThickness: 0.38,
   feedbackRisePx: 18,
   spinRadPerMs: 0.00044,
+} as const;
+
+export const feedConfig = {
+  fullnessLimit: 90,
+  contactMs: 2000,
+  shrinkMs: 230,
+  arcHeight: 0.095,
+  milkSize: 0.118,
+  pacifierSize: 0.058,
+  medicineSize: 0.083,
+  milkTilt: -55,
+  medicineTilt: -122,
+  turnDegrees: 37,
 } as const;

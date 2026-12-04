@@ -1,34 +1,47 @@
 import { ITEMS, type ItemKey, type ItemDefinition } from '../config/items';
+import { feedConfig } from '../config/itemTray';
 import { STATS } from '../config/stats';
 import type { StatKey } from './babyState';
 import { grantCare } from './progression';
 import type { SaveData } from './save';
-export function useItem(save: SaveData, key: ItemKey, now: number) {
+export function itemAvailability(save: SaveData, key: ItemKey, now: number) {
   const item: ItemDefinition = ITEMS[key];
-  const fail = (result: 'refused' | 'empty' | 'cooldown' | 'locked') => ({
-    save,
-    result,
-    expGained: 0,
-    coinsGained: 0,
-    levelUps: [],
-    milestones: [],
-    soothe: false,
-  });
-  if (save.progress.level < item.unlock) return fail('locked');
-  if (item.passive) return fail('empty');
+  if (save.progress.level < item.unlock) return 'locked';
+  if (item.passive) return 'empty';
   if (
     item.kind === 'consumable'
       ? (save.inventory.counts[key] ?? 0) <= 0
       : !save.inventory.owned[key] || !!save.inventory.vaccinated[key]
   )
-    return fail('empty');
-  if ((save.inventory.cooldowns[key] ?? 0) > now) return fail('cooldown');
-  if (key === 'milk_bottle' && save.baby.fullness > 90) return fail('refused');
+    return 'empty';
+  if ((save.inventory.cooldowns[key] ?? 0) > now) return 'cooldown';
+  if (item.tab === 'food' && save.baby.fullness > feedConfig.fullnessLimit)
+    return 'refused';
+  return 'ok';
+}
+
+export function useItem(
+  save: SaveData,
+  key: ItemKey,
+  now: number,
+  consumeOnly = false,
+) {
+  const item: ItemDefinition = ITEMS[key];
+  const result = itemAvailability(save, key, now);
+  if (result !== 'ok')
+    return {
+      save,
+      result,
+      expGained: 0,
+      coinsGained: 0,
+      levelUps: [],
+      milestones: [],
+      soothe: false,
+    } as const;
   const baby = { ...save.baby };
-  for (const [stat, amount] of Object.entries(item.effects) as [
-    StatKey,
-    number,
-  ][])
+  for (const [stat, amount] of Object.entries(
+    consumeOnly ? {} : item.effects,
+  ) as [StatKey, number][])
     baby[stat] = Math.max(STATS.min, Math.min(STATS.max, baby[stat] + amount));
   const inventory = {
     ...save.inventory,
@@ -41,7 +54,7 @@ export function useItem(save: SaveData, key: ItemKey, now: number) {
   if (item.cooldownMs) inventory.cooldowns[key] = now + item.cooldownMs;
   if (item.kind === 'once') inventory.vaccinated[key] = true;
   const reward =
-    item.action && item.primary
+    !consumeOnly && item.action && item.primary
       ? grantCare(save.progress, item.action, save.baby[item.primary], now)
       : null;
   return {

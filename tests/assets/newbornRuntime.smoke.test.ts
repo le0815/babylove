@@ -27,6 +27,8 @@ test('decodes and exercises both newborn views', async () => {
     createElement: () => ({
       getContext: () => ({
         beginPath() {},
+        arc() {},
+        ellipse() {},
         closePath() {},
         moveTo() {},
         lineTo() {},

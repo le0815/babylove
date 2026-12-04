@@ -12,9 +12,15 @@ import { grantExp } from './core/progression';
 import { feedbackConfig } from './config/ui';
 import { newGame } from './core/newGame';
 import { startAutosave } from './core/autosave';
-import { useItem } from './core/care';
+import { itemAvailability, useItem } from './core/care';
+import { settleBath } from './core/hygiene';
+import { hygiene as hygieneConfig } from './config/hygiene';
+import { Hygiene } from './game/Hygiene';
+import { BabySurface } from './game/BabySurface';
+import { CareProps } from './game/CareProps';
+import { StageSpace, type Point } from './game/StageSpace';
 import { ITEMS, type ItemKey } from './config/items';
-import { careGestures, itemAnchors } from './config/itemTray';
+import { careGestures, type TrayKey } from './config/itemTray';
 import { renderItemIcons } from './game/ItemModels';
 import { createItemTray } from './ui/ItemTray';
 import './style.css';
@@ -58,6 +64,7 @@ declare global {
   interface Window {
     __babylove?: {
       readonly screen: ScreenKey | null;
+      readonly mode: BathMode | null;
       readonly idleClip: string | null;
       readonly clipTime: number | null;
       playIdle(name: string | null): void;
@@ -69,6 +76,7 @@ declare global {
       setLamp(on: boolean): void;
       setStat(key: StatKey, value: number): void;
       readonly review?: ReviewControls;
+      readonly hygiene: Hygiene['snapshot'] | null;
       readonly rendererInfo: WebGLRenderer['info'];
       readonly lastGesture: RoutedGesture | null;
       readonly frameCount: number;
@@ -106,6 +114,8 @@ let active:
       baby: BabyController;
       input: InputRouter;
       reactionFx: ReactionFx;
+      hygiene?: Hygiene;
+      props: CareProps;
       coreTick(): void;
       followTutorial(): void;
     }
@@ -161,6 +171,7 @@ const updateDebug =
         getLampOn,
         () => active?.baby.boneCount ?? 0,
         () => active?.baby.triangleCount ?? 0,
+        () => active?.hygiene?.snapshot,
       )
     : undefined;
 
@@ -168,6 +179,12 @@ if (import.meta.env.DEV) {
   window.__babylove = {
     get screen() {
       return active?.rooms.screen ?? null;
+    },
+    get mode() {
+      return active?.rooms.mode ?? null;
+    },
+    get hygiene() {
+      return active?.hygiene?.snapshot ?? null;
     },
     get idleClip() {
       return active?.baby.idleClip ?? null;
@@ -323,6 +340,18 @@ void createRoomManager(renderer, maxParticles, legacy)
     const frameRoom = () => setCamera(rooms.camera, rooms.screen === 'kitchen');
     frameRoom();
     const input = new InputRouter(canvas, () => rooms.camera);
+    const space = new StageSpace(canvas, () => rooms.camera);
+    const surface = new BabySurface(
+      rooms.baby.scene,
+      rooms.careColliders,
+      space,
+    );
+    const props = new CareProps(
+      rooms.itemModels,
+      rooms.baby.scene,
+      space,
+      () => rooms.scene,
+    );
     let desired: ScreenKey = initial;
     let fullSince: number | null = null;
     let desiredMode: BathMode = 'tub';
@@ -360,6 +389,8 @@ void createRoomManager(renderer, maxParticles, legacy)
           if (request !== generation) return;
           await fade(1, 0);
           try {
+            if (request !== generation) return;
+            hygiene?.leave(true);
             for (const collider of rooms.roomColliders.values())
               input.unregisterTarget(collider);
             const { clip, restLegs } = apply(playing && data.baby.asleep);
@@ -391,6 +422,7 @@ void createRoomManager(renderer, maxParticles, legacy)
       if (!clip) return;
       const now = performance.now();
       baby.setLampClip(clip, asleep, now);
+      if (asleep) props.cancelFlight();
       if (!asleep) rooms.particles.clear();
       if (cry) baby.react('cry', now);
       touches = emptyTouches;
@@ -449,9 +481,9 @@ void createRoomManager(renderer, maxParticles, legacy)
             if (data.tutorial === 'done') shop?.open();
           },
         );
-    function feedback(outcome: Reward) {
+    function feedback(outcome: Reward, reactToLevel = true) {
       if (outcome.expGained || outcome.coinsGained) {
-        hud?.reward(outcome, targetPoint('head_top'));
+        hud?.reward(outcome, targetPoint('head_top'), data.tutorial !== 'done');
         if (rooms.asleep && outcome.expGained && !outcome.levelUps.length)
           hud?.notice('+' + outcome.expGained + ' ' + t('exp'));
       }
@@ -460,7 +492,7 @@ void createRoomManager(renderer, maxParticles, legacy)
         rooms.particles.emit('confetti', head, feedbackConfig.confettiCount, {
           radius: feedbackConfig.confettiRadius,
         });
-        if (!data.baby.asleep)
+        if (reactToLevel && !data.baby.asleep)
           baby.react(
             'wave_arms',
             performance.now(),
@@ -469,54 +501,143 @@ void createRoomManager(renderer, maxParticles, legacy)
           );
       }
     }
+    function commitItem(key: TrayKey, animate = true) {
+      const before = data.baby;
+      const outcome = useItem(data, key, Date.now());
+      data = outcome.save;
+      if (outcome.result !== 'ok') {
+        if (outcome.result === 'refused')
+          baby.react('refuse', performance.now());
+        tray?.notice(t(outcome.result));
+        return outcome.result;
+      }
+      if (key === 'milk_bottle') advance('milk');
+      persist();
+      if (animate)
+        baby.react(
+          rooms.asleep ? 'sleep_stir' : careGestures[key],
+          performance.now(),
+        );
+      feedback(outcome, false);
+      const gains = (Object.keys(ITEMS[key].effects) as StatKey[]).flatMap(
+        (stat) => {
+          const gain = Math.round(data.baby[stat] - before[stat]);
+          return gain ? [t(stat) + ' +' + gain] : [];
+        },
+      );
+      tray?.notice(gains.join(' · ') || t('used'));
+      refresh();
+      return outcome.result;
+    }
+
+    function activateItem(
+      key: TrayKey,
+      from: Point,
+      origin: Point,
+      dragged: boolean,
+    ) {
+      if (!playing || desired !== rooms.screen || desiredMode !== rooms.mode)
+        return;
+      if (data.baby.asleep && rooms.screen !== 'sleep') {
+        hud?.notice(t('sleeping'));
+        return;
+      }
+      const availability = itemAvailability(data, key, Date.now());
+      if (availability !== 'ok' && availability !== 'refused') {
+        tray?.notice(t(availability));
+        return;
+      }
+      if (key === 'baby_soap') {
+        if (!hygiene || hygiene.bathing) return;
+        data = useItem(data, key, Date.now(), true).save;
+        persist();
+        hygiene.soap(from, dragged);
+        refresh();
+      } else if (key === 'wet_wipe') {
+        hygiene?.wipe(from);
+      } else if (key === 'diaper_s') {
+        if (hygiene?.bathing) return;
+        if (
+          rooms.mode === 'tub' &&
+          data.baby.hygiene < hygieneConfig.diaperThreshold
+        ) {
+          void navigate('bathroom', 'changing').then(() => {
+            if (
+              playing &&
+              !data.baby.asleep &&
+              desired === 'bathroom' &&
+              rooms.screen === 'bathroom' &&
+              rooms.mode === 'changing'
+            )
+              hygiene?.changeDiaper(from, false);
+          });
+        } else hygiene?.changeDiaper(from, dragged);
+      } else if (!props.busy) {
+        props.fly(key, from, origin, performance.now(), () => {
+          const result = commitItem(key);
+          return result === 'ok' || result === 'refused' ? result : 'stop';
+        });
+      }
+    }
+
+    const hygiene = itemPreviews
+      ? new Hygiene(
+          playUi,
+          canvas,
+          space,
+          surface,
+          props,
+          rooms.baby.scene,
+          () => rooms.scene,
+          rooms.particles,
+          itemPreviews.icons,
+          itemPreviews.wipeIcon,
+          {
+            playBath: () => baby.react('bath', performance.now()),
+            finishBath(bath, finished) {
+              const before = data.baby.hygiene;
+              const outcome = settleBath(data, bath, finished, Date.now());
+              data = outcome.save;
+              if (finished) {
+                if (outcome.reward) feedback(outcome.reward, false);
+                baby.react('bath', performance.now());
+                const gain = Math.round(data.baby.hygiene - before);
+                if (gain) tray?.notice(t('hygiene') + ' +' + gain);
+                advance('bath');
+              }
+              persist();
+              if (finished) refresh();
+            },
+            useWipe: () => commitItem('wet_wipe', false),
+            useDiaper: () => commitItem('diaper_s'),
+            refused() {
+              baby.react('refuse', performance.now());
+              tray?.notice(t('diaperClean'));
+            },
+            value: () => data.baby.hygiene,
+          },
+        )
+      : undefined;
     const tray = itemPreviews
       ? createItemTray(
           playUi,
           itemPreviews.icons,
-          (p) => rooms.babyColliders.has(input.targetAt(p.x, p.y) ?? ''),
+          (p) => !!surface.hit(space.logical(p)),
+          activateItem,
           (key) => {
-            const before = data.baby;
-            const outcome = useItem(data, key, Date.now());
-            const { result } = outcome;
-            data = outcome.save;
-            let message: string;
-            if (result === 'ok') {
-              if (key === 'milk_bottle') advance('milk');
-              if (key === 'baby_soap') advance('bath');
-              persist();
-              baby.react(
-                rooms.asleep ? 'sleep_stir' : careGestures[key],
-                performance.now(),
-              );
-              feedback(outcome);
-              const gains = (
-                Object.keys(ITEMS[key].effects) as StatKey[]
-              ).flatMap((stat) => {
-                const gain = Math.round(data.baby[stat] - before[stat]);
-                return gain ? [t(stat) + ' +' + gain] : [];
-              });
-              message = gains.join(' · ') || t('used');
-            } else {
-              if (result === 'refused') baby.react('refuse', performance.now());
-              message = t(result);
-            }
-            refresh();
-            return {
-              result,
-              message,
-              target: () => targetPoint(itemAnchors[key]),
-              aboveHead: targetPoint('head_top'),
-            };
-          },
-          (key) => {
-            if (data.tutorial === 'done') shop?.open(ITEMS[key].tab);
+            if (
+              data.tutorial === 'done' ||
+              (data.tutorial === 'milk' && key === 'milk_bottle') ||
+              (data.tutorial === 'bath' && key === 'baby_soap')
+            )
+              shop?.open(ITEMS[key].tab);
           },
           () => hud?.notice(t('sleeping')),
-          (key, dragged) =>
+          (key) =>
             playing &&
             (data.tutorial === 'done' ||
-              (data.tutorial === 'milk' && key === 'milk_bottle' && dragged) ||
-              (data.tutorial === 'bath' && key === 'baby_soap' && dragged)),
+              (data.tutorial === 'milk' && key === 'milk_bottle') ||
+              (data.tutorial === 'bath' && key === 'baby_soap')),
         )
       : undefined;
     const sleeping = document.createElement('p');
@@ -544,8 +665,13 @@ void createRoomManager(renderer, maxParticles, legacy)
       ? undefined
       : createTutorial(
           playUi,
-          () => screenPointOf(rooms, 'hit_head'),
+          () =>
+            screenPointOf(
+              rooms,
+              data.tutorial === 'bath' ? 'hit_chest' : 'hit_head',
+            ),
           () => {
+            hygiene?.leave(true);
             advance('skip');
             refresh();
           },
@@ -573,7 +699,7 @@ void createRoomManager(renderer, maxParticles, legacy)
       );
       hud?.refresh(rooms.asleep);
       shop?.refresh();
-      tray?.(
+      tray?.refresh(
         rooms.screen === 'bathroom' ? rooms.mode : rooms.screen,
         data,
         Date.now(),
@@ -581,7 +707,8 @@ void createRoomManager(renderer, maxParticles, legacy)
       );
       rooms.showOwned(data.inventory);
       nav?.(rooms.screen, rooms.mode, rooms.lighting.lampOn, data.baby);
-      tutorial?.show(data.tutorial, rooms.screen);
+      hygiene?.setTutorial(data.tutorial !== 'done');
+      tutorial?.show(data.tutorial, rooms.screen, hygiene?.bathHint ?? null);
       showDialog();
     }
 
@@ -666,6 +793,7 @@ void createRoomManager(renderer, maxParticles, legacy)
         dialog.close();
       playUi.hidden = true;
       hud?.reset();
+      hygiene?.leave(false);
       rooms.particles.clear();
       stage!.dataset.phase = 'ended';
       const records = saveRecords(localStorage, final);
@@ -727,7 +855,10 @@ void createRoomManager(renderer, maxParticles, legacy)
     }
 
     if (!reviewing) {
-      window.addEventListener('pagehide', markHidden);
+      window.addEventListener('pagehide', () => {
+        if (playing) hygiene?.leave(true);
+        markHidden();
+      });
       window.addEventListener('pageshow', resumeVisible);
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) markHidden();
@@ -746,6 +877,7 @@ void createRoomManager(renderer, maxParticles, legacy)
     function markHidden() {
       if (!playing || hiddenAt !== null) return;
       hiddenAt = Date.now();
+      hygiene?.suspend();
       fullSince = null;
     }
 
@@ -862,6 +994,8 @@ void createRoomManager(renderer, maxParticles, legacy)
       baby,
       input,
       reactionFx,
+      hygiene,
+      props,
       navigate,
       refresh,
       setLamp,
@@ -885,7 +1019,7 @@ startGameLoop(
       review.update(deltaMs);
       renderer.render(active.rooms.scene, review.camera);
     } else if (active) {
-      const { rooms, baby, input, reactionFx } = active;
+      const { rooms, baby, input, reactionFx, props, hygiene } = active;
       if (playing) input.advanceTime(timestamp);
       if (baby.petting) {
         const target = input.pointerTarget();
@@ -915,6 +1049,10 @@ startGameLoop(
           reactionFx.update(timestamp, deltaMs, data.baby.asleep);
           active.followTutorial();
         }
+      }
+      if (playing) {
+        props.update(timestamp);
+        hygiene?.update(timestamp, deltaMs, data.baby.asleep);
       }
       rooms.update(deltaMs);
       rooms.particles.update(deltaMs);

@@ -14,6 +14,7 @@ export function createRenderDebug(
   getLampOn: () => boolean,
   getBones: () => number,
   getBabyTriangles: () => number,
+  getBath: () => { coverage: number; foam: number } | undefined,
 ) {
   const { labels, refreshIntervalMs, dprDecimals } = RENDER.debug;
   const overlay = document.createElement('pre');
@@ -46,11 +47,22 @@ export function createRenderDebug(
 
     const { calls, triangles } = renderer.info.render;
     const { width, height } = renderer.domElement;
+    const bath = getBath();
     metrics.data = [
       `${labels.fps} ${Math.round(averageFps(frames, elapsedMs))}`,
       `${t('debugBones')} ${getBones()}  ${t('debugBabyTriangles')} ${getBabyTriangles()}  ${(elapsedMs / Math.max(1, frames)).toFixed(1)} ms`,
       `${labels.calls} ${calls}  ${labels.triangles} ${triangles}`,
       `${labels.size} ${width}×${height}  ${labels.dpr} ${renderer.getPixelRatio().toFixed(dprDecimals)}`,
+      ...(bath?.foam
+        ? [
+            t('debugFoam') +
+              ' ' +
+              bath.foam +
+              ' · ' +
+              Math.round(bath.coverage * 100) +
+              '%',
+          ]
+        : []),
     ].join('\n');
     frames = 0;
     elapsedMs = 0;

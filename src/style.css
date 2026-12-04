@@ -316,7 +316,11 @@ body {
 .item-feedback {
   width: max-content;
   max-width: 85%;
-  transform: translate(-50%, -140%);
+  bottom: calc(
+    max(2.4cqh, env(safe-area-inset-bottom)) + clamp(148px, 42cqw, 190px)
+  );
+  left: 50%;
+  transform: translateX(-50%);
   background: #fff4e8ef;
   color: #624349;
   padding: 6px 10px;
@@ -943,4 +947,100 @@ body {
 .item-tray.sleep-locked button {
   opacity: 0.68;
   filter: saturate(0.4);
+}
+
+#play-ui > .hygiene-hint {
+  position: absolute;
+  top: calc(2cqh + 100px);
+  left: 50%;
+  max-width: 91%;
+  width: max-content;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: none;
+  padding: 7px 12px;
+  border-radius: 16px;
+  color: #624349;
+  background: #fff5eaee;
+  box-shadow: 0 2px 7px #62434a22;
+  font-weight: 700;
+  text-align: center;
+}
+#play-ui:not(.has-room-actions) > .hygiene-hint {
+  top: calc(2cqh + 52px);
+}
+#play-ui > .hygiene-hint.follows-tutorial {
+  display: none;
+}
+
+#play-ui > .bath-shower {
+  position: absolute;
+  z-index: 6;
+  width: clamp(44px, 14cqw, 84px);
+  height: clamp(44px, 14cqw, 84px);
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.bath-shower.running {
+  cursor: grabbing;
+}
+.bath-shower span {
+  visibility: hidden;
+}
+.bath-shower.shower-fallback {
+  border: 2px solid #fff5e8;
+  background: #b8e0ff;
+  font-size: clamp(26px, 8cqw, 48px);
+}
+.bath-shower.shower-fallback span {
+  visibility: visible;
+}
+#play-ui > .bath-shower.tutorial-target {
+  box-shadow: none;
+  animation: none;
+}
+
+#play-ui > .hygiene-tool {
+  position: absolute;
+  width: clamp(32px, 12cqw, 70px);
+  z-index: 4;
+  transform: translate(-50%, -45%);
+  pointer-events: none;
+}
+.hygiene-tool img {
+  display: block;
+  width: 100%;
+}
+.hygiene-tool[data-tool='wipe'] img {
+  filter: drop-shadow(1px 2px 2px #573d4750);
+  transform: rotate(-15deg);
+}
+.hygiene-tool[data-tool='sponge'] {
+  width: clamp(33px, 11cqw, 62px);
+  aspect-ratio: 1.27;
+  border-radius: 41% 54% 46% 53%;
+  transform: translate(-50%, -50%) rotate(-20deg);
+  background:
+    radial-gradient(circle at 25% 34%, #d89752b0 5%, transparent 7%),
+    radial-gradient(circle at 61% 23%, #ffe6aa 5%, transparent 7%),
+    radial-gradient(circle at 78% 53%, #dd9c56af 5%, transparent 7%),
+    radial-gradient(circle at 43% 64%, #e6ac6fb0 5%, transparent 7%),
+    radial-gradient(circle at 55% 43%, #ffe6aa 5%, transparent 7%),
+    linear-gradient(155deg, #ffe7ad 3%, #f9c889 58%, #ecab65 98%);
+  box-shadow:
+    inset 1px 2px 3px #fff6d8,
+    inset -2px -3px 3px #d2884e3b,
+    0 3px 7px #623e4b50;
+}
+#play-ui > .tutorial-guide.rinse-guide,
+#play-ui > .hygiene-hint.lower-hint {
+  top: auto;
+  bottom: calc(
+    max(2.4cqh, env(safe-area-inset-bottom)) + clamp(160px, 44cqw, 198px)
+  );
 }

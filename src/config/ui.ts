@@ -31,6 +31,7 @@ export const feedbackConfig = {
   flightMs: 950,
   toastMs: 2400,
   rewardOffsetPx: 24,
+  guidedCoinOffsetPx: 80,
   levelReactionPriority: 4,
   confettiCount: 24,
   confettiRadius: 0.15,

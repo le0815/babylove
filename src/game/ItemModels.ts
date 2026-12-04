@@ -17,7 +17,7 @@ import { shopConfig } from '../config/ui';
 
 export function renderItemIcons(renderer: WebGLRenderer, models: Object3D) {
   const icons = new Map<ItemKey, string>();
-  const previews = new Map<ItemKey, Object3D>();
+  const previews = new Map<ItemKey | 'wipe_sheet', Object3D>();
   for (const key of Object.keys(ITEMS) as ItemKey[]) {
     const source = models.getObjectByName('item_' + key);
     if (!source) continue;
@@ -27,6 +27,12 @@ export function renderItemIcons(renderer: WebGLRenderer, models: Object3D) {
     preview.visible = true;
     previews.set(key, preview);
   }
+  const wipe = models
+    .getObjectByName('item_wet_wipe')
+    ?.getObjectByName('wipe')
+    ?.clone();
+  if (wipe) previews.set('wipe_sheet', wipe);
+  let wipeIcon: string | undefined;
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.01, 4);
   const view = new Group();
@@ -48,7 +54,7 @@ export function renderItemIcons(renderer: WebGLRenderer, models: Object3D) {
     }
   }
   function renderFrames(
-    key: ItemKey,
+    key: ItemKey | 'wipe_sheet',
     frames: number,
     capture: (frame: number) => void,
   ) {
@@ -96,11 +102,17 @@ export function renderItemIcons(renderer: WebGLRenderer, models: Object3D) {
       renderFrames(key, 1, () =>
         icons.set(key, renderer.domElement.toDataURL()),
       );
+    renderFrames(
+      'wipe_sheet',
+      1,
+      () => (wipeIcon = renderer.domElement.toDataURL()),
+    );
   });
 
   const strips = new Map<ItemKey, string>();
   return {
     icons,
+    wipeIcon,
     turntable(key: ItemKey) {
       const existing = strips.get(key);
       if (existing || !icons.has(key)) return existing;

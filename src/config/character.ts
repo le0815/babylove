@@ -16,7 +16,7 @@ export const CHARACTER = {
     poseYawDegrees: 2.4,
     posePitchDegrees: 1.6,
     // Metres from Head in the standing bind frame (+Y crown, +Z face).
-    mouth: [0, 0.037, 0.103],
+    mouth: [0, 0.027, 0.115],
     aboveHead: [0, 0.23, 0.045],
     curl: [65, 80, 65],
     thumb: [42, 35, 40],

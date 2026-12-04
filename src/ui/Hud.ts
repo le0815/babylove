@@ -152,7 +152,7 @@ export function createHud(
       if (index >= 0) messages.splice(index, 1);
       if (toast.textContent === message) nextToast();
     },
-    reward(outcome: Reward, origin: { x: number; y: number }) {
+    reward(outcome: Reward, origin: { x: number; y: number }, guided: boolean) {
       const track = (flight: Animation) => {
         if (toast.textContent) messages.unshift(toast.textContent);
         toast.textContent = '';
@@ -163,14 +163,20 @@ export function createHud(
         };
         void flight.finished.then(complete, complete);
       };
+      const header = bar.getBoundingClientRect();
+      const from = guided
+        ? { x: origin.x, y: header.top + header.height / 2 }
+        : origin;
       if (outcome.expGained && !level.hidden)
-        track(fly(ui, '+' + outcome.expGained + ' ' + t('exp'), origin, level));
+        track(fly(ui, '+' + outcome.expGained + ' ' + t('exp'), from, level));
       if (outcome.coinsGained && !coins.hidden)
         track(
           fly(
             ui,
             '+' + outcome.coinsGained + ' ' + t('coins'),
-            { x: origin.x, y: origin.y + feedbackConfig.rewardOffsetPx },
+            guided
+              ? { x: from.x + feedbackConfig.guidedCoinOffsetPx, y: from.y }
+              : { x: from.x, y: from.y + feedbackConfig.rewardOffsetPx },
             coins,
           ),
         );

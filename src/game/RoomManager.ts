@@ -1,3 +1,4 @@
+import { addCareColliders } from './BabySurface';
 import { trayConfig } from '../config/itemTray';
 import type { Inventory } from '../core/inventory';
 import {
@@ -69,6 +70,9 @@ export async function createRoomManager(
   );
   if (!legacy) addTripoColliders(baby.scene);
   const babyColliders = registerColliders(baby.scene);
+  const careColliders = legacy
+    ? babyColliders
+    : addCareColliders(baby.scene, babyColliders);
   const materials = createSoftMaterials(
     renderer,
     legacy ? undefined : RENDER.materials.tripo,
@@ -363,6 +367,7 @@ export async function createRoomManager(
       mobileStand.visible = mobile.visible;
     },
     babyColliders,
+    careColliders,
     particles,
     resolve,
     get scene() {

@@ -46,9 +46,14 @@ export function createTutorial(
 
   return {
     followBaby() {
-      if (followsBaby) updateHand();
+      if (followsBaby || target?.classList.contains('bath-shower'))
+        updateHand();
     },
-    show(step: TutorialStep, screen: ScreenKey) {
+    show(
+      step: TutorialStep,
+      screen: ScreenKey,
+      bathHint: 'bathScrub' | 'bathRinse' | null,
+    ) {
       const [label, selector] = (
         {
           touch: ['tutorialTouch', ''],
@@ -56,7 +61,11 @@ export function createTutorial(
           milk: ['tutorialMilk', '[data-item="milk_bottle"]'],
           bath:
             screen === 'bathroom'
-              ? ['tutorialBath', '[data-item="baby_soap"]']
+              ? bathHint === 'bathRinse'
+                ? [bathHint, '.bath-shower']
+                : bathHint === 'bathScrub'
+                  ? [bathHint, '']
+                  : ['tutorialBath', '[data-item="baby_soap"]']
               : ['tutorialBathRoom', '[data-screen="bathroom"]'],
           sleep:
             screen === 'sleep'
@@ -82,7 +91,12 @@ export function createTutorial(
         'below-actions',
         screen === 'bathroom' || screen === 'sleep',
       );
-      followsBaby = step === 'touch';
+      guide.classList.toggle(
+        'rinse-guide',
+        step === 'bath' && bathHint === 'bathRinse',
+      );
+      followsBaby =
+        step === 'touch' || (step === 'bath' && bathHint === 'bathScrub');
       updateHand();
     },
   };

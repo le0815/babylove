@@ -1,0 +1,111 @@
+import { ITEMS } from './items';
+
+export const hygiene = {
+  foamCap: 40,
+  rinseCoverage: 0.5,
+  rinseLimitMs: 20_000,
+  foamDissolveMs: 650,
+  bathGain: ITEMS.baby_soap.effects.hygiene,
+  bathMinimum: 20,
+  bathMood: ITEMS.baby_soap.effects.mood,
+  wipeMs: 1500,
+  wipeGain: ITEMS.wet_wipe.effects.hygiene,
+  diaperThreshold: 50,
+  diaperLimitMs: 6000,
+  dirtyBelow: [50, 30, 15],
+  freshAt: 70,
+} as const;
+
+export const hygieneInput = {
+  foamIntervalMs: 60,
+  scrubMinSpeed: 0.025,
+  bubbleMinSpeed: 0.62,
+  bubbleIntervalMs: 145,
+  maxScrubSampleMs: 65,
+  diaperSwipe: 40,
+  showerDropMs: 450,
+  showerKeyStep: 14,
+  showerY: 146,
+  showerStartX: 258,
+  showerTilt: 63,
+  showerRange: [65, 295],
+  showerRadius: 41,
+  waterIntervalMs: 37,
+  showerDepthOffset: 0.2,
+} as const;
+
+export const hygieneFx = {
+  foamSize: [0.029, 0.064],
+  foamLift: 0.031,
+  bubbles: 3,
+  waterDrops: 9,
+  waterWidth: 0.049,
+  dirtyOpacity: [0, 0.48, 0.68, 0.87],
+  dirtEaseMs: 175,
+  wipeFade: 0.76,
+  freshIntervalMs: 6300,
+  finishSparkles: 15,
+  finishSparkleLifetime: 2.1,
+  freshSparkles: 2,
+  freshSize: 0.62,
+  sparkleRadius: 0.09,
+  diaperSize: 0.11,
+  diaperFlyMs: 330,
+  diaperFall: 0.17,
+  diaperDepth: 0.069,
+  diaperScreenDrop: 0.025,
+  diaperTilt: 68,
+  diaperTumble: 2.3,
+  sparkleFront: 0.085,
+} as const;
+
+export const babySurface = {
+  face: { radius: 0.055, offset: [0, 0.046, 0.098] },
+  arm: { radius: 0.036, offset: [0, 0, 0.01] },
+  leg: { radius: 0.039, offset: [0, 0, 0.018] },
+  surfaceOffset: 0.006,
+  dirt: [
+    {
+      collider: 'hit_cheek_L',
+      offset: [0.009, -0.022, 0.029],
+      size: 0.042,
+      level: 1,
+    },
+    {
+      collider: 'hit_chest',
+      offset: [-0.019, -0.009, 0.044],
+      size: 0.054,
+      level: 1,
+    },
+    {
+      collider: 'hit_cheek_R',
+      offset: [-0.009, -0.024, 0.029],
+      size: 0.048,
+      level: 2,
+    },
+    {
+      collider: 'hit_belly',
+      offset: [0.025, -0.013, 0.055],
+      size: 0.057,
+      level: 2,
+    },
+    {
+      collider: 'hit_head',
+      offset: [0.034, 0.032, 0.092],
+      size: 0.055,
+      level: 3,
+    },
+    {
+      collider: 'hit_hand_L',
+      offset: [0.005, -0.004, 0.022],
+      size: 0.037,
+      level: 3,
+    },
+    {
+      collider: 'hit_hand_R',
+      offset: [-0.005, 0.008, 0.022],
+      size: 0.035,
+      level: 3,
+    },
+  ],
+} as const;
