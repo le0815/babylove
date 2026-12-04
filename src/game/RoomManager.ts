@@ -205,6 +205,7 @@ export async function createRoomManager(
   let screen: ScreenKey = 'home';
   let mode: BathMode = 'tub';
   let lampOn = true;
+  let activeShadow: ReturnType<typeof createContactShadow>;
   function placeBaby(
     transform: Pick<typeof screens.sleep, 'offset' | 'rotation'>,
     scale: number,
@@ -224,6 +225,7 @@ export async function createRoomManager(
     bath: BathMode,
     review = false,
     signal?: AbortSignal,
+    asleep = !lampOn,
   ) {
     const view =
       key === 'bathroom' && bath === 'changing' ? changingView : screens[key];
@@ -260,7 +262,7 @@ export async function createRoomManager(
     if (!anchor) warn('Missing anchor: ' + placement.anchor);
     if (key === 'sleep' && !legacy) {
       const preload = loadEyes();
-      if (!lampOn && !closedMap && !signal?.aborted) {
+      if (asleep && !closedMap && !signal?.aborted) {
         let timer: ReturnType<typeof setTimeout>;
         let cancel!: () => void;
         const deadline = new Promise<void>((resolve) => {
@@ -273,15 +275,16 @@ export async function createRoomManager(
         signal?.removeEventListener('abort', cancel);
       }
     }
-    const requestedClip =
-      key === 'sleep' && !lampOn ? screens.sleep.asleepClip : view.clip;
-    const clip =
-      !review && baby.animations.some((c) => c.name === requestedClip)
-        ? requestedClip
-        : screenConfig.fallbackClip;
-    if (clip !== requestedClip && !legacy && !review)
-      warn(requestedClip + ' unavailable; using ' + clip);
-    return () => {
+    return (applyAsleep = asleep) => {
+      lampOn = !applyAsleep;
+      const requestedClip =
+        key === 'sleep' && applyAsleep ? screens.sleep.asleepClip : view.clip;
+      const clip =
+        !review && baby.animations.some((c) => c.name === requestedClip)
+          ? requestedClip
+          : screenConfig.fallbackClip;
+      if (clip !== requestedClip && !legacy && !review)
+        warn(requestedClip + ' unavailable; using ' + clip);
       current = loaded;
       screen = key;
       mode = bath;
@@ -329,7 +332,8 @@ export async function createRoomManager(
         loaded.shadows.set(surface.name, shadow);
       }
       shadow.update();
-      shadow.mesh.visible = true;
+      activeShadow = shadow;
+      shadow.mesh.visible = baby.scene.visible;
       const night = view.lighting === 'night';
       loaded.lighting.preset(
         night ? screenConfig.sleepDaylight : 1,
@@ -350,6 +354,9 @@ export async function createRoomManager(
   return {
     baby,
     itemModels: items.scene,
+    showBaby(visible: boolean) {
+      baby.scene.visible = activeShadow.mesh.visible = visible;
+    },
     showOwned(inventory: Inventory) {
       blanket.visible = screen === 'sleep' && !!inventory.owned.warm_blanket;
       mobile.visible = screen === 'sleep' && !!inventory.owned.music_mobile;

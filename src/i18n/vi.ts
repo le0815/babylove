@@ -1,4 +1,5 @@
-import { GAME_OVER_TEXT } from '../config/newGame';
+const GAME_OVER_TEXT =
+  'Bé mệt quá rồi, bác sĩ đã đưa bé đi chăm sóc. Hãy bắt đầu lại hành trình yêu thương nhé!';
 const strings = {
   loadError: 'Không thể tải cảnh. Vui lòng tải lại trang.',
   gameTitle: 'Baby Love',
@@ -8,6 +9,27 @@ const strings = {
   confirm: 'Đồng ý',
   cancel: 'Huỷ',
   createTitle: 'Tạo bé',
+  gender: 'Chọn bé',
+  nameHint: 'Nhập tên từ {min} đến {max} ký tự.',
+  tutorialTouch: 'Chạm vào bé nhé!',
+  tutorialFood: 'Bé đói rồi',
+  tutorialMilk: 'Kéo bình sữa cho bé bú',
+  tutorialBathRoom: 'Đến phòng Tắm',
+  tutorialBath: 'Kéo sữa tắm lên người bé',
+  tutorialSleepRoom: 'Đến phòng Ngủ',
+  tutorialSleep: 'Tắt đèn cho bé ngủ',
+  tutorialRulesTitle: 'Bé cần bạn mỗi ngày!',
+  tutorialRules:
+    'Nếu vắng quá {hours} giờ, bé sẽ phải được đưa đi chăm sóc và bạn bắt đầu lại.',
+  tutorialBonus: 'Hoàn thành hướng dẫn · +{coins} xu',
+  understood: 'Đã hiểu',
+  skip: 'Bỏ qua',
+  sleepingInCrib: 'Bé đang ngủ trong nôi',
+  wakeTired: 'Bé thức giấc khi còn mệt',
+  dailyGift: 'Quà đăng nhập',
+  giftDay: 'Ngày {day}',
+  giftAmount: '+{coins} xu',
+  claimGift: 'Nhận quà',
   boy: 'Bé trai',
   girl: 'Bé gái',
   name: 'Tên bé',

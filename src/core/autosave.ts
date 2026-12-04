@@ -5,7 +5,9 @@ export function startAutosave(
   doc: Document = document,
   page: Window = window,
 ): () => void {
-  const interval = setInterval(save, SAVE.autosaveMs);
+  const interval = setInterval(() => {
+    if (!doc.hidden) save();
+  }, SAVE.autosaveMs);
   const onVisibility = () => {
     if (doc.hidden) save();
   };

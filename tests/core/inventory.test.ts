@@ -5,7 +5,10 @@ import { createBaby, tick } from '../../src/core/babyState';
 import { initialProgress } from '../../src/core/progression';
 import { parse, type SaveData } from '../../src/core/save';
 const base: SaveData = {
-  version: 4,
+  version: 5,
+  tutorial: 'done',
+  dailyGift: null,
+  sleepRewardPending: false,
   savedAt: 0,
   profile: { gender: 'boy', name: '', createdAt: 0 },
   baby: createBaby(0),

@@ -1,7 +1,10 @@
+import { lifecycle } from '../config/lifecycle';
+import { SAVE } from '../config/save';
+import { STATS } from '../config/stats';
 import type { SaveData, Storage } from './save';
 export type Records = { bestLevel: number; longestDays: number };
-export const RECORDS_KEY = 'babylove.records';
-const DAY_MS = 86400000;
+export const RECORDS_KEY = SAVE.recordsKey;
+const DAY_MS = lifecycle.hoursPerDay * STATS.millisecondsPerHour;
 export function updateRecords(records: Records, save: SaveData): Records {
   return {
     bestLevel: Math.max(records.bestLevel, save.progress.level),

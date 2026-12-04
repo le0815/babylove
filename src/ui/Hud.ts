@@ -7,7 +7,8 @@ import { STATS } from '../config/stats';
 import { feedbackConfig } from '../config/ui';
 import type { StatKey } from '../core/babyState';
 import type { grantExp } from '../core/progression';
-import { comeBackBefore, type SaveData } from '../core/save';
+import type { SaveData } from '../core/save';
+import { returnDeadline } from './returnDeadline';
 import { t } from '../i18n/vi';
 
 export type Reward = Pick<
@@ -30,10 +31,13 @@ export function fly(
   parent.append(chip);
   const dx = target.left + target.width / 2 - from.x;
   const dy = target.top + target.height / 2 - from.y;
-  chip.animate(
+  const flight = chip.animate(
     [{ translate: '0 0' }, { translate: dx + 'px ' + dy + 'px', opacity: 0 }],
     { duration: feedbackConfig.flightMs, easing: 'ease-in' },
-  ).onfinish = () => chip.remove();
+  );
+  const remove = () => chip.remove();
+  void flight.finished.then(remove, remove);
+  return flight;
 }
 
 export function createHud(
@@ -57,23 +61,13 @@ export function createHud(
   let timer: ReturnType<typeof setTimeout>;
   heart.onclick = () => {
     const data = read();
-    const deadline = new Date(comeBackBefore(data.savedAt));
-    const pad = (n: number) => String(n).padStart(2, '0');
     const labels = (Object.keys(STATS.initial) as StatKey[]).map((key) => {
       const label = document.createElement('span');
       label.textContent = t(key) + ' ' + Math.round(data.baby[key]) + '%';
       return label;
     });
     const line = document.createElement('strong');
-    line.textContent = t('returnBefore')
-      .replace(
-        '{time}',
-        pad(deadline.getHours()) + ':' + pad(deadline.getMinutes()),
-      )
-      .replace(
-        '{date}',
-        pad(deadline.getDate()) + '/' + pad(deadline.getMonth() + 1),
-      );
+    line.textContent = returnDeadline(data.savedAt);
     stats.replaceChildren(...labels, line);
     stats.hidden = false;
     clearTimeout(timer);
@@ -81,6 +75,7 @@ export function createHud(
   };
   const toast = document.createElement('output');
   toast.className = 'level-toast';
+  toast.setAttribute('role', 'status');
   const dialog = document.createElement('dialog');
   dialog.className = 'milestone';
   const title = document.createElement('strong');
@@ -99,8 +94,34 @@ export function createHud(
   };
   dialog.onclose = showNext;
   let toastTimer: ReturnType<typeof setTimeout>;
+  const messages: string[] = [];
+  const flights = new Set<Animation>();
+  function nextToast() {
+    clearTimeout(toastTimer);
+    if (flights.size) return;
+    toast.textContent = messages.shift() ?? '';
+    if (toast.textContent)
+      toastTimer = setTimeout(nextToast, feedbackConfig.toastMs);
+  }
+  function showToast(message: string) {
+    if (toast.textContent === message || messages.includes(message)) return;
+    messages.push(message);
+    if (!toast.textContent) nextToast();
+  }
   return {
-    refresh() {
+    reset() {
+      pending.length = 0;
+      if (dialog.open) dialog.close();
+      clearTimeout(toastTimer);
+      messages.length = 0;
+      for (const flight of flights) flight.cancel();
+      flights.clear();
+      toast.textContent = '';
+      stats.hidden = true;
+      for (const flight of ui.querySelectorAll('.reward-flight'))
+        flight.remove();
+    },
+    refresh(compact = false) {
       const { baby, progress } = read();
       const health = Math.round(baby.health) + '%';
       heart.ariaLabel = heart.title = t('health') + ' ' + health;
@@ -123,31 +144,45 @@ export function createHud(
       );
       coins.textContent = String(progress.coins);
       coins.ariaLabel = progress.coins + ' ' + t('coins');
-      for (const el of [coins, level, shop]) el.hidden = baby.asleep;
+      for (const el of [coins, level, shop]) el.hidden = compact;
+    },
+    notice: showToast,
+    dismissNotice(message: string) {
+      const index = messages.indexOf(message);
+      if (index >= 0) messages.splice(index, 1);
+      if (toast.textContent === message) nextToast();
     },
     reward(outcome: Reward, origin: { x: number; y: number }) {
+      const track = (flight: Animation) => {
+        if (toast.textContent) messages.unshift(toast.textContent);
+        toast.textContent = '';
+        clearTimeout(toastTimer);
+        flights.add(flight);
+        const complete = () => {
+          if (flights.delete(flight) && !flights.size) nextToast();
+        };
+        void flight.finished.then(complete, complete);
+      };
       if (outcome.expGained && !level.hidden)
-        fly(ui, '+' + outcome.expGained + ' ' + t('exp'), origin, level);
+        track(fly(ui, '+' + outcome.expGained + ' ' + t('exp'), origin, level));
       if (outcome.coinsGained && !coins.hidden)
-        fly(
-          ui,
-          '+' + outcome.coinsGained + ' ' + t('coins'),
-          { x: origin.x, y: origin.y + feedbackConfig.rewardOffsetPx },
-          coins,
+        track(
+          fly(
+            ui,
+            '+' + outcome.coinsGained + ' ' + t('coins'),
+            { x: origin.x, y: origin.y + feedbackConfig.rewardOffsetPx },
+            coins,
+          ),
         );
       if (outcome.levelUps.length) {
-        toast.textContent = outcome.levelUps
+        const message = outcome.levelUps
           .map((n) =>
             t('levelUp')
               .replace('{level}', String(n))
               .replace('{coins}', String(levelReward(n))),
           )
           .join(' · ');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(
-          () => (toast.textContent = ''),
-          feedbackConfig.toastMs,
-        );
+        showToast(message);
       }
       pending.push(...outcome.milestones);
       showNext();

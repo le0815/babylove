@@ -303,8 +303,8 @@ body {
   bottom: auto;
   top: 3cqh;
 }
-#ui > .item-flight,
-#ui > .item-feedback {
+#play-ui > .item-flight,
+#play-ui > .item-feedback {
   position: absolute;
   pointer-events: none;
   z-index: 2;
@@ -349,7 +349,7 @@ body {
   align-items: center;
   gap: 6px;
 }
-#ui > .hud {
+#play-ui > .hud {
   pointer-events: none;
 }
 .hud button {
@@ -466,7 +466,7 @@ body {
   border-top: 1px solid #dfcdd0;
   padding-top: 4px;
 }
-#ui > .stat-panel {
+#play-ui > .stat-panel {
   pointer-events: none;
 }
 .shop {
@@ -650,12 +650,15 @@ body {
   box-shadow: 0 2px 8px #62434a33;
 }
 .level-toast {
-  top: 18%;
+  top: calc(2cqh + 49px);
   left: 50%;
   transform: translateX(-50%);
   max-width: 86%;
   white-space: normal;
   text-align: center;
+}
+.has-room-actions .level-toast {
+  top: calc(2cqh + 98px);
 }
 .level-toast:empty {
   display: none;
@@ -663,8 +666,281 @@ body {
 .reward-flight {
   transform: translate(-50%, -50%);
 }
-#ui > .reward-flight,
+#play-ui > .reward-flight,
 .shop .reward-flight,
-#ui > .level-toast {
+#play-ui > .level-toast {
   pointer-events: none;
+}
+
+#play-ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#play-ui > * {
+  pointer-events: auto;
+}
+#play-ui[hidden],
+#play-ui .tutorial-guide[hidden],
+#play-ui .tutorial-hand[hidden] {
+  display: none;
+}
+
+#stage[data-phase='welcome']::before,
+#stage[data-phase='ended']::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 35%, #442c3666);
+}
+#stage[data-phase='ended']::before {
+  background: linear-gradient(#221d3d48, #292039a6);
+}
+#ui {
+  z-index: 2;
+}
+.lifecycle-card,
+.lifecycle-dialog,
+.tutorial-guide,
+.sleeping-in-crib {
+  box-sizing: border-box;
+  color: #513842;
+  font:
+    500 clamp(14px, 3.8cqw, 20px)/1.45 system-ui,
+    sans-serif;
+}
+.lifecycle-card,
+.lifecycle-dialog {
+  padding: clamp(18px, 5.4cqw, 32px);
+  border: 1px solid #fff7ed;
+  border-radius: 26px;
+  background: #fff8ef;
+  box-shadow: 0 10px 30px #52354744;
+}
+.lifecycle-card {
+  position: absolute;
+  inset: auto 5cqw 4cqh;
+  max-height: 92cqh;
+  overflow: auto;
+}
+.lifecycle-card h1,
+.lifecycle-dialog h2 {
+  margin: 0 0 0.4em;
+  color: #643e53;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+.lifecycle-card h1 {
+  font-size: clamp(30px, 10cqw, 62px);
+}
+.lifecycle-dialog h2 {
+  font-size: clamp(22px, 6cqw, 36px);
+}
+.lifecycle-card h1:focus {
+  outline: none;
+}
+.lifecycle-card p,
+.lifecycle-dialog p {
+  margin: 0.4em 0 0.85em;
+}
+.lifecycle-card button,
+.lifecycle-dialog button,
+.tutorial-guide button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 0 1em;
+  background: #78465f;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lifecycle-card button,
+.lifecycle-dialog button {
+  width: 100%;
+}
+.lifecycle-card button + button,
+.lifecycle-dialog button + button {
+  margin-top: 8px;
+}
+.lifecycle-card button[data-secondary],
+.lifecycle-dialog button[data-secondary],
+.tutorial-guide button {
+  background: #f5e5df;
+  color: #694455;
+}
+.lifecycle-card button:disabled {
+  background: #e8ded9;
+  color: #6f6264;
+  cursor: default;
+}
+.lifecycle-card form,
+.lifecycle-card fieldset {
+  display: grid;
+  gap: 8px;
+}
+.lifecycle-card fieldset {
+  grid-template-columns: 1fr 1fr;
+  padding: 0;
+  border: 0;
+  margin: 8px 0 4px;
+}
+.lifecycle-card fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 44px;
+  padding-inline: 0.6em;
+  border: 1px solid #dfc8cb;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.lifecycle-card fieldset label:has(:checked) {
+  border-color: #8f5872;
+  background: #f5e0e8;
+}
+.lifecycle-card input {
+  accent-color: #8a4a69;
+}
+.lifecycle-card input[name='babyName'] {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border: 1px solid #b797a4;
+  border-radius: 12px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+  font-size: max(16px, 1em);
+}
+.lifecycle-card #baby-name-hint {
+  margin: 0 0 4px;
+  font-size: 0.86em;
+}
+.lifecycle-card dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f3e8ee;
+}
+.lifecycle-card dd {
+  margin: 0;
+  font-weight: 750;
+}
+.lifecycle-dialog {
+  width: min(88cqw, 490px);
+  max-height: 90cqh;
+  overflow: auto;
+}
+.lifecycle-dialog::backdrop {
+  background: #35223580;
+}
+.gift-days {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.gift-days li {
+  display: grid;
+  padding: 7px 4px;
+  border: 1px solid #e7d1c9;
+  border-radius: 12px;
+  background: #f7ede6;
+}
+.gift-days li:last-child {
+  grid-column: 1/-1;
+}
+.gift-days li[aria-current='step'] {
+  border-color: #a26946;
+  background: #ffe3ad;
+}
+.gift-days span {
+  font-size: 0.82em;
+}
+
+#play-ui > .tutorial-guide {
+  position: absolute;
+  z-index: 3;
+  inset: calc(2cqh + 52px) 4cqw auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+}
+#play-ui > .tutorial-guide.below-actions {
+  top: calc(2cqh + 100px);
+}
+.tutorial-guide p,
+.sleeping-in-crib {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid #fff9;
+  background: #fff5e8;
+  box-shadow: 0 3px 12px #63444933;
+  font-weight: 700;
+  text-align: center;
+}
+.tutorial-guide button {
+  pointer-events: auto;
+  white-space: nowrap;
+}
+#play-ui > .tutorial-hand {
+  position: absolute;
+  z-index: 5;
+  width: clamp(29px, 8cqw, 50px);
+  transform: translate(-25%, 0) rotate(-15deg);
+  color: #71475a;
+  pointer-events: none;
+}
+.tutorial-hand svg {
+  display: block;
+  fill: #fff3d7;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 3px 3px #3b233d55);
+  animation: tutorial-point 1.15s ease-in-out infinite alternate;
+}
+#play-ui .tutorial-target {
+  outline: 3px solid #fffcda;
+  animation: tutorial-target 1.15s ease-in-out infinite alternate;
+}
+@keyframes tutorial-point {
+  to {
+    translate: 0 5px;
+  }
+}
+@keyframes tutorial-target {
+  to {
+    outline-color: #bd6a35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #play-ui .tutorial-target,
+  .tutorial-hand svg {
+    animation: none;
+  }
+}
+#play-ui > .sleeping-in-crib {
+  position: absolute;
+  inset: 45% 10% auto;
+  background: #f3ecff;
+  pointer-events: none;
+}
+.item-tray.sleep-locked button {
+  opacity: 0.68;
+  filter: saturate(0.4);
 }

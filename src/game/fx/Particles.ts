@@ -216,6 +216,11 @@ export class Particles {
     }
   }
 
+  clear() {
+    this.active.length = 0;
+    this.update(0);
+  }
+
   update(deltaMs: number) {
     const delta = deltaMs / 1000;
     let count = 0;

@@ -17,6 +17,8 @@ export function createItemTray(
   hitBaby: (p: Point) => boolean,
   use: (key: TrayKey) => Feedback,
   openShop: (key: TrayKey) => void,
+  lockedNotice: () => void,
+  accepts: (key: TrayKey, dragged: boolean) => boolean,
 ) {
   const tray = document.createElement('section');
   tray.className = 'item-tray';
@@ -36,6 +38,7 @@ export function createItemTray(
   note.className = 'item-feedback';
   ui.append(tray, note);
   let view: keyof typeof trayItems | undefined;
+  let sleepLocked = false;
   let timer: ReturnType<typeof setTimeout>;
   let drag:
     | {
@@ -136,12 +139,14 @@ export function createItemTray(
     button.append(img, lock, name, document.createElement('small'));
     button.onpointerdown = (event) => {
       if (
+        sleepLocked ||
         button.disabled ||
         button.dataset.empty === 'true' ||
         !event.isPrimary ||
         event.button !== 0
       )
         return;
+      cancel();
       drag = { id: event.pointerId, start: point(event) };
       button.setPointerCapture(event.pointerId);
     };
@@ -164,19 +169,35 @@ export function createItemTray(
         Math.hypot(p.x - drag.start.x, p.y - drag.start.y) >=
           LAYOUT.dragStartDistance;
       cancel();
-      if (!button.disabled && (!dragged || hitBaby(p)))
+      if (
+        !sleepLocked &&
+        !button.disabled &&
+        accepts(key, dragged) &&
+        (!dragged || hitBaby(p))
+      )
         activate(key, dragged ? p : center(button), center(button));
     };
     button.onpointercancel = button.onlostpointercapture = cancel;
     button.onclick = (event) => {
+      if (sleepLocked) return lockedNotice();
       if (button.disabled) return;
       if (button.dataset.empty === 'true') openShop(key);
-      else if (event.detail === 0)
+      else if (event.detail === 0 && accepts(key, true))
         activate(key, center(button), center(button));
     };
     return button;
   }
-  return (next: keyof typeof trayItems, data: SaveData, now: number) => {
+  return (
+    next: keyof typeof trayItems,
+    data: SaveData,
+    now: number,
+    asleepElsewhere: boolean,
+  ) => {
+    if (sleepLocked !== asleepElsewhere) {
+      cancel();
+      sleepLocked = asleepElsewhere;
+      tray.classList.toggle('sleep-locked', sleepLocked);
+    }
     if (view !== next) {
       cancel();
       note.textContent = '';
@@ -198,7 +219,12 @@ export function createItemTray(
       const locked = data.progress.level < item.unlock;
       const cooling = (data.inventory.cooldowns[key] ?? 0) > now;
       button.dataset.empty = String(!count);
-      button.disabled = locked || !!data.inventory.vaccinated[key];
+      button.disabled =
+        !sleepLocked && (locked || !!data.inventory.vaccinated[key]);
+      button.setAttribute(
+        'aria-disabled',
+        String(sleepLocked || button.disabled),
+      );
       button.classList.toggle('locked', locked);
       button.classList.toggle('cooling', cooling);
       const status = locked
