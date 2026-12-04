@@ -94,7 +94,6 @@ export const CHARACTER = {
   grasp: { thumbShare: 0.4, wristShare: 0.24 },
   fallback: { mouth: 0.18, sleepyBlink: 0.5, happyBlink: 0.25, poutCry: 0.28 },
   mood: { touchGain: 1, maxTouchesPerHour: 10 },
-  hapticMs: 18,
   maxActiveMorphs: 8,
   reactions: {
     laugh: {

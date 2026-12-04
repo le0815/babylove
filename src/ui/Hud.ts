@@ -44,6 +44,7 @@ export function createHud(
   ui: HTMLElement,
   read: () => SaveData,
   openShop: () => void,
+  openSettings: () => void,
 ) {
   const bar = document.createElement('header');
   bar.className = 'hud';
@@ -55,6 +56,20 @@ export function createHud(
   const shop = bar.querySelector<HTMLButtonElement>('.shop-open')!;
   shop.ariaLabel = shop.title = t('shop');
   shop.onclick = openShop;
+  const settings = document.createElement('button');
+  settings.type = 'button';
+  settings.className = 'settings-open';
+  settings.ariaLabel = settings.title = t('settings');
+  settings.setAttribute('aria-haspopup', 'dialog');
+  settings.innerHTML =
+    '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3h4l.5 2.5 1.6.9 2.4-.8 2 3.4-1.9 1.7v1.9l1.9 1.7-2 3.4-2.4-.8-1.6.9L14 21h-4l-.5-2.5-1.6-.9-2.4.8-2-3.4 1.9-1.7v-1.9L3.5 9.7l2-3.4 2.4.8 1.6-.9z"/><circle cx="12" cy="12" r="3"/></svg>';
+  settings.onclick = openSettings;
+  bar.append(settings);
+  const healthBanner = document.createElement('p');
+  healthBanner.className = 'health-warning';
+  healthBanner.setAttribute('role', 'status');
+  healthBanner.textContent = t('healthWarning');
+  healthBanner.hidden = true;
   const stats = document.createElement('output');
   stats.className = 'stat-panel';
   stats.hidden = true;
@@ -85,7 +100,7 @@ export function createHud(
   close.textContent = t('close');
   close.onclick = () => dialog.close();
   dialog.append(title, message, close);
-  ui.append(bar, stats, toast, dialog);
+  ui.append(bar, healthBanner, stats, toast, dialog);
   const pending: Milestone[] = [];
   const showNext = () => {
     if (dialog.open || !pending.length) return;
@@ -123,6 +138,7 @@ export function createHud(
     },
     refresh(compact = false) {
       const { baby, progress } = read();
+      healthBanner.hidden = baby.health >= STATS.warning;
       const health = Math.round(baby.health) + '%';
       heart.ariaLabel = heart.title = t('health') + ' ' + health;
       heart.style.setProperty('--fill', health);

@@ -349,12 +349,6 @@ export class BabyController {
       point: point ? [point.x, point.y, point.z] : null,
       time: now,
     });
-    if (
-      contact &&
-      (key === 'laugh' || key === 'giggle' || key === 'kick') &&
-      CHARACTER.hapticMs > 0
-    )
-      globalThis.navigator?.vibrate?.(CHARACTER.hapticMs);
     return true;
   }
 

@@ -1,3 +1,9 @@
+import { GameAudio } from './game/Audio';
+import { itemSounds, reactionSounds } from './config/audio';
+import { needsConfig } from './config/needs';
+import { settingsConfig } from './config/settings';
+import { emptyNeeds, updateNeeds } from './core/needs';
+import { createSettings, readSettings } from './ui/Settings';
 import { createLifecycle } from './ui/Lifecycle';
 import { createTutorial } from './ui/Tutorial';
 import { dailyGift } from './core/dailyGift';
@@ -126,6 +132,11 @@ const reviewing = import.meta.env.DEV && !legacy && query.get('review') === '1';
 const preview = newGame('boy', t('defaultName'), Date.now());
 let data = preview;
 let playing = false;
+let settings = readSettings();
+const audio = new GameAudio(settings);
+const vibrate = (duration: number) => {
+  if (settings.vibration) navigator.vibrate?.(duration);
+};
 let hiddenAt: number | null = null;
 const persist = (now = hiddenAt ?? Date.now()) => {
   if (!playing) return;
@@ -317,6 +328,10 @@ void createRoomManager(renderer, maxParticles, legacy)
     const apply = await rooms.resolve(initial, 'tub', reviewing);
     const { clip, restLegs } = apply();
     const baby = new BabyController(rooms.baby, performance.now());
+    baby.events.on('reactionStarted', ({ key }) => {
+      const sound = reactionSounds[key];
+      if (playing && sound) audio.play(sound);
+    });
     rooms.showOwned(data.inventory);
     baby.setScreenClip(clip, rooms.asleep, performance.now(), restLegs);
     if (reviewing)
@@ -354,6 +369,7 @@ void createRoomManager(renderer, maxParticles, legacy)
     );
     let desired: ScreenKey = initial;
     let fullSince: number | null = null;
+    let needs = emptyNeeds;
     let desiredMode: BathMode = 'tub';
     let generation = 0;
     let pendingNavigation: AbortController | undefined;
@@ -434,9 +450,11 @@ void createRoomManager(renderer, maxParticles, legacy)
       data = outcome.save;
       fullSince = null;
       syncLamp(outcome.cry);
+      audio.play(on ? 'light_on' : 'light_off');
       if (!on) advance('sleep');
       persist();
       refresh();
+      refreshNeeds();
       if (outcome.cry) hud?.notice(t('wakeTired'));
     }
     const toggleLamp = () => setLamp(data.baby.asleep);
@@ -466,12 +484,20 @@ void createRoomManager(renderer, maxParticles, legacy)
             const outcome = buy(data, key, Date.now());
             if (outcome.result !== 'ok') return false;
             data = outcome.save;
+            audio.play('buy');
+            vibrate(settingsConfig.purchaseVibrationMs);
             persist();
             refresh();
             return true;
           },
         )
       : undefined;
+    const openSettings = reviewing
+      ? undefined
+      : createSettings(playUi, settings, (updated) => {
+          settings = updated;
+          audio.setSettings(updated);
+        });
     const hud = reviewing
       ? undefined
       : createHud(
@@ -480,6 +506,7 @@ void createRoomManager(renderer, maxParticles, legacy)
           () => {
             if (data.tutorial === 'done') shop?.open();
           },
+          () => openSettings?.(),
         );
     function feedback(outcome: Reward, reactToLevel = true) {
       if (outcome.expGained || outcome.coinsGained) {
@@ -487,7 +514,9 @@ void createRoomManager(renderer, maxParticles, legacy)
         if (rooms.asleep && outcome.expGained && !outcome.levelUps.length)
           hud?.notice('+' + outcome.expGained + ' ' + t('exp'));
       }
+      if (outcome.coinsGained && !outcome.levelUps.length) audio.play('coin');
       if (outcome.levelUps.length) {
+        audio.play('level');
         const head = baby.headPoint(new Vector3());
         rooms.particles.emit('confetti', head, feedbackConfig.confettiCount, {
           radius: feedbackConfig.confettiRadius,
@@ -511,6 +540,8 @@ void createRoomManager(renderer, maxParticles, legacy)
         tray?.notice(t(outcome.result));
         return outcome.result;
       }
+      const sound = itemSounds[key];
+      if (sound) audio.play(sound);
       if (key === 'milk_bottle') advance('milk');
       persist();
       if (animate)
@@ -578,6 +609,7 @@ void createRoomManager(renderer, maxParticles, legacy)
           return result === 'ok' || result === 'refused' ? result : 'stop';
         });
       }
+      refreshNeeds();
     }
 
     const hygiene = itemPreviews
@@ -594,6 +626,8 @@ void createRoomManager(renderer, maxParticles, legacy)
           itemPreviews.wipeIcon,
           {
             playBath: () => baby.react('bath', performance.now()),
+            scrub: (at, tool) =>
+              audio.scrub(at, tool === 'sponge' ? 'scrub' : 'wipe'),
             finishBath(bath, finished) {
               const before = data.baby.hygiene;
               const outcome = settleBath(data, bath, finished, Date.now());
@@ -680,8 +714,34 @@ void createRoomManager(renderer, maxParticles, legacy)
     function advance(event: Parameters<typeof advanceTutorial>[1]) {
       const next = advanceTutorial(data, event);
       if (next === data) return;
+      if (next.progress.coins > data.progress.coins) audio.play('coin');
       data = next;
       persist();
+    }
+
+    function refreshNeeds() {
+      if (!playing) return;
+      const now = performance.now();
+      const blocked =
+        document.hidden ||
+        hiddenAt !== null ||
+        data.tutorial !== 'done' ||
+        props.busy ||
+        !!hygiene?.busy;
+      if (!blocked && (desired !== rooms.screen || desiredMode !== rooms.mode))
+        return;
+      const { schedule, reaction, stopCry } = updateNeeds(
+        needs,
+        data.baby,
+        blocked,
+        now,
+        Math.random,
+      );
+      needs = schedule;
+      if (stopCry && baby.reaction === 'cry')
+        baby.react('look_around', now, undefined, needsConfig.reactionPriority);
+      if (reaction)
+        baby.react(reaction, now, undefined, needsConfig.reactionPriority);
     }
 
     function refresh() {
@@ -693,6 +753,7 @@ void createRoomManager(renderer, maxParticles, legacy)
       sleeping.hidden = !asleepElsewhere;
       if (!asleepElsewhere) hud?.dismissNotice(t('sleeping'));
       if (!playing) return;
+      audio.setScene(data.baby.asleep ? 'lullaby' : 'day');
       playUi.classList.toggle(
         'has-room-actions',
         rooms.screen === 'sleep' || rooms.screen === 'bathroom',
@@ -742,6 +803,7 @@ void createRoomManager(renderer, maxParticles, legacy)
                   coins: data.progress.coins + gift.coins,
                 },
               };
+              audio.play('coin');
               persist();
             }
             refresh();
@@ -753,6 +815,7 @@ void createRoomManager(renderer, maxParticles, legacy)
       const now = Date.now();
       data = { ...next, baby: { ...next.baby, lastTickAt: now } };
       playing = true;
+      needs = emptyNeeds;
       hiddenAt = null;
       fullSince = null;
       touches = emptyTouches;
@@ -785,6 +848,8 @@ void createRoomManager(renderer, maxParticles, legacy)
 
     function end(final: typeof data, absent: boolean) {
       playing = false;
+      audio.setScene(null);
+      audio.setShower(false);
       fullSince = null;
       hiddenAt = null;
       for (const dialog of ui!.querySelectorAll<HTMLDialogElement>(
@@ -833,6 +898,7 @@ void createRoomManager(renderer, maxParticles, legacy)
       if (sleep.wake || sleep.reward) persist();
       refresh();
       if (sleep.reward) feedback(sleep.reward);
+      refreshNeeds();
     }
 
     function resumeVisible() {
@@ -878,6 +944,8 @@ void createRoomManager(renderer, maxParticles, legacy)
       if (!playing || hiddenAt !== null) return;
       hiddenAt = Date.now();
       hygiene?.suspend();
+      audio.setShower(false);
+      refreshNeeds();
       fullSince = null;
     }
 
@@ -926,6 +994,10 @@ void createRoomManager(renderer, maxParticles, legacy)
         return;
       }
       if (data.baby.asleep && rooms.screen !== 'sleep') return;
+      const zone =
+        target && rooms.babyColliders.has(target) ? zoneOf(target) : null;
+      if (zone && gesture.type === 'tap')
+        vibrate(settingsConfig.touchVibrationMs);
       if (
         rooms.screen !== 'home' &&
         !(
@@ -939,13 +1011,12 @@ void createRoomManager(renderer, maxParticles, legacy)
         baby.releasePet(gesture.t);
         return;
       }
-      const zone =
-        target && rooms.babyColliders.has(target) ? zoneOf(target) : null;
       const stroking =
         gesture.type === 'stroke-start' || gesture.type === 'stroke-move';
       if (stroking && !canPet(zone)) baby.trackPetContact(gesture.t, false);
       if (zone && gesture.type === 'swipe' && !data.baby.asleep) {
-        baby.react('wave_arms', gesture.t, { zone, point: event.point });
+        if (baby.react('wave_arms', gesture.t, { zone, point: event.point }))
+          audio.play('touch');
         return;
       }
       const touch = stroking ? 'stroke' : gesture.type;
@@ -1053,6 +1124,7 @@ startGameLoop(
       if (playing) {
         props.update(timestamp);
         hygiene?.update(timestamp, deltaMs, data.baby.asleep);
+        audio.setShower(hygiene?.showering ?? false);
       }
       rooms.update(deltaMs);
       rooms.particles.update(deltaMs);

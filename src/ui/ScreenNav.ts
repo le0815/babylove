@@ -1,3 +1,4 @@
+import { needsConfig } from '../config/needs';
 import {
   screens,
   screenOrder,
@@ -25,6 +26,7 @@ export function createScreenNav(
 ) {
   const nav = document.createElement('nav');
   nav.className = 'screen-nav';
+  nav.style.setProperty('--need-bounce-ms', needsConfig.bounceMs + 'ms');
   nav.ariaLabel = t('rooms');
   const buttons = screenOrder.map((key) => {
     const button = document.createElement('button');

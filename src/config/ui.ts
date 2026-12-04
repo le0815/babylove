@@ -40,9 +40,5 @@ export const feedbackConfig = {
 export const shopConfig = {
   previewFrames: 12,
   previewRotationMs: 6000,
-  vibrationMs: 15,
   millisecondsPerMinute: 60_000,
-  chimeHz: 880,
-  chimeSeconds: 0.16,
-  chimeVolume: 0.035,
 } as const;

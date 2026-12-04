@@ -49,3 +49,11 @@ Quyết định: 3D mềm (không viền), không micro, sơ sinh ngồi ghế r
 - [todo] [DEV] T3.9 Cửa hàng HTML (tab, thumbnail render từ mô hình, mua trong ngữ cảnh) — GDD §6.1.
 - [todo] [DEV] T3.10 Màn chào, tạo bé, thua cuộc bằng 3D + HTML.
 - [todo] [DEV] T3.11 Smoke Playwright 3D (SwiftShader); kiểm tra save cũ load được.
+
+## M3D-1b — Hoàn thiện gameplay demo 4 màn (2026-12-04, mô hình + hoạt ảnh giữ nguyên)
+- [done] [DEV] T4.6 HUD trên (Sức khoẻ, level/EXP, xu), Cửa hàng 4 tab, thưởng EXP/xu, toast lên level, mốc kỹ năng.
+- [done] [DEV] T4.7 Màn chào, tạo bé, hướng dẫn lần đầu, quà đăng nhập 7 ngày, màn kết thúc + kỷ lục, luật ngủ/thức (save v5).
+- [done] [DEV] T4.8 Tắm (bọt 8 vùng, vòi sen), khăn ướt, thay bỉm, bẩn 3 mức, chạm để cho ăn.
+- [done] [DEV] T4.9 Âm thanh CC0 + cài đặt (nhạc/âm/rung), nhu cầu (khóc, nút đỏ, banner), smoke Playwright (`npm run smoke`).
+- [todo] [LEAD] Test trên Android thật (cần bật lại wireless adb) và so với game tham khảo.
+- [todo] [DEV] Sự kiện thời tiết + Tủ thuốc/bệnh (M2).

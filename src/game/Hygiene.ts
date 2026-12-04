@@ -86,6 +86,7 @@ export class Hygiene {
     private readonly wipeIcon: string | undefined,
     private readonly actions: {
       playBath(): void;
+      scrub(at: number, tool: 'sponge' | 'wipe'): void;
       finishBath(bath: Bath, finished: boolean): void;
       useWipe(): void;
       useDiaper(): void;
@@ -176,6 +177,14 @@ export class Hygiene {
 
   get bathing() {
     return this.bath !== undefined;
+  }
+
+  get busy() {
+    return this.bathing || this.tool !== undefined || this.diaper !== null;
+  }
+
+  get showering() {
+    return this.shower.held;
   }
 
   soap(point: Point, dragged: boolean) {
@@ -303,6 +312,7 @@ export class Hygiene {
         this.particles.emit('bubble', hit.point, fx.bubbles);
       }
     } else if (this.tool === 'wipe') {
+      this.actions.scrub(event.timeStamp, 'wipe');
       const before = this.wipeMs;
       this.wipeMs = scrubTime(before, elapsed, speed, true);
       const progress =
@@ -352,6 +362,7 @@ export class Hygiene {
     if (before === after) return;
     this.lastFoamAt = at;
     this.bath = after;
+    this.actions.scrub(at, 'sponge');
     this.spots.set(before.placed, {
       bone: hit.bone,
       local: hit.bone.worldToLocal(hit.point.clone()),

@@ -48,7 +48,6 @@ export function createShop(
   const buy = document.createElement('button');
   detail.append(meta, heading, effects, buy);
   let selected: ItemKey | undefined;
-  let audio: AudioContext | undefined;
   let previewFrame = 0;
   const cards = new Map<ItemKey, HTMLButtonElement>();
   const tabButtons = tabs.map((tab) => {
@@ -183,21 +182,6 @@ export function createShop(
       { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
       cards.get(selected)!,
     );
-    navigator.vibrate?.(shopConfig.vibrationMs);
-    if (window.AudioContext) {
-      audio ??= new AudioContext();
-      const tone = audio.createOscillator(),
-        gain = audio.createGain();
-      tone.frequency.value = shopConfig.chimeHz;
-      gain.gain.setValueAtTime(shopConfig.chimeVolume, audio.currentTime);
-      gain.gain.linearRampToValueAtTime(
-        0,
-        audio.currentTime + shopConfig.chimeSeconds,
-      );
-      tone.connect(gain).connect(audio.destination);
-      tone.start();
-      tone.stop(audio.currentTime + shopConfig.chimeSeconds);
-    }
   };
   ui.append(shop);
   return {
