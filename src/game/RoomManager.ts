@@ -9,10 +9,8 @@ import {
   PerspectiveCamera,
   Scene,
   Object3D,
-  SkinnedMesh,
   TubeGeometry,
   Vector3,
-  type Texture,
   type WebGLRenderer,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -26,6 +24,7 @@ import {
 } from '../config/screens';
 import { RENDER } from '../config/render';
 import { AssetLoader } from './assets/AssetLoader';
+import { FaceTextures } from './baby/FaceTextures';
 import { attachTripoFingers } from './baby/TripoPose';
 import { createSoftMaterials } from './materials';
 import {
@@ -82,13 +81,9 @@ export async function createRoomManager(
     attachTripoFingers(baby.scene, (prop) =>
       materials.apply(prop, 'character'),
     );
-  const maps = new Map<MeshStandardMaterial, Texture>();
-  baby.scene.traverse((node) => {
-    if (!(node instanceof SkinnedMesh)) return;
-    for (const mat of [node.material].flat())
-      if (mat instanceof MeshStandardMaterial && mat.map)
-        maps.set(mat, mat.map);
-  });
+  const faces = legacy
+    ? undefined
+    : new FaceTextures(baby.scene, loader, renderer);
   const warned = new Set<string>();
   function warn(message: string) {
     if (import.meta.env.DEV && !warned.has(message)) {
@@ -96,39 +91,6 @@ export async function createRoomManager(
       warned.add(message);
     }
   }
-  let closedMap: Texture | undefined;
-  let texture: Promise<void> | undefined;
-  let eyeDelayMs = 0;
-  let sleepPose = false;
-  function loadEyes() {
-    texture ??= loader
-      .loadTexture(screenConfig.closedEyes)
-      .then((map) => {
-        const open = maps.values().next().value;
-        if (open) {
-          map.flipY = open.flipY;
-          map.colorSpace = open.colorSpace;
-          map.wrapS = open.wrapS;
-          map.wrapT = open.wrapT;
-          map.magFilter = open.magFilter;
-          map.minFilter = open.minFilter;
-        }
-        closedMap = map;
-        if (sleepPose && !lampOn && eyeDelayMs <= 0) eyes(true);
-      })
-      .catch(() => {
-        texture = undefined;
-        warn(
-          'Optional closed-eye texture unavailable: ' + screenConfig.closedEyes,
-        );
-      });
-    return texture;
-  }
-  function eyes(shut: boolean) {
-    for (const [mat, open] of maps)
-      mat.map = shut && closedMap ? closedMap : open;
-  }
-
   const particles = new Particles(maxParticles);
   function prepare(asset: GLTF, key: string) {
     const root = asset.scene;
@@ -224,13 +186,7 @@ export async function createRoomManager(
     baby.scene.scale.setScalar(scale);
   }
 
-  async function resolve(
-    key: ScreenKey,
-    bath: BathMode,
-    review = false,
-    signal?: AbortSignal,
-    asleep = !lampOn,
-  ) {
+  async function resolve(key: ScreenKey, bath: BathMode, review = false) {
     const view =
       key === 'bathroom' && bath === 'changing' ? changingView : screens[key];
     let fallback =
@@ -264,22 +220,7 @@ export async function createRoomManager(
     if (!(node instanceof PerspectiveCamera))
       warn('Missing camera: ' + placement.camera);
     if (!anchor) warn('Missing anchor: ' + placement.anchor);
-    if (key === 'sleep' && !legacy) {
-      const preload = loadEyes();
-      if (asleep && !closedMap && !signal?.aborted) {
-        let timer: ReturnType<typeof setTimeout>;
-        let cancel!: () => void;
-        const deadline = new Promise<void>((resolve) => {
-          cancel = resolve;
-          timer = setTimeout(resolve, screenConfig.closedEyesWaitMs);
-          signal?.addEventListener('abort', cancel, { once: true });
-        });
-        await Promise.race([preload, deadline]);
-        clearTimeout(timer!);
-        signal?.removeEventListener('abort', cancel);
-      }
-    }
-    return (applyAsleep = asleep) => {
+    return (applyAsleep = !lampOn) => {
       lampOn = !applyAsleep;
       const requestedClip =
         key === 'sleep' && applyAsleep ? screens.sleep.asleepClip : view.clip;
@@ -343,9 +284,6 @@ export async function createRoomManager(
         night ? screenConfig.sleepDaylight : 1,
         !night || lampOn,
       );
-      eyeDelayMs = 0;
-      sleepPose = night && clip === screens.sleep.asleepClip;
-      eyes(sleepPose && !lampOn);
       return {
         clip,
         restLegs:
@@ -357,6 +295,7 @@ export async function createRoomManager(
   }
   return {
     baby,
+    faces,
     itemModels: items.scene,
     showBaby(visible: boolean) {
       baby.scene.visible = activeShadow.mesh.visible = visible;
@@ -395,11 +334,9 @@ export async function createRoomManager(
       if (screen !== 'sleep') return;
       lampOn = !lampOn;
       current.lighting.toggle();
-      eyeDelayMs = screenConfig.sleepBlendMs / 2;
       const target = lampOn ? screens.sleep.clip : screens.sleep.asleepClip;
       const available =
         !legacy && baby.animations.some((clip) => clip.name === target);
-      sleepPose = !lampOn && available;
       if (available) placeBaby(screens.sleep, screens.sleep.scale);
       return target;
     },
@@ -407,10 +344,6 @@ export async function createRoomManager(
       current.lighting.update(deltaMs);
       if (mobile.visible && screen === 'sleep')
         spin.rotation.y += deltaMs * trayConfig.spinRadPerMs;
-      if (eyeDelayMs > 0) {
-        eyeDelayMs -= deltaMs;
-        if (eyeDelayMs <= 0) eyes(sleepPose && !lampOn);
-      }
     },
   };
 }

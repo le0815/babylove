@@ -19,6 +19,7 @@ import { TripoClips, type TripoGesture } from './TripoClips';
 import { screens, screenConfig } from '../../config/screens';
 import { attachTripoFingers, prepareTripoPose } from './TripoPose';
 import { CHARACTER } from '../../config/character';
+import { faceConfig } from '../../config/face';
 import { derive, type BabyState } from '../../core/babyState';
 import {
   activeReaction,
@@ -211,6 +212,10 @@ export class BabyController {
     return this.state?.key ?? null;
   }
 
+  get faceReaction(): Readonly<AnimState> | null {
+    return this.state;
+  }
+
   get reactionPath(): ReactionPath | null {
     return this.state
       ? this.clips.has(this.state.key)
@@ -256,6 +261,14 @@ export class BabyController {
       if (asleep) this.react('sleep', now);
       this.tripoClips.blendBase(clip, screenConfig.sleepBlendMs * secondsPerMs);
     } else this.setAsleep(asleep, now);
+  }
+
+  playSleepYawn(now: number) {
+    if (
+      this.react('yawn', now, undefined, reactions.cry.priority) &&
+      this.state
+    )
+      this.state.endsAt = now + faceConfig.sleep.yawnMs;
   }
 
   setAsleep(asleep: boolean, now: number) {
@@ -385,6 +398,7 @@ export class BabyController {
     stats: BabyState,
     gazePoint: Vector3,
     followingFinger: boolean,
+    asleep = stats.asleep,
   ): void {
     if (this.poseOnly) {
       this.state = activeReaction(this.state, now);
@@ -400,10 +414,10 @@ export class BabyController {
       this.applyMorphs();
       return;
     }
-    this.setAsleep(stats.asleep, now);
+    this.setAsleep(asleep, now);
     this.state = activeReaction(this.state, now);
     const needs = derive(stats);
-    const need = stats.asleep
+    const need = asleep
       ? 'sleep'
       : needs.sick
         ? 'sick'
@@ -797,6 +811,14 @@ export class BabyController {
     const { key, zone, strength } = layer;
     const clip = this.clips.has(key);
     if (!this.isTripo) this.applyBlockoutMotion(layer, clip);
+    // Tripo's baked pose clips leave yawn motion to the head.
+    else if (key === 'yawn')
+      this.rotateInBasis(
+        this.head,
+        this.basis,
+        -reactions.yawn.angle * strength,
+        0,
+      );
     const faceWeight =
       clip && reactions[key].morph ? strength / reactions[key].morph : strength;
     const side = zone?.endsWith('_L') ? 'L' : 'R';

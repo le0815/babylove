@@ -1,5 +1,6 @@
 import { tripoContract } from '../../src/config/assets';
 import { CHARACTER } from '../../src/config/character';
+import { faceTextures } from '../../src/config/face';
 import { readFile } from 'node:fs/promises';
 import { expect, test, vi } from 'vitest';
 import {
@@ -420,7 +421,7 @@ function mockRoomAssets() {
 }
 
 test.each([screens.sleep.clip, screens.sleep.asleepClip])(
-  'lamp with %s missing handles fallback and delayed eyes',
+  'lamp with %s missing handles fallback and switches to the authored pose',
   async (missing) => {
     vi.stubGlobal('self', globalThis);
     vi.stubGlobal('createImageBitmap', async () => ({
@@ -430,27 +431,13 @@ test.each([screens.sleep.clip, screens.sleep.asleepClip])(
     try {
       mockRoomAssets();
       vi.spyOn(AssetLoader.prototype, 'has').mockReturnValue(true);
-      let finish!: (map: Texture) => void;
-      const texture = vi
-        .spyOn(AssetLoader.prototype, 'loadTexture')
-        .mockReturnValue(
-          new Promise((resolve) => {
-            finish = resolve;
-          }),
-        );
+      const loadTexture = vi.spyOn(AssetLoader.prototype, 'loadTexture');
       const room = await createRoomManager({} as WebGLRenderer, 32, false);
       room.baby.animations = room.baby.animations.filter(
         (clip) => clip.name !== missing,
       );
       const root = room.baby.scene;
       const controller = new BabyController(room.baby, 0);
-      const body = root.getObjectByProperty(
-        'isSkinnedMesh',
-        true,
-      ) as SkinnedMesh;
-      const material = body.material as MeshStandardMaterial;
-      const open = material.map;
-      const closed = new Texture();
       const enter = async (key: keyof typeof screens) => {
         const pose = (await room.resolve(key, 'tub'))();
         controller.setScreenClip(pose.clip, room.asleep, 0, pose.restLegs);
@@ -459,39 +446,15 @@ test.each([screens.sleep.clip, screens.sleep.asleepClip])(
       const toggle = () =>
         controller.setLampClip(room.toggleLamp()!, room.asleep, 0);
       await enter('sleep');
-      expect(texture).toHaveBeenCalledTimes(1);
-      await enter('home');
-      await enter('sleep');
       toggle();
       await enter('home');
-
-      // A dark-room entry waits only up to the configured deadline.
-      vi.useFakeTimers();
-      let applied = false;
-      const entry = enter('sleep').then((clip) => {
-        applied = true;
-        return clip;
-      });
-      await vi.advanceTimersByTimeAsync(screenConfig.closedEyesWaitMs - 1);
-      expect(applied).toBe(false);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(await entry).toBe(
+      expect(await enter('sleep')).toBe(
         missing === screens.sleep.clip
           ? screens.sleep.asleepClip
           : screenConfig.fallbackClip,
       );
-      const cancel = new AbortController();
-      const pending = room.resolve('sleep', 'tub', false, cancel.signal);
-      await vi.advanceTimersByTimeAsync(0);
-      cancel.abort();
-      await pending;
-      await enter('home');
-      finish(closed);
-      await Promise.resolve();
-      expect(material.map).toBe(open);
+      expect(loadTexture).not.toHaveBeenCalled();
 
-      // Enter on the missing clip, then toggle to the available authored pose.
-      await enter('sleep');
       if (missing === screens.sleep.clip) {
         toggle();
         await enter('sleep');
@@ -499,7 +462,6 @@ test.each([screens.sleep.clip, screens.sleep.asleepClip])(
       expect(root.position.toArray()).toEqual(
         screenConfig.fallbackPose.lie_idle.offset,
       );
-      expect(material.map).toBe(open);
       toggle();
       const target = room.asleep
         ? screens.sleep.asleepClip
@@ -519,13 +481,7 @@ test.each([screens.sleep.clip, screens.sleep.asleepClip])(
       expect(
         actual.distanceTo(pelvis.getWorldPosition(new Vector3())),
       ).toBeLessThan(1e-5);
-      room.update(150);
-      expect(material.map).toBe(room.asleep ? closed : open);
-      toggle();
-      room.update(150);
-      expect(material.map).toBe(open);
     } finally {
-      vi.useRealTimers();
       vi.restoreAllMocks();
       vi.unstubAllGlobals();
     }
@@ -544,7 +500,12 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
       delivered.has(key),
     );
     const load = mockRoomAssets();
-    const room = await createRoomManager({} as WebGLRenderer, 32, false);
+    const initTexture = vi.fn();
+    const room = await createRoomManager(
+      { initTexture } as unknown as WebGLRenderer,
+      32,
+      false,
+    );
     expect(load.mock.calls.map(([key]) => key).sort()).toEqual(
       [tripoContract.key, 'items_newborn'].sort(),
     );
@@ -563,10 +524,18 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     };
     const material = body.material as MeshStandardMaterial;
     const openEyes = material.map!;
-    const closedEyes = openEyes.clone();
-    const texture = vi
-      .spyOn(AssetLoader.prototype, 'loadTexture')
-      .mockResolvedValue(closedEyes);
+    const maps = new Map<string, Texture>();
+    const loadTexture = vi.spyOn(AssetLoader.prototype, 'loadTexture');
+    loadTexture.mockImplementation(async (key) => {
+      if (key === faceTextures.cry) throw new Error('Missing face');
+      const map = new Texture({
+        width: 2048,
+        height: 2048,
+        decode: async () => {},
+      });
+      maps.set(key, map);
+      return map;
+    });
     expect((await enter('home')).clip).toBe('stand_idle');
     expect(root.parent?.name).toBe('anchor_stand');
     room.camera.aspect = 9 / 16;
@@ -600,19 +569,55 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     expect(root.parent?.name).toBe('anchor_bassinet');
     await enter('sleep');
     expect(room.toggleLamp()).toBe('sleep_idle');
-    room.update(149);
-    expect(material.map).toBe(openEyes);
-    room.update(1);
-    expect(material.map).toBe(closedEyes);
     expect(room.asleep).toBe(true);
-    await enter('home');
+    expect(loadTexture).not.toHaveBeenCalled();
+    const faces = room.faces!;
+    faces.set('eyes_closed');
+    expect(faces.face).toBe('neutral');
     expect(material.map).toBe(openEyes);
+
+    vi.stubGlobal('document', {
+      createElement: () => ({ getContext: () => ({ drawImage: vi.fn() }) }),
+    });
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) =>
+      queueMicrotask(() => frame(0)),
+    );
+    const warn = vi.spyOn(console, 'warn');
+    faces.preload();
+    faces.preload();
+    const count = Object.keys(faceTextures).length;
+    await vi.waitFor(() =>
+      expect(initTexture).toHaveBeenCalledTimes(count - 1),
+    );
+    expect(loadTexture).toHaveBeenCalledTimes(count);
+    faces.set('eyes_closed');
+    expect(faces.face).toBe('eyes_closed');
+    expect(material.map).toBe(maps.get(faceTextures.eyes_closed));
+    expect(material.map).toMatchObject({
+      flipY: openEyes.flipY,
+      colorSpace: openEyes.colorSpace,
+      wrapS: openEyes.wrapS,
+      wrapT: openEyes.wrapT,
+      minFilter: openEyes.minFilter,
+      magFilter: openEyes.magFilter,
+    });
+    await enter('home');
+    faces.set('happy');
+    expect(material.map).toBe(maps.get(faceTextures.happy));
+    for (const face of ['cry', 'cry'] as const) {
+      faces.set(face);
+      expect(faces.face).toBe('neutral');
+      expect(material.map).toBe(openEyes);
+    }
+    expect(
+      warn.mock.calls.filter(
+        ([message]) =>
+          message === 'Optional face texture unavailable: ' + faceTextures.cry,
+      ),
+    ).toHaveLength(1);
     await enter('sleep');
     expect(room.asleep).toBe(true);
     expect(room.toggleLamp()).toBe('lie_idle');
-    room.update(150);
-    expect(material.map).toBe(openEyes);
-    expect(texture).toHaveBeenCalledTimes(1);
     expect(
       vi
         .mocked(AssetLoader.prototype.load)

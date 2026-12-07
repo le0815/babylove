@@ -1,5 +1,13 @@
 import { GameAudio } from './game/Audio';
 import { itemSounds, reactionSounds } from './config/audio';
+import { faceConfig, faceTextures, type FaceKey } from './config/face';
+import {
+  chooseFace,
+  sampleFaceBlink,
+  sampleFaceTransition,
+  type FaceTransition,
+  type TransitionFace,
+} from './core/face';
 import { needsConfig } from './config/needs';
 import { settingsConfig } from './config/settings';
 import { emptyNeeds, updateNeeds } from './core/needs';
@@ -79,6 +87,8 @@ declare global {
       grantCoins(n: number): void;
       grant(key: ItemKey, n: number): void;
       setLamp(on: boolean): void;
+      readonly face: FaceKey;
+      forceFace(key: FaceKey | null): void;
       setStat(key: StatKey, value: number): void;
       readonly review?: ReviewControls;
       readonly hygiene: Hygiene['snapshot'] | null;
@@ -109,12 +119,14 @@ const { renderer, setCamera, syncDpr, maxParticles } = createRenderer(
   stage,
   canvas,
 );
+let forcedFace: FaceKey | null = null;
 let active:
   | {
       navigate(key: ScreenKey, mode?: BathMode): Promise<void>;
       refresh(): void;
       feedback(outcome: Reward): void;
       setLamp(on: boolean): void;
+      updateLampFace(now: number): TransitionFace | null;
       rooms: Awaited<ReturnType<typeof createRoomManager>>;
       baby: BabyController;
       input: InputRouter;
@@ -249,6 +261,13 @@ if (import.meta.env.DEV) {
     setLamp(on) {
       active?.setLamp(on);
     },
+    get face() {
+      return active?.rooms.faces?.face ?? 'neutral';
+    },
+    forceFace(key) {
+      if (key === null || key === 'neutral' || Object.hasOwn(faceTextures, key))
+        forcedFace = key;
+    },
     setStat(key, value) {
       if (
         !playing ||
@@ -371,7 +390,8 @@ void createRoomManager(renderer, maxParticles, legacy)
     let needs = emptyNeeds;
     let desiredMode: BathMode = 'tub';
     let generation = 0;
-    let pendingNavigation: AbortController | undefined;
+    let lampTransition:
+      (FaceTransition & { clip: string; yawnPlayed: boolean }) | null = null;
     let queue = Promise.resolve();
     const fade = async (from: number, to: number) => {
       const animation = canvas.animate([{ opacity: from }, { opacity: to }], {
@@ -387,20 +407,11 @@ void createRoomManager(renderer, maxParticles, legacy)
       if (review || (key === desired && mode === desiredMode)) return queue;
       desired = key;
       desiredMode = mode;
-      pendingNavigation?.abort();
-      const navigation = new AbortController();
-      pendingNavigation = navigation;
       const request = ++generation;
       queue = queue
         .then(async () => {
           if (request !== generation) return;
-          const apply = await rooms.resolve(
-            key,
-            mode,
-            false,
-            navigation.signal,
-            playing && data.baby.asleep,
-          );
+          const apply = await rooms.resolve(key, mode);
           if (request !== generation) return;
           await fade(1, 0);
           try {
@@ -411,6 +422,7 @@ void createRoomManager(renderer, maxParticles, legacy)
             const { clip, restLegs } = apply(playing && data.baby.asleep);
             for (const collider of rooms.roomColliders.values())
               input.registerTarget(collider);
+            lampTransition = null;
             baby.setScreenClip(clip, rooms.asleep, performance.now(), restLegs);
             touches = emptyTouches;
             rooms.particles.clear();
@@ -430,13 +442,39 @@ void createRoomManager(renderer, maxParticles, legacy)
         });
       return queue;
     }
-    function syncLamp(cry = false, asleep = data.baby.asleep) {
+    function updateLampFace(now: number) {
+      if (!lampTransition) return null;
+      const { kind, startedAt, clip } = lampTransition;
+      const face = sampleFaceTransition(lampTransition, now);
+      if (face === null) {
+        lampTransition = null;
+        if (kind === 'sleep') baby.setLampClip(clip, true, now);
+      } else if (face === 'yawn' && !lampTransition.yawnPlayed) {
+        baby.playSleepYawn(startedAt + faceConfig.sleep.drowsyMs);
+        lampTransition.yawnPlayed = true;
+      }
+      return face;
+    }
+
+    function syncLamp(cry = false, asleep = data.baby.asleep, animate = true) {
       if (rooms.screen !== 'sleep') return;
       if (rooms.lighting.lampOn === !asleep) return;
       const clip = rooms.toggleLamp();
       if (!clip) return;
       const now = performance.now();
-      baby.setLampClip(clip, asleep, now);
+      const interruptedSleep = lampTransition?.kind === 'sleep';
+      lampTransition =
+        animate && rooms.faces
+          ? {
+              kind: asleep ? 'sleep' : 'wake',
+              startedAt:
+                now -
+                (!asleep && interruptedSleep ? faceConfig.wake.closedMs : 0),
+              clip,
+              yawnPlayed: false,
+            }
+          : null;
+      if (!asleep || !lampTransition) baby.setLampClip(clip, asleep, now);
       if (asleep) props.cancelFlight();
       if (!asleep) rooms.particles.clear();
       if (cry) baby.react('cry', now);
@@ -686,7 +724,7 @@ void createRoomManager(renderer, maxParticles, legacy)
           resume,
           () => {
             stage!.dataset.phase = 'create';
-            syncLamp(false, false);
+            syncLamp(false, false, false);
             if (rooms.screen === 'sleep')
               baby.setScreenClip(clip, false, performance.now(), restLegs);
             rooms.showOwned(preview.inventory);
@@ -835,7 +873,8 @@ void createRoomManager(renderer, maxParticles, legacy)
               : data.baby.asleep
                 ? 'sleep'
                 : 'home';
-      syncLamp();
+      lampTransition = null;
+      syncLamp(false, data.baby.asleep, false);
       void navigate(entry);
       refresh();
     }
@@ -1061,6 +1100,7 @@ void createRoomManager(renderer, maxParticles, legacy)
       navigate,
       refresh,
       setLamp,
+      updateLampFace,
       feedback,
       coreTick,
       followTutorial: () => tutorial?.followBaby(),
@@ -1074,12 +1114,15 @@ void createRoomManager(renderer, maxParticles, legacy)
     ui.append(message);
   });
 
+let faceBlink: ReturnType<typeof sampleFaceBlink> | null = null;
 startGameLoop(
   (deltaMs, timestamp) => {
     syncDpr();
     if (active && review) {
       review.update(deltaMs);
+      active.rooms.faces?.set(forcedFace ?? 'neutral');
       renderer.render(active.rooms.scene, review.camera);
+      active.rooms.faces?.preload();
     } else if (active) {
       const { rooms, baby, input, reactionFx, props, hygiene } = active;
       if (playing) input.advanceTime(timestamp);
@@ -1092,6 +1135,9 @@ startGameLoop(
             canPet(zoneOf(target)),
         );
       }
+      const stats = playing ? data.baby : preview.baby;
+      const transition = active.updateLampFace(timestamp);
+      const asleep = stats.asleep && !transition;
       if (rooms.baby.scene.visible) {
         const finger =
           playing && !data.baby.asleep && !hygiene?.usingTool && !props.busy
@@ -1100,12 +1146,13 @@ startGameLoop(
         baby.update(
           deltaMs,
           timestamp,
-          playing ? data.baby : preview.baby,
+          stats,
           finger ?? rooms.camera.getWorldPosition(gazePoint),
           finger !== null,
+          asleep,
         );
         if (playing) {
-          reactionFx.update(timestamp, deltaMs, data.baby.asleep);
+          reactionFx.update(timestamp, deltaMs, asleep);
           active.followTutorial();
         }
       }
@@ -1114,9 +1161,30 @@ startGameLoop(
         hygiene?.update(timestamp, deltaMs, data.baby.asleep);
         audio.setShower(hygiene?.showering ?? false);
       }
+      if (rooms.faces) {
+        faceBlink =
+          asleep || transition
+            ? null
+            : sampleFaceBlink(faceBlink, timestamp, Math.random);
+        rooms.faces.set(
+          forcedFace ??
+            chooseFace(
+              {
+                asleep,
+                transition,
+                reaction: baby.faceReaction,
+                stats,
+                eating: props.eating,
+                blinking: (faceBlink?.weight ?? 0) > 0,
+              },
+              timestamp,
+            ),
+        );
+      }
       rooms.update(deltaMs);
       rooms.particles.update(deltaMs);
       renderer.render(rooms.scene, rooms.camera);
+      rooms.faces?.preload();
     } else {
       renderer.clear();
     }

@@ -65,7 +65,7 @@ export const CHARACTER = {
   blink: {
     minIntervalMs: 2000,
     maxIntervalMs: 6000,
-    durationMs: 160,
+    durationMs: 120,
     doubleChance: 0.14,
     doubleGapMs: 95,
   },

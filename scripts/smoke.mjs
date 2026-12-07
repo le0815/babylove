@@ -10,11 +10,13 @@ const fixture = JSON.parse(
   ),
 );
 const previewDir = new URL('../assets/previews/3d/t49/', import.meta.url);
+const faceDir = new URL('../playwright-report/t411/', import.meta.url);
 const server = await createServer({ server: { host: '127.0.0.1' } });
 const timeout = 25_000;
 let browser;
 
 try {
+  await mkdir(faceDir, { recursive: true });
   await server.listen();
   const [url] = server.resolvedUrls.local;
   browser = await chromium.launch({
@@ -39,7 +41,7 @@ try {
   }
 
   async function open(page) {
-    await page.goto(url);
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__babylove?.ready);
   }
 
@@ -67,6 +69,10 @@ try {
     await page.locator('dialog[open]').waitFor({ state: 'hidden' });
   }
 
+  function screenshotFace(page, name) {
+    return page.screenshot({ path: new URL(name + '.png', faceDir).pathname });
+  }
+
   async function tapHead(page, reaction = 'laugh') {
     const { head, lastTap } = await page.evaluate(() => ({
       head: window.__babylove.screenPointOf('hit_head'),
@@ -75,12 +81,24 @@ try {
     assert.ok(head, 'Head collider is present');
     await page.mouse.click(head.x, head.y);
     await page.waitForFunction(
-      ({ reaction, lastTap }) =>
-        window.__babylove.lastGesture?.target === 'hit_head' &&
-        window.__babylove.lastGesture.gesture.type === 'tap' &&
-        window.__babylove.lastGesture.gesture.t > lastTap &&
-        window.__babylove.reaction === reaction,
+      ({ reaction, lastTap }) => {
+        const game = window.__babylove;
+        const event = game.lastGesture;
+        if (
+          event?.target !== 'hit_head' ||
+          event.gesture.type !== 'tap' ||
+          event.gesture.t <= lastTap ||
+          game.reaction !== reaction
+        )
+          return false;
+        return (
+          reaction !== 'laugh' ||
+          ((game.face === 'surprise' || game.face === 'happy') &&
+            performance.now() - event.gesture.t <= 400)
+        );
+      },
       { reaction, lastTap },
+      reaction === 'laugh' ? { timeout: 400 } : undefined,
     );
   }
 
@@ -119,6 +137,8 @@ try {
       heard('suckle'),
       page.locator('.item-tray [data-item="milk_bottle"]').click(),
     ]);
+    await page.waitForFunction(() => window.__babylove.face === 'suck');
+    await screenshotFace(page, 'kitchen-suck');
     await page.getByText('Đến phòng Tắm').waitFor();
     const fed = await save(page);
     assert.equal(fed.tutorial, 'bath');
@@ -159,8 +179,10 @@ try {
       () => window.__babylove.asleep && !window.__babylove.lampOn,
     );
     // Let the bassinet pose settle, then use the posed collider in the dark.
-    await page.waitForFunction(() =>
-      window.__babylove.idleClip?.startsWith('sleep_idle'),
+    await page.waitForFunction(
+      () =>
+        window.__babylove.face === 'eyes_closed' &&
+        window.__babylove.idleClip?.startsWith('sleep_idle'),
     );
     await tapHead(page, 'sleep_stir');
     await tapHead(page, 'sleep_stir');
@@ -177,9 +199,10 @@ try {
     );
   });
 
-  async function loadFixture(page) {
+  async function loadFixture(page, mockTimers = false) {
     const time = fixture.savedAt + 60_000;
-    await page.clock.install({ time });
+    if (mockTimers) await page.clock.install({ time });
+    else await page.clock.setFixedTime(time);
     await page.addInitScript((old) => {
       if (!localStorage.getItem('babylove.save'))
         localStorage.setItem('babylove.save', JSON.stringify(old));
@@ -219,7 +242,8 @@ try {
       { music: false, effects: false, vibration: false },
     );
     assert.equal((await save(page)).tutorial, 'done');
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__babylove?.ready);
     await button(page, 'Tiếp tục').click();
     await screen(page, 'home');
     await button(page, 'Cài đặt').click();
@@ -233,6 +257,86 @@ try {
     );
   });
 
+  async function pauseClock(page) {
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+  }
+
+  for (const [width, height] of [
+    [360, 640],
+    [390, 844],
+    [1920, 1080],
+  ]) {
+    await checkPage({ width, height }, async (page) => {
+      await loadFixture(page, true);
+      // The suck atlas is last in the preload queue.
+      await page.evaluate(() => window.__babylove.forceFace('suck'));
+      await page.waitForFunction(() => window.__babylove.face === 'suck');
+      await pauseClock(page);
+      const mobileProof = width === 390;
+      const faces = mobileProof
+        ? [
+            'neutral',
+            'eyes_closed',
+            'happy',
+            'cry',
+            'pout',
+            'sleepy',
+            'yawn',
+            'surprise',
+          ]
+        : ['happy'];
+      for (const face of faces) {
+        await page.evaluate((key) => window.__babylove.forceFace(key), face);
+        await page.clock.runFor(32);
+        assert.equal(await page.evaluate(() => window.__babylove.face), face);
+        await screenshotFace(
+          page,
+          mobileProof
+            ? 'home-' + face
+            : 'home-' + face + '-' + width + 'x' + height,
+        );
+      }
+      await page.evaluate(() => window.__babylove.forceFace(null));
+      if (!mobileProof) return;
+      await page.clock.resume();
+      await page.waitForFunction(() => window.__babylove.face === 'neutral');
+
+      await page.locator('[data-screen="sleep"]').click();
+      await screen(page, 'sleep');
+      // Pause the in-page clock so screenshots cannot run past a face phase.
+      await pauseClock(page);
+      await page.evaluate(() => window.__babylove.setLamp(false));
+      async function captureFace(advanceMs, face, file) {
+        await page.clock.fastForward(advanceMs);
+        assert.equal(await page.evaluate(() => window.__babylove.face), face);
+        await screenshotFace(page, file);
+      }
+
+      await captureFace(300, 'sleepy', 'sleep-1-sleepy');
+      await captureFace(600, 'yawn', 'sleep-2-yawn');
+      assert.equal(
+        await page.evaluate(() => window.__babylove.reaction),
+        'yawn',
+      );
+      await captureFace(1050, 'sleepy', 'sleep-3-settle');
+      await captureFace(750, 'eyes_closed', 'sleep-4-closed');
+      assert.match(
+        await page.evaluate(() => window.__babylove.idleClip),
+        /^sleep_idle/,
+      );
+
+      await page.evaluate(() => window.__babylove.setLamp(true));
+      await captureFace(60, 'eyes_closed', 'wake-1-closed');
+      await captureFace(340, 'sleepy', 'wake-2-sleepy');
+      await captureFace(370, 'eyes_closed', 'wake-3-blink');
+      await captureFace(230, 'neutral', 'wake-4-neutral');
+      assert.equal(await page.evaluate(() => window.__babylove.asleep), false);
+      console.log(
+        'PASS head-tap expressions, feeding, sleep and wake faces, and 390×844 face screenshots',
+      );
+    });
+  }
+
   if (process.argv.includes('--previews')) {
     await mkdir(previewDir, { recursive: true });
     for (const [width, height] of [
@@ -241,7 +345,7 @@ try {
       [1920, 1080],
     ]) {
       await checkPage({ width, height }, async (page) => {
-        await loadFixture(page);
+        await loadFixture(page, true);
         await button(page, 'Cài đặt').click();
         await page.screenshot({
           path: new URL('settings-' + width + 'x' + height + '.png', previewDir)

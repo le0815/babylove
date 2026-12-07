@@ -9,6 +9,7 @@ import {
   type Scene,
 } from 'three';
 import {
+  careGestures,
   feedConfig,
   itemAnchors,
   trayConfig,
@@ -52,6 +53,7 @@ function modelFrom(models: Object3D, key: TrayKey) {
 
 type Arrival = 'ok' | 'refused' | 'stop';
 type Flight = {
+  key: TrayKey;
   prop: Group;
   target: Object3D;
   from: Point;
@@ -89,6 +91,14 @@ export class CareProps {
     return this.flight !== undefined;
   }
 
+  get eating() {
+    return (
+      this.flight?.phase === 'hold' &&
+      this.flight.prop.parent === this.getScene() &&
+      careGestures[this.flight.key] === 'eat'
+    );
+  }
+
   fly(
     key: TrayKey,
     from: Point,
@@ -116,6 +126,7 @@ export class CareProps {
     item.model.position.multiplyScalar(scale);
     this.getScene().add(item.group);
     this.flight = {
+      key,
       prop: item.group,
       target,
       from: this.space.logical(from),
