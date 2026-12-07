@@ -27,3 +27,7 @@ Các tệp phát hành nằm trong `public/assets/audio/`. Mỗi hàng ghi một
 | `lullaby.ogg` / `lullaby.m4a` | Nhạc ru | [Lullaby · Alex McCulloch (Pro Sensory)](https://opengameart.org/content/lullaby-0). `Baby Song.wav`, đoạn mở đầu nối chéo 0,7 giây | CC0 1.0 | 53,240 | 57,688 |
 
 Hiệu ứng cộng lại **100,215 byte Ogg**, **71,971 byte M4A**, hoặc **172,186 byte** nếu cộng cả hai định dạng. Cả thư mục gồm hai bản nhạc và các bản dự phòng là **441,645 byte**. Game tải âm theo yêu cầu sau thao tác đầu tiên, thử Ogg trước và tải M4A nếu cần. Nhạc ngày và nhạc ru tải sau khi vào game và đến trạng thái tương ứng.
+
+## Chuyển động 3D A4.G3-B
+
+Chuỗi ngủ trong nôi (`meshy_bassinet_idle`, `meshy_fall_asleep`, `meshy_sleep_idle`, `meshy_wake_up` trong `public/assets/3d/char_baby_boy_newborn_tripo_v1_meshy.glb`) được tạo bằng [Meshy](https://www.meshy.ai) (gói trả phí của chủ dự án: rigging, text-to-motion, animate) trên chính mô hình em bé của dự án, rồi chuyển sang khung xương Tripo bằng `assets/3d/scripts/meshy_retarget.py`. Chi tiết nguồn và điều khoản: `assets/LICENSES.md`.

@@ -71,6 +71,21 @@ Downloaded but not used by the build: Glass vial 2 mL with crimp cap (Innerscene
 Folded Blanket (3D Assets, CC0, `3dassets_folded_blanket/`), Towel Stacked (Isa Lousberg, CC0,
 `polypizza_towel_stacked/`).
 
+## Meshy: generated motion for the bassinet sleep chain (A4.G3-B)
+
+- Service: Meshy (https://www.meshy.ai), the owner's paid plan, used through the Meshy CLI on
+  2026-12-07. Under Meshy's Terms of Service, assets generated on a paid plan belong to the
+  account owner and may be used commercially. No third-party mesh or texture: Meshy rigged the
+  project's own rest-pose baby mesh (rig task `01a2410c-a9d5-72f1-a168-d0485eb40b26`) and
+  generated the motions from text prompts (text-to-motion, prime), then retargeted them to that
+  rig (animate).
+- Raw downloads, task ids and prompts: `../babylove-wt/_team/meshy/a4g3b/` and
+  `a4g3b_ids.json` (kept out of the repo).
+- Files used: `assets/3d/scripts/meshy_retarget.py` maps the four Meshy clips onto the Tripo rig
+  and writes `assets/3d/build/char_baby_boy_newborn_tripo_v1_meshy.glb` (skeleton + clips
+  `meshy_bassinet_idle`, `meshy_fall_asleep`, `meshy_sleep_idle`, `meshy_wake_up`), optimized to
+  `public/assets/3d/char_baby_boy_newborn_tripo_v1_meshy.glb`.
+
 ## Âm thanh T4.9
 
 Các tệp phát hành nằm trong `public/assets/audio/`. Mỗi hàng ghi một cặp tệp mono 24 kHz, Ogg Vorbis (28 kb/s mục tiêu) và AAC/M4A (32 kb/s mục tiêu). Cả hai bản đều dùng giấy phép [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Cười, khúc khích, mếu và khóc dùng tiếng chuông hoặc tiếng bật cách điệu vì chưa tìm được bộ giọng em bé CC0 phù hợp.
