@@ -67,6 +67,23 @@ try {
     await page.locator('dialog[open]').waitFor({ state: 'hidden' });
   }
 
+  async function tapHead(page, reaction = 'laugh') {
+    const { head, lastTap } = await page.evaluate(() => ({
+      head: window.__babylove.screenPointOf('hit_head'),
+      lastTap: window.__babylove.lastGesture?.gesture.t ?? -1,
+    }));
+    assert.ok(head, 'Head collider is present');
+    await page.mouse.click(head.x, head.y);
+    await page.waitForFunction(
+      ({ reaction, lastTap }) =>
+        window.__babylove.lastGesture?.target === 'hit_head' &&
+        window.__babylove.lastGesture.gesture.type === 'tap' &&
+        window.__babylove.lastGesture.gesture.t > lastTap &&
+        window.__babylove.reaction === reaction,
+      { reaction, lastTap },
+    );
+  }
+
   // A real pointer interaction is required for Web Audio and for the hit test.
   await checkPage({ width: 390, height: 844 }, async (page) => {
     const audioRequests = [];
@@ -89,16 +106,13 @@ try {
     await Promise.all([heard('day'), button(page, 'Bắt đầu').click()]);
     await screen(page, 'home');
     await page.getByText('Chạm vào bé nhé!').waitFor();
-    const head = await page.evaluate(() =>
-      window.__babylove.screenPointOf('hit_head'),
-    );
-    assert.ok(head, 'Head collider is present');
-    await Promise.all([heard('laugh'), page.mouse.click(head.x, head.y)]);
+    await Promise.all([heard('laugh'), tapHead(page)]);
     await page.getByText('Bé đói rồi', { exact: true }).waitFor();
     assert.equal((await save(page)).tutorial, 'food');
 
     await page.locator('[data-screen="kitchen"]').click();
     await screen(page, 'kitchen');
+    await tapHead(page);
     await page.getByText('Chạm bình sữa cho bé bú').waitFor();
     const stock = (await save(page)).inventory.counts.milk_bottle;
     await Promise.all([
@@ -129,12 +143,29 @@ try {
     assert.equal(bought.progress.coins, before.progress.coins - 5);
     await button(page, 'Đóng').click();
 
+    await page.locator('[data-screen="bathroom"]').click();
+    await screen(page, 'bathroom');
+    await tapHead(page);
+    await button(page, 'Thay tã').click();
+    await page.waitForFunction(() => window.__babylove.mode === 'changing');
+    await screen(page, 'bathroom');
+    await tapHead(page);
+
     await page.locator('[data-screen="sleep"]').click();
     await screen(page, 'sleep');
+    await tapHead(page);
     await Promise.all([heard('lullaby'), button(page, 'Tắt đèn').click()]);
     await page.waitForFunction(
       () => window.__babylove.asleep && !window.__babylove.lampOn,
     );
+    // Let the bassinet pose settle, then use the posed collider in the dark.
+    await page.waitForFunction(() =>
+      window.__babylove.idleClip?.startsWith('sleep_idle'),
+    );
+    await tapHead(page, 'sleep_stir');
+    await tapHead(page, 'sleep_stir');
+    await page.waitForFunction(() => window.__babylove.reaction === 'sleep');
+    assert.equal(await page.evaluate(() => window.__babylove.asleep), true);
     assert.equal((await save(page)).baby.asleep, true);
     for (const room of ['home', 'kitchen', 'bathroom', 'sleep']) {
       await page.locator('[data-screen="' + room + '"]').click();
@@ -142,7 +173,7 @@ try {
     }
     assert.equal((await save(page)).baby.asleep, true);
     console.log(
-      'PASS fresh game, tutorial 1–3, milk purchase, sleep, four rooms and audio requests',
+      'PASS fresh game, tutorial 1–3, milk purchase, head taps in all poses, sleep stir and audio requests',
     );
   });
 

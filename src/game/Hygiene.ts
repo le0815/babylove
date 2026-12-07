@@ -180,7 +180,11 @@ export class Hygiene {
   }
 
   get busy() {
-    return this.bathing || this.tool !== undefined || this.diaper !== null;
+    return this.bathing || this.usingTool;
+  }
+
+  get usingTool() {
+    return this.tool !== undefined || this.diaper !== null || this.showering;
   }
 
   get showering() {
@@ -258,8 +262,7 @@ export class Hygiene {
   }
 
   private press = (event: PointerEvent) => {
-    if ((!this.tool && !this.diaper) || !event.isPrimary || event.button !== 0)
-      return;
+    if (!this.usingTool || !event.isPrimary || event.button !== 0) return;
     event.stopImmediatePropagation();
     const client = pointerPoint(event);
     const point = this.space.logical(client);

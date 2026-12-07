@@ -81,6 +81,7 @@ export class BabyController {
   private readonly previousMorphs = new Set<string>();
   private readonly morphs = new Map<string, number>();
   private readonly head: Bone;
+  private readonly headPose: BonePose;
   private readonly basis = new Quaternion();
   private readonly eyeBases = new Map<string, Quaternion>();
   private readonly worldRotation = new Quaternion();
@@ -164,9 +165,10 @@ export class BabyController {
         }
       }
     });
-    const head = this.bones.get('head')?.bone;
+    const head = this.bones.get('head');
     if (!head) throw new Error('Baby requires a head bone');
-    this.head = head;
+    this.headPose = head;
+    this.head = head.bone;
     if (isTripo) {
       for (const side of sides)
         for (const role of ['thigh', 'shin', 'foot']) {
@@ -250,8 +252,8 @@ export class BabyController {
         return;
       }
       this.asleep = asleep;
+      this.state = null;
       if (asleep) this.react('sleep', now);
-      else this.state = null;
       this.tripoClips.blendBase(clip, screenConfig.sleepBlendMs * secondsPerMs);
     } else this.setAsleep(asleep, now);
   }
@@ -367,7 +369,14 @@ export class BabyController {
   }
 
   gazeOrigin(out: Vector3): Vector3 {
-    return this.headPoint(out.set(0, look.headCenter, 0));
+    // Use the mixer pose so last frame's gaze doesn't move the pointer plane.
+    out
+      .set(0, look.headCenter, 0)
+      .applyQuaternion(this.basis)
+      .multiply(this.headPose.scale)
+      .applyQuaternion(this.headPose.rotation)
+      .add(this.head.position);
+    return this.head.parent?.localToWorld(out) ?? out;
   }
 
   update(
@@ -379,14 +388,15 @@ export class BabyController {
   ): void {
     if (this.poseOnly) {
       this.state = activeReaction(this.state, now);
+      if (this.asleep && !this.state) this.react('sleep', now);
       for (const { bone, rotation } of this.bones.values())
         bone.quaternion.copy(rotation);
       this.updateClip(deltaMs, false, now);
       this.capturePose();
       this.morphs.clear();
-      for (const layer of sampleReaction(this.state, now))
-        this.applyLayer(layer);
-      if (!this.asleep) this.applyGaze(gazePoint, deltaMs, followingFinger, []);
+      const layers = sampleReaction(this.state, now);
+      for (const layer of layers) this.applyLayer(layer);
+      this.applyGaze(gazePoint, deltaMs, followingFinger, layers);
       this.applyMorphs();
       return;
     }
@@ -431,8 +441,7 @@ export class BabyController {
 
     if (this.asleep) this.morph('eyes_closed', 1, 'blink');
     else if (!this.morphs.has('smile')) this.morph('smile', 0.22);
-    if (!this.isTripo)
-      this.applyGaze(gazePoint, deltaMs, followingFinger, layers);
+    this.applyGaze(gazePoint, deltaMs, followingFinger, layers);
 
     const blink = sampleBlink(this.blinkAt, now, this.rng, this.secondBlink);
     this.blinkAt = blink.startedAt;
@@ -695,40 +704,41 @@ export class BabyController {
     finger: boolean,
     layers: AnimationLayer[],
   ) {
-    this.head
-      .getWorldQuaternion(this.worldRotation)
-      .multiply(this.basis)
-      .invert();
-    this.gazeOrigin(this.localPoint);
-    this.localPoint.sub(point).negate().applyQuaternion(this.worldRotation);
-    const { x, y, z } = this.localPoint;
-    const glance = finger
-      ? 0
-      : (layers.find(({ key }) => key === 'look_around')?.motion ?? 0);
-    const desired = targetLook([
-      x + glance * look.glanceYaw * Math.abs(z),
-      y + glance * look.glancePitch * Math.abs(z),
-      z,
-    ]);
-    if (this.isTripo) {
-      const yaw = MathUtils.degToRad(CHARACTER.tripo.poseYawDegrees);
-      const pitch = MathUtils.degToRad(CHARACTER.tripo.posePitchDegrees);
-      desired.yaw = MathUtils.clamp(desired.yaw, -yaw, yaw);
-      desired.pitch = MathUtils.clamp(desired.pitch, -pitch, pitch);
-    }
     const resting =
       this.asleep ||
-      this.petting ||
+      (this.isTripo ? !finger : this.petting) ||
       (this.reaction !== 'pet' &&
         (this.morphs.get('eyes_closed') ?? 0) > 0.4) ||
       (!finger &&
         this.reaction === 'look_around' &&
         this.reactionPath === 'clip');
-    this.gaze = smoothLook(
-      this.gaze,
-      resting ? { yaw: 0, pitch: 0 } : desired,
-      deltaMs,
-    );
+    let desired = { yaw: 0, pitch: 0 };
+    if (!resting) {
+      // Convert through the animated head frame. Its crown and face axes
+      // follow the rig when the baby lies down.
+      this.head
+        .getWorldQuaternion(this.worldRotation)
+        .multiply(this.basis)
+        .invert();
+      this.gazeOrigin(this.localPoint);
+      this.localPoint.sub(point).negate().applyQuaternion(this.worldRotation);
+      const { x, y, z } = this.localPoint;
+      if (finger) {
+        desired = targetLook(
+          [x * look.pointerGain, y * look.pointerGain, 1],
+          this.isTripo ? look.tripo : look,
+        );
+      } else {
+        const glance =
+          layers.find(({ key }) => key === 'look_around')?.motion ?? 0;
+        desired = targetLook([
+          x + glance * look.glanceYaw * Math.abs(z),
+          y + glance * look.glancePitch * Math.abs(z),
+          z,
+        ]);
+      }
+    }
+    this.gaze = smoothLook(this.gaze, desired, deltaMs, finger && !resting);
     const share = this.eyeBases.size ? look.headShare : 1;
     this.rotateInBasis(
       this.head,

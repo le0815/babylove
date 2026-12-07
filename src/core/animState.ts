@@ -139,11 +139,11 @@ export function resolveTouch(
   mood: 'gain' | 'spam' | null;
 } {
   const result = { history, key: null, mood: null };
+  if (asleep)
+    return { ...result, key: gesture === 'tap' ? 'sleep_stir' : null };
   if (gesture === 'hold')
     return { ...result, history: emptyTouches, key: 'soothe' };
   if (current === 'cry') return result;
-  if (asleep)
-    return { ...result, key: gesture === 'tap' ? 'sleep_stir' : null };
   if (gesture === 'stroke')
     return canPet(zone) ? { ...result, key: 'pet', mood: 'gain' } : result;
 

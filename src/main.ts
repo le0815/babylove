@@ -31,7 +31,6 @@ import { renderItemIcons } from './game/ItemModels';
 import { createItemTray } from './ui/ItemTray';
 import './style.css';
 import { Vector3, type WebGLRenderer } from 'three';
-import { CHARACTER } from './config/character';
 import { RENDER } from './config/render';
 import {
   canPet,
@@ -994,23 +993,15 @@ void createRoomManager(renderer, maxParticles, legacy)
         return;
       }
       if (data.baby.asleep && rooms.screen !== 'sleep') return;
-      const zone =
-        target && rooms.babyColliders.has(target) ? zoneOf(target) : null;
-      if (zone && gesture.type === 'tap')
-        vibrate(settingsConfig.touchVibrationMs);
-      if (
-        rooms.screen !== 'home' &&
-        !(
-          rooms.screen === 'sleep' &&
-          gesture.type === 'hold' &&
-          baby.reaction === 'cry'
-        )
-      )
-        return;
       if (gesture.type === 'stroke-end') {
         baby.releasePet(gesture.t);
         return;
       }
+      if (hygiene?.usingTool || props.busy) return;
+      const zone =
+        target && rooms.babyColliders.has(target) ? zoneOf(target) : null;
+      if (zone && gesture.type === 'tap')
+        vibrate(settingsConfig.touchVibrationMs);
       const stroking =
         gesture.type === 'stroke-start' || gesture.type === 'stroke-move';
       if (stroking && !canPet(zone)) baby.trackPetContact(gesture.t, false);
@@ -1102,13 +1093,10 @@ startGameLoop(
         );
       }
       if (rooms.baby.scene.visible) {
-        const finger = playing
-          ? input.pointerWorldPoint(
-              baby.gazeOrigin(gazeOrigin),
-              CHARACTER.look.pointerPlaneOffset,
-              gazePoint,
-            )
-          : null;
+        const finger =
+          playing && !data.baby.asleep && !hygiene?.usingTool && !props.busy
+            ? input.pointerWorldPoint(baby.gazeOrigin(gazeOrigin), gazePoint)
+            : null;
         baby.update(
           deltaMs,
           timestamp,

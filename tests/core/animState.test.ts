@@ -105,12 +105,16 @@ describe('character animation state', () => {
     expect(
       resolveTouch(emptyTouches, 'hold', 'foot_L', 0, 'cry', false).key,
     ).toBe('soothe');
-    expect(
-      resolveTouch(emptyTouches, 'tap', 'head', 0, 'sleep', true).key,
-    ).toBe('sleep_stir');
-    expect(
-      resolveTouch(emptyTouches, 'stroke', 'head', 0, 'sleep', true).key,
-    ).toBeNull();
+    for (const gesture of ['hold', 'stroke'] as const) {
+      expect(
+        resolveTouch(emptyTouches, gesture, 'head', 0, 'sleep', true),
+      ).toEqual({ history: emptyTouches, key: null, mood: null });
+    }
+    for (const reaction of ['sleep', 'sleep_stir'] as const) {
+      expect(
+        resolveTouch(emptyTouches, 'tap', 'head', 0, reaction, true),
+      ).toEqual({ history: emptyTouches, key: 'sleep_stir', mood: null });
+    }
     for (const zone of [
       'head',
       'cheek_L',

@@ -13,8 +13,6 @@ export const CHARACTER = {
     waveSwing: 5,
     yaw: 30,
     nod: 20,
-    poseYawDegrees: 2.4,
-    posePitchDegrees: 1.6,
     // Metres from Head in the standing bind frame (+Y crown, +Z face).
     mouth: [0, 0.027, 0.115],
     aboveHead: [0, 0.23, 0.045],
@@ -55,10 +53,12 @@ export const CHARACTER = {
   look: {
     yawDegrees: 35,
     pitchDegrees: 20,
-    smoothingMs: 150,
+    tripo: { yawDegrees: 20, pitchDegrees: 13 },
+    followMs: 55,
+    returnMs: 180,
     headShare: 0.62,
     headCenter: 0.08,
-    pointerPlaneOffset: 0.13,
+    pointerGain: 6,
     glanceYaw: 1.3,
     glancePitch: 0.6,
   },

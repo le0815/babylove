@@ -35,18 +35,13 @@ export class InputRouter {
       : this.getCamera;
   }
 
-  pointerWorldPoint(
-    planeOrigin: Vector3,
-    offset: number,
-    out: Vector3,
-  ): Vector3 | null {
+  pointerWorldPoint(planeOrigin: Vector3, out: Vector3): Vector3 | null {
     const pointer = this.state.active;
     if (!pointer) return null;
-    const hit = this.hitTest(pointer.last);
-    if (hit) return out.copy(hit.point);
-    this.camera.getWorldDirection(this.planeNormal);
+    // Keep gaze continuous when the finger crosses on or off a hit zone.
+    const camera = this.setPointerRay(pointer.last);
+    camera.getWorldDirection(this.planeNormal);
     this.plane.setFromNormalAndCoplanarPoint(this.planeNormal, planeOrigin);
-    this.plane.constant += offset;
     return this.raycaster.ray.intersectPlane(this.plane, out);
   }
 
@@ -151,7 +146,7 @@ export class InputRouter {
     if (type === 'up' || type === 'cancel') this.pressHit = undefined;
   }
 
-  private hitTest({ x, y }: { x: number; y: number }) {
+  private setPointerRay({ x, y }: { x: number; y: number }) {
     this.ndc.set(
       (x / LAYOUT.designWidth) * 2 - 1,
       1 - (y / LAYOUT.designHeight) * 2,
@@ -159,6 +154,11 @@ export class InputRouter {
     const camera = this.camera;
     camera.updateWorldMatrix(true, false);
     this.raycaster.setFromCamera(this.ndc, camera);
+    return camera;
+  }
+
+  private hitTest(point: { x: number; y: number }) {
+    const camera = this.setPointerRay(point);
     for (const target of this.targets) target.updateWorldMatrix(true, false);
     const hits = this.raycaster.intersectObjects([...this.targets], false);
     const first = hits.at(0);

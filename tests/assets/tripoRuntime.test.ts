@@ -1,4 +1,5 @@
 import { tripoContract } from '../../src/config/assets';
+import { CHARACTER } from '../../src/config/character';
 import { readFile } from 'node:fs/promises';
 import { expect, test, vi } from 'vitest';
 import {
@@ -653,6 +654,27 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
         false,
       );
       room.scene.updateMatrixWorld(true);
+      room.camera.aspect = 9 / 16;
+      room.camera.updateProjectionMatrix();
+      const ray = new Raycaster();
+      body.computeBoundingSphere();
+      body.computeBoundingBox();
+      for (const collider of room.babyColliders.values()) {
+        const point = collider
+          .getWorldPosition(new Vector3())
+          .project(room.camera);
+        const sample = `${screen}/${mode}: ${collider.name}`;
+        expect(
+          Math.max(Math.abs(point.x), Math.abs(point.y)),
+          sample,
+        ).toBeLessThan(1);
+        ray.setFromCamera(new Vector2(point.x, point.y), room.camera);
+        expect(ray.intersectObject(body), sample).not.toHaveLength(0);
+        if (collider.name === 'hit_head')
+          expect(
+            ray.intersectObjects([...room.babyColliders.values()])[0]?.object,
+          ).toBe(collider);
+      }
       const anchor = root.parent!.getWorldPosition(new Vector3());
       if (mode === 'changing' || screen === 'sleep' || screen === 'kitchen') {
         const bone = root
@@ -721,7 +743,7 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }
-});
+}, 30_000);
 
 test('Tripo reactions preserve the authored skeleton and posed gaze follows anatomical axes', async () => {
   vi.stubGlobal('self', globalThis);
@@ -776,16 +798,19 @@ test('Tripo reactions preserve the authored skeleton and posed gaze follows anat
             .clone()
             .normalize()
             .angleTo(expected.quaternion.clone().normalize());
-          if (node.name === 'Head' && clip !== 'stand_idle' && !sleeping) {
+          if (node.name === 'Head' && !sleeping) {
             const actual = node
               .getWorldQuaternion(new Quaternion())
               .multiply(bindFrame);
             const direction = forward
               .applyQuaternion(actual)
               .applyQuaternion(frame.invert());
-            expect(direction.x * sign).toBeGreaterThan(0.01);
-            expect(direction.y * sign).toBeGreaterThan(0.01);
-            expect(angle, sample).toBeLessThan(MathUtils.degToRad(3));
+            expect(direction.x * sign).toBeGreaterThan(0.25);
+            expect(direction.y * sign).toBeGreaterThan(0.15);
+            const { yawDegrees, pitchDegrees } = CHARACTER.look.tripo;
+            expect(angle, sample).toBeLessThan(
+              MathUtils.degToRad(Math.hypot(yawDegrees, pitchDegrees)),
+            );
           } else {
             expect(angle, sample).toBeLessThan(0.001);
           }
