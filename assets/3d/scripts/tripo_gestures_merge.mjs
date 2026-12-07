@@ -22,6 +22,25 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 const TOL_DEG = Number(process.env.TOL_DEG ?? 0.3);
 const TOL_FINGER_DEG = Number(process.env.TOL_FINGER_DEG ?? 0.8);
 const TOL_M = 0.00005;
+// A4.G2: DELTA=1 stores the named clips as additive deltas (react_* overlays): per channel,
+// rotation q(0)^-1 * q(t) and translation t(t) - t(0) (glTF local; frame 0 is identity / zero), taken
+// from a take baked on a frozen base pose, so three.js gives base * delta once the clip is additive
+// (AnimationUtils.makeClipAdditive(clip) leaves the values as they are and sets the blend mode).
+// Held loops (react_pet / react_cry / react_bottle) start in their hold: the baked file then carries a
+// _ref_<name> take (the frozen base pose) used as the reference instead of frame 0, so their frame 0
+// is not identity; play them with a fade-in / fade-out.
+// Channels moving less than DELTA_MIN_DEG (rotation) / 0.2 mm (translation) are left out.
+// NODES=a,b copies those empties (local TRS, same parent name) from the baked file into the target.
+const DELTA = process.env.DELTA === '1';
+const DELTA_MIN_DEG = Number(process.env.DELTA_MIN_DEG ?? 0.5);
+const NODES = (process.env.NODES ?? '').split(',').filter(Boolean);
+const qmul = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+const qconj = (a) => [-a[0], -a[1], -a[2], a[3]];
 const [targetPath, bakedPath, outPath, list] = process.argv.slice(2);
 const names = list.split(',');
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -95,6 +114,23 @@ for (const name of names) {
       return q;
     });
   }
+  if (DELTA) {
+    // held loops (frame 0 already in the hold) come with a _ref_<name> take: the frozen base pose
+    const ref = baked.getRoot().listAnimations().find((a) => a.getName() === '_ref_' + name);
+    const refOf = new Map();
+    for (const ch of ref?.listChannels() ?? []) refOf.set(ch.getTargetNode().getName() + '|' + ch.getTargetPath(), ch.getSampler().getOutput().getElement(0, new Array(ch.getTargetPath() === 'rotation' ? 4 : 3)));
+    for (const c of chans) {
+      const rot = c.path === 'rotation';
+      const d0 = refOf.get(c.bone + '|' + c.path) ?? c.d[0];
+      c.d = c.d.map((v) => (rot ? qmul(qconj(d0), v) : v.map((x, i) => x - d0[i])));
+      if (rot) for (const q of c.d) if (q[3] < 0) q.forEach((x, i) => (q[i] = -x));
+      c.move = Math.max(...c.d.map((v) => (rot ? (angle(v, [0, 0, 0, 1]) * 180) / Math.PI : Math.hypot(...v) * 1000)));
+    }
+    for (let i = chans.length - 1; i >= 0; i--) {
+      const c = chans[i];
+      if (c.move < (c.path === 'rotation' ? DELTA_MIN_DEG : 0.2)) chans.splice(i, 1);
+    }
+  }
   const anim = doc.createAnimation(name);
   const groups = new Map();
   for (const c of chans) {
@@ -148,6 +184,7 @@ for (const anim of root.listAnimations()) {
   for (const ch of anim.listChannels()) {
     const path = ch.getTargetPath();
     if (path === 'rotation' && !names.includes(anim.getName())) continue;
+    if (DELTA && names.includes(anim.getName())) continue;
     const node = ch.getTargetNode();
     const rest = path === 'translation' ? node.getTranslation() : path === 'scale' ? node.getScale() : node.getRotation();
     const out = ch.getSampler().getOutput();
@@ -163,6 +200,16 @@ for (const anim of root.listAnimations()) {
       dropped++;
     }
   }
+}
+for (const nm of NODES) {
+  const src = baked.getRoot().listNodes().find((n) => n.getName() === nm);
+  if (!src) throw new Error('node missing in the baked file: ' + nm);
+  const parent = nodes.get(src.getParentNode()?.getName());
+  if (!parent) throw new Error('parent missing in the target file for ' + nm);
+  nodes.get(nm)?.dispose();
+  const n = doc.createNode(nm).setTranslation(src.getTranslation()).setRotation(src.getRotation()).setScale(src.getScale());
+  parent.addChild(n);
+  stats[nm] = { parent: parent.getName(), translation: n.getTranslation(), rotation: n.getRotation() };
 }
 for (const a of root.listAccessors()) if (a.listParents().length === 1) a.dispose();
 await io.write(outPath, doc);

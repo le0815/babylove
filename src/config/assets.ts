@@ -14,7 +14,7 @@ export const tripoContract = {
     'grasp',
     ...Object.values(idlePools).flat(),
   ],
-  bytes: 1_500_000,
+  bytes: 1_700_000,
   bones: Object.values(tripoRig),
   grips: { L: 'hand_L_grip', R: 'hand_R_grip' },
   triangles: 30_000,
