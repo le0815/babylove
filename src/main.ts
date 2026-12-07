@@ -1,3 +1,4 @@
+import { reactionClips } from './config/reactionClips';
 import { GameAudio } from './game/Audio';
 import { itemSounds, reactionSounds } from './config/audio';
 import { faceConfig, faceTextures, type FaceKey } from './config/face';
@@ -34,7 +35,7 @@ import { BabySurface } from './game/BabySurface';
 import { CareProps } from './game/CareProps';
 import { StageSpace, type Point } from './game/StageSpace';
 import { ITEMS, type ItemKey } from './config/items';
-import { careGestures, type TrayKey } from './config/itemTray';
+import { careGestures, feedConfig, type TrayKey } from './config/itemTray';
 import { renderItemIcons } from './game/ItemModels';
 import { createItemTray } from './ui/ItemTray';
 import './style.css';
@@ -99,6 +100,8 @@ declare global {
       readonly ready: boolean;
       readonly reaction: Reaction | null;
       readonly reactionPath: ReactionPath | null;
+      readonly reactionClip: string | null;
+      readonly bottleParent: string | null;
       readonly lampOn: boolean;
       readonly asleep: boolean;
       readonly petting: boolean;
@@ -305,6 +308,12 @@ if (import.meta.env.DEV) {
     get reactionPath() {
       return active?.baby.reactionPath ?? null;
     },
+    get reactionClip() {
+      return active?.baby.reactionClip ?? null;
+    },
+    get bottleParent() {
+      return active?.props.bottleParent ?? null;
+    },
     get lampOn() {
       return getLampOn();
     },
@@ -344,14 +353,20 @@ void createRoomManager(renderer, maxParticles, legacy)
       : renderItemIcons(renderer, rooms.itemModels);
     const initial = reviewing ? 'home' : 'sleep';
     const apply = await rooms.resolve(initial, 'tub', reviewing);
-    const { clip, restLegs } = apply();
+    const { clip, restLegs, reactionPose } = apply();
     const baby = new BabyController(rooms.baby, performance.now());
     baby.events.on('reactionStarted', ({ key }) => {
       const sound = reactionSounds[key];
       if (playing && sound) audio.play(sound);
     });
     rooms.showOwned(data.inventory);
-    baby.setScreenClip(clip, rooms.asleep, performance.now(), restLegs);
+    baby.setScreenClip(
+      clip,
+      rooms.asleep,
+      performance.now(),
+      restLegs,
+      reactionPose,
+    );
     if (reviewing)
       review = createTripoReview(
         rooms.baby.scene,
@@ -392,6 +407,7 @@ void createRoomManager(renderer, maxParticles, legacy)
     let generation = 0;
     let lampTransition:
       (FaceTransition & { clip: string; yawnPlayed: boolean }) | null = null;
+    let wakeCry = false;
     let queue = Promise.resolve();
     const fade = async (from: number, to: number) => {
       const animation = canvas.animate([{ opacity: from }, { opacity: to }], {
@@ -419,11 +435,20 @@ void createRoomManager(renderer, maxParticles, legacy)
             hygiene?.leave(true);
             for (const collider of rooms.roomColliders.values())
               input.unregisterTarget(collider);
-            const { clip, restLegs } = apply(playing && data.baby.asleep);
+            const { clip, restLegs, reactionPose } = apply(
+              playing && data.baby.asleep,
+            );
             for (const collider of rooms.roomColliders.values())
               input.registerTarget(collider);
             lampTransition = null;
-            baby.setScreenClip(clip, rooms.asleep, performance.now(), restLegs);
+            wakeCry = false;
+            baby.setScreenClip(
+              clip,
+              rooms.asleep,
+              performance.now(),
+              restLegs,
+              reactionPose,
+            );
             touches = emptyTouches;
             rooms.particles.clear();
             frameRoom();
@@ -443,6 +468,10 @@ void createRoomManager(renderer, maxParticles, legacy)
       return queue;
     }
     function updateLampFace(now: number) {
+      if (wakeCry && baby.reaction !== 'wake') {
+        wakeCry = false;
+        baby.react('cry', now);
+      }
       if (!lampTransition) return null;
       const { kind, startedAt, clip } = lampTransition;
       const face = sampleFaceTransition(lampTransition, now);
@@ -475,9 +504,13 @@ void createRoomManager(renderer, maxParticles, legacy)
             }
           : null;
       if (!asleep || !lampTransition) baby.setLampClip(clip, asleep, now);
+      wakeCry = false;
       if (asleep) props.cancelFlight();
-      if (!asleep) rooms.particles.clear();
-      if (cry) baby.react('cry', now);
+      else {
+        rooms.particles.clear();
+        if (animate && baby.playWake(now)) wakeCry = cry;
+        else if (cry) baby.react('cry', now);
+      }
       touches = emptyTouches;
     }
     function setLamp(on: boolean) {
@@ -567,13 +600,17 @@ void createRoomManager(renderer, maxParticles, legacy)
           );
       }
     }
-    function commitItem(key: TrayKey, animate = true) {
+    function commitItem(
+      key: TrayKey,
+      animate = true,
+      now = performance.now(),
+      held = false,
+    ) {
       const before = data.baby;
       const outcome = useItem(data, key, Date.now());
       data = outcome.save;
       if (outcome.result !== 'ok') {
-        if (outcome.result === 'refused')
-          baby.react('refuse', performance.now());
+        if (outcome.result === 'refused') baby.react('refuse', now);
         tray?.notice(t(outcome.result));
         return outcome.result;
       }
@@ -581,11 +618,10 @@ void createRoomManager(renderer, maxParticles, legacy)
       if (sound) audio.play(sound);
       if (key === 'milk_bottle') advance('milk');
       persist();
-      if (animate)
-        baby.react(
-          rooms.asleep ? 'sleep_stir' : careGestures[key],
-          performance.now(),
-        );
+      if (held)
+        baby.drinkBottle(now, feedConfig.contactMs + reactionClips.fadeMs);
+      else if (animate)
+        baby.react(rooms.asleep ? 'sleep_stir' : careGestures[key], now);
       feedback(outcome, false);
       const gains = (Object.keys(ITEMS[key].effects) as StatKey[]).flatMap(
         (stat) => {
@@ -641,10 +677,20 @@ void createRoomManager(renderer, maxParticles, legacy)
           });
         } else hygiene?.changeDiaper(from, dragged);
       } else if (!props.busy) {
-        props.fly(key, from, origin, performance.now(), () => {
-          const result = commitItem(key);
-          return result === 'ok' || result === 'refused' ? result : 'stop';
-        });
+        props.fly(
+          key,
+          from,
+          origin,
+          performance.now(),
+          (now, held) => {
+            const result = commitItem(key, true, now, held);
+            return result === 'ok' || result === 'refused' ? result : 'stop';
+          },
+          availability === 'ok' &&
+            key === 'milk_bottle' &&
+            rooms.screen === 'kitchen' &&
+            baby.canHoldBottle,
+        );
       }
       refreshNeeds();
     }
@@ -726,7 +772,13 @@ void createRoomManager(renderer, maxParticles, legacy)
             stage!.dataset.phase = 'create';
             syncLamp(false, false, false);
             if (rooms.screen === 'sleep')
-              baby.setScreenClip(clip, false, performance.now(), restLegs);
+              baby.setScreenClip(
+                clip,
+                false,
+                performance.now(),
+                restLegs,
+                reactionPose,
+              );
             rooms.showOwned(preview.inventory);
             refresh();
           },

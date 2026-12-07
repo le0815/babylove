@@ -286,6 +286,7 @@ export async function createRoomManager(
       );
       return {
         clip,
+        reactionPose: view.reactionPose,
         restLegs:
           !review &&
           clip === screenConfig.fallbackClip &&

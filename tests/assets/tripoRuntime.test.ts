@@ -98,6 +98,54 @@ test('mixer switches at a pool loop and a lamp toggle interrupts that crossfade'
   expect(root.position.x).toBeCloseTo(2);
 });
 
+test('reaction overlays keep translations and fade held deltas into and out of the base', () => {
+  const root = new Object3D();
+  for (const side of ['L', 'R']) {
+    const prop = new Object3D();
+    prop.name = 'player_finger_' + side;
+    root.add(prop);
+  }
+  const pelvis = new Bone();
+  pelvis.name = 'Pelvis';
+  root.add(pelvis);
+  const clip = (name: string, values: number[]) =>
+    new AnimationClip(name, 1, [
+      new NumberKeyframeTrack('Pelvis.position[y]', [0, 0.5, 1], values),
+    ]);
+  const base = clip('stand_idle', [2, 2, 2]);
+  const kick = clip('react_kick_stand', [0, -1, 0]);
+  const cry = clip('react_cry', [1, 2, 1]);
+  const clips = new TripoClips(
+    root,
+    new Map([base, kick, cry].map((take) => [take.name, take])),
+  );
+  clips.setBase(base);
+  const kicking = { name: kick.name, startedAt: 0, endsAt: 1000 };
+  clips.update(0.5, 500, kicking);
+  expect(pelvis.position.y).toBeCloseTo(1);
+  clips.update(0.5, 1000, kicking);
+  clips.update(0.15, 1150);
+  expect(pelvis.position.y).toBeCloseTo(2, 4);
+
+  const crying = {
+    name: cry.name,
+    startedAt: 1200,
+    endsAt: 2400,
+    loop: true,
+  };
+  clips.update(0.05, 1200, crying);
+  expect(pelvis.position.y).toBeCloseTo(2);
+  clips.update(0.15, 1350, crying);
+  expect(pelvis.position.y).toBeCloseTo(2 + 0.5 * 1.3);
+  clips.update(0.85, 2200, crying);
+  // The clip has looped back to its authored nonzero initial delta.
+  expect(pelvis.position.y).toBeCloseTo(2 + 2 / 3);
+  clips.update(0.2, 2400, crying);
+  expect(pelvis.position.y).toBeCloseTo(2);
+  clips.update(0.016, 2416);
+  expect(pelvis.position.y).toBeCloseTo(2);
+});
+
 function checkWorldGrip(root: Object3D, side: string) {
   const grip = root.getObjectByName(`hand_${side}_grip`)!;
   const prop = root.getObjectByName('player_finger_' + side) as Mesh;
@@ -750,7 +798,7 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
   }
 }, 30_000);
 
-test('Tripo reactions preserve the authored skeleton and posed gaze follows anatomical axes', async () => {
+test('Tripo base poses preserve the authored skeleton and gaze follows anatomical axes', async () => {
   vi.stubGlobal('self', globalThis);
   vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1 }));
   try {
@@ -777,8 +825,6 @@ test('Tripo reactions preserve the authored skeleton and posed gaze follows anat
         reference.animations.find((c) => c.name === clip)!,
       );
       action.reset().play();
-      if (clip === 'stand_idle')
-        controller.react('giggle', 0, { zone: 'belly', point: null });
       for (const sign of [-1, 1]) {
         mixer.update(0.35);
         const frame = head

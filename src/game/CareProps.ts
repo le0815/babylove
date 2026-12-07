@@ -15,6 +15,7 @@ import {
   trayConfig,
   type TrayKey,
 } from '../config/itemTray';
+import { reactionClips } from '../config/reactionClips';
 import { hygieneFx } from '../config/hygiene';
 import { StageSpace, type Point } from './StageSpace';
 
@@ -56,13 +57,14 @@ type Flight = {
   key: TrayKey;
   prop: Group;
   target: Object3D;
+  grip?: Object3D;
   from: Point;
   origin: Point;
   at: number;
   phase: 'approach' | 'return' | 'hold';
   holdMs: number;
   angle: number;
-  arrive: () => Arrival;
+  arrive: (now: number, held: boolean) => Arrival;
 };
 
 export class CareProps {
@@ -91,10 +93,16 @@ export class CareProps {
     return this.flight !== undefined;
   }
 
+  get bottleParent() {
+    return this.flight?.key === 'milk_bottle'
+      ? (this.flight.prop.parent?.name ?? null)
+      : null;
+  }
+
   get eating() {
     return (
       this.flight?.phase === 'hold' &&
-      this.flight.prop.parent === this.getScene() &&
+      !!this.flight.prop.parent &&
       careGestures[this.flight.key] === 'eat'
     );
   }
@@ -104,19 +112,26 @@ export class CareProps {
     from: Point,
     origin: Point,
     now: number,
-    arrive: () => Arrival,
+    arrive: Flight['arrive'],
+    heldBottle: boolean,
   ) {
     if (this.flight) return;
     const item = modelFrom(this.models, key);
+    const grip = heldBottle
+      ? this.baby.getObjectByName('bottle_grip')
+      : undefined;
     const target =
+      grip ??
       this.baby.getObjectByName(itemAnchors[key]) ??
       this.baby.getObjectByName('hit_chest');
     if (!target || !item) {
-      arrive();
+      arrive(now, false);
       return;
     }
     const oral = oralProps[key as keyof typeof oralProps];
-    const size = oral?.size ?? feedConfig.milkSize;
+    const size = grip
+      ? feedConfig.heldMilkSize
+      : (oral?.size ?? feedConfig.milkSize);
     const scale = size / Math.max(item.size.x, item.size.y, item.size.z);
     if (oral?.tip === 'top') item.center.y = item.box.max.y;
     if (oral?.tip === 'back') item.center.z = item.box.min.z;
@@ -124,11 +139,13 @@ export class CareProps {
     // Keep the point of contact at the group origin as the prop turns and shrinks.
     item.model.scale.multiplyScalar(scale);
     item.model.position.multiplyScalar(scale);
+    if (grip) item.model.position.y += feedConfig.heldMilkTipY;
     this.getScene().add(item.group);
     this.flight = {
       key,
       prop: item.group,
       target,
+      grip,
       from: this.space.logical(from),
       origin: this.space.logical(origin),
       at: now,
@@ -196,8 +213,14 @@ export class CareProps {
   private moveFlight(now: number) {
     const flight = this.flight;
     if (!flight) return;
-    const { target, prop, phase, at, angle } = flight;
+    const { target, grip, prop, phase, at, angle } = flight;
     const elapsed = now - at;
+    if (grip && phase === 'hold') {
+      const scale = 1 - (elapsed - flight.holdMs) / reactionClips.fadeMs;
+      prop.scale.setScalar(MathUtils.clamp(scale, 0, 1));
+      if (scale <= 0) this.cancelFlight();
+      return;
+    }
     const camera = this.space.camera;
     camera.updateWorldMatrix(true, false);
     target.getWorldPosition(this.end);
@@ -221,6 +244,12 @@ export class CareProps {
     prop.quaternion.copy(
       this.orientation.multiply(this.tilt.setFromEuler(this.angles)),
     );
+    if (grip) {
+      prop.quaternion.slerp(grip.getWorldQuaternion(this.tilt), contact);
+      prop.scale.setScalar(
+        MathUtils.lerp(1, grip.getWorldScale(this.start).y, contact),
+      );
+    }
     if (phase === 'hold') {
       prop.scale.setScalar(
         MathUtils.clamp(
@@ -235,11 +264,17 @@ export class CareProps {
         this.cancelFlight();
         return;
       }
-      const result = flight.arrive();
+      const result = flight.arrive(now, !!grip);
       if (this.flight !== flight) return;
       if (result === 'stop') {
         this.cancelFlight();
         return;
+      }
+      if (grip && result === 'ok') {
+        grip.add(prop);
+        prop.position.set(0, 0, 0);
+        prop.quaternion.identity();
+        prop.scale.setScalar(1);
       }
       flight.phase = result === 'refused' ? 'return' : 'hold';
       flight.at = now;

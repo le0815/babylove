@@ -28,6 +28,7 @@ export const reactionFaces = {
   sick: 'pout',
   eat: 'suck',
   yawn: 'yawn',
+  wake: null,
   sleep: null,
   sleep_stir: null,
   look_around: null,

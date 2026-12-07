@@ -17,6 +17,8 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { tripoRig } from '../../config/rigTripo';
 import { TripoClips, type TripoGesture } from './TripoClips';
 import { screens, screenConfig } from '../../config/screens';
+import { reactionClips, type ReactionPose } from '../../config/reactionClips';
+import { resolveReactionClip } from '../../core/reactionClip';
 import { attachTripoFingers, prepareTripoPose } from './TripoPose';
 import { CHARACTER } from '../../config/character';
 import { faceConfig } from '../../config/face';
@@ -92,6 +94,8 @@ export class BabyController {
   private readonly fading = new Map<AnimationAction, number>();
   private asleep = false;
   private poseOnly = false;
+  private reactionPose: ReactionPose = 'stand';
+  private authoredReaction?: ReturnType<typeof resolveReactionClip>;
   private useRestLegs?: boolean;
   private petClip = 'pet';
   private action: AnimationAction | null = null;
@@ -216,12 +220,29 @@ export class BabyController {
     return this.state;
   }
 
+  get reactionClip(): string | null {
+    if (!this.state) return null;
+    if (this.authoredReaction) return this.authoredReaction.name;
+    const { key, zone } = this.state;
+    if (!this.isTripo) return this.clips.has(key) ? key : null;
+    if (key === 'grasp' && this.clips.has(key))
+      return zone === 'hand_L' ? 'grasp_L' : 'grasp_R';
+    return key === 'wave_arms' && this.clips.has(key) ? key : null;
+  }
+
   get reactionPath(): ReactionPath | null {
-    return this.state
-      ? this.clips.has(this.state.key)
-        ? 'clip'
-        : 'procedural'
-      : null;
+    if (!this.state) return null;
+    if (this.reactionClip) return 'clip';
+    return this.isTripo && reactionClips.keys[this.state.key]
+      ? 'particles'
+      : 'procedural';
+  }
+
+  get canHoldBottle() {
+    return (
+      !!this.tripoClips &&
+      !!resolveReactionClip('eat', this.reactionPose, this.clips, true)
+    );
   }
 
   get idleClip() {
@@ -236,7 +257,14 @@ export class BabyController {
     this.tripoClips?.playIdle(name);
   }
 
-  setScreenClip(name: string, asleep: boolean, now: number, restLegs: boolean) {
+  setScreenClip(
+    name: string,
+    asleep: boolean,
+    now: number,
+    restLegs: boolean,
+    reactionPose = this.reactionPose,
+  ) {
+    this.reactionPose = reactionPose;
     this.poseOnly =
       !!this.tripoClips &&
       [
@@ -258,9 +286,22 @@ export class BabyController {
       }
       this.asleep = asleep;
       this.state = null;
+      this.authoredReaction = undefined;
       if (asleep) this.react('sleep', now);
       this.tripoClips.blendBase(clip, screenConfig.sleepBlendMs * secondsPerMs);
     } else this.setAsleep(asleep, now);
+  }
+
+  drinkBottle(now: number, durationMs: number) {
+    this.react('eat', now, undefined, reactions.cry.priority, durationMs);
+  }
+
+  playWake(now: number) {
+    return (
+      !!this.tripoClips &&
+      !!resolveReactionClip('wake', this.reactionPose, this.clips) &&
+      this.react('wake', now)
+    );
   }
 
   playSleepYawn(now: number) {
@@ -287,6 +328,7 @@ export class BabyController {
     this.mixer.uncacheRoot(this.mixer.getRoot());
     this.fading.clear();
     this.action = this.clipState = this.state = null;
+    this.authoredReaction = undefined;
     this.gaze = { yaw: 0, pitch: 0 };
     this.squash =
       this.jiggle =
@@ -332,6 +374,7 @@ export class BabyController {
     now: number,
     contact?: Contact,
     priority?: number,
+    bottleMs?: number,
   ): boolean {
     const next = startReaction(this.state, key, now, contact?.zone, priority);
     if (next === this.state) return false;
@@ -349,10 +392,20 @@ export class BabyController {
       this.petClip =
         rightSide && this.clips.has('pet_right') ? 'pet_right' : 'pet';
     }
-    const clip = this.clips.get(key);
+    this.authoredReaction = this.tripoClips
+      ? resolveReactionClip(
+          key,
+          this.reactionPose,
+          this.clips,
+          bottleMs !== undefined,
+        )
+      : undefined;
+    const clip = this.clips.get(this.authoredReaction?.name ?? key);
     if (next && clip) {
       next.authored = true;
-      if (!isLoop(key)) next.endsAt = now + clip.duration / secondsPerMs;
+      if (this.authoredReaction && bottleMs !== undefined)
+        next.endsAt = now + bottleMs;
+      else if (!isLoop(key)) next.endsAt = now + clip.duration / secondsPerMs;
     }
     const point = contact?.point;
     const path = this.reactionPath;
@@ -594,20 +647,19 @@ export class BabyController {
 
   private updateClip(deltaMs: number, immediate = false, now = 0) {
     if (this.tripoClips) {
-      const key = this.state?.key;
-      const gesture =
-        key === 'wave_arms'
-          ? key
-          : key === 'grasp'
-            ? this.state?.zone === 'hand_L'
-              ? 'grasp_L'
-              : 'grasp_R'
-            : undefined;
+      const state = this.state;
+      const name = this.reactionClip;
       this.tripoClips.update(
         deltaMs * secondsPerMs,
         now,
-        gesture,
-        this.state?.startedAt,
+        state && name
+          ? {
+              name,
+              startedAt: state.startedAt,
+              endsAt: state.endsAt,
+              loop: this.authoredReaction?.loop,
+            }
+          : undefined,
       );
       return;
     }
@@ -811,14 +863,6 @@ export class BabyController {
     const { key, zone, strength } = layer;
     const clip = this.clips.has(key);
     if (!this.isTripo) this.applyBlockoutMotion(layer, clip);
-    // Tripo's baked pose clips leave yawn motion to the head.
-    else if (key === 'yawn')
-      this.rotateInBasis(
-        this.head,
-        this.basis,
-        -reactions.yawn.angle * strength,
-        0,
-      );
     const faceWeight =
       clip && reactions[key].morph ? strength / reactions[key].morph : strength;
     const side = zone?.endsWith('_L') ? 'L' : 'R';

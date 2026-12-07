@@ -194,6 +194,14 @@ export const CHARACTER = {
       cycles: 1,
       squash: 0.046,
     },
+    wake: {
+      priority: 4,
+      durationMs: 1600,
+      morph: 0,
+      angle: 0,
+      cycles: 1,
+      squash: 0,
+    },
     sleep: {
       priority: need,
       durationMs: 4000,

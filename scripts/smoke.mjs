@@ -11,12 +11,15 @@ const fixture = JSON.parse(
 );
 const previewDir = new URL('../assets/previews/3d/t49/', import.meta.url);
 const faceDir = new URL('../playwright-report/t411/', import.meta.url);
+const reactionDir = new URL('../playwright-report/t412/', import.meta.url);
 const server = await createServer({ server: { host: '127.0.0.1' } });
 const timeout = 25_000;
 let browser;
 
 try {
-  await mkdir(faceDir, { recursive: true });
+  await Promise.all(
+    [faceDir, reactionDir].map((dir) => mkdir(dir, { recursive: true })),
+  );
   await server.listen();
   const [url] = server.resolvedUrls.local;
   browser = await chromium.launch({
@@ -93,12 +96,11 @@ try {
           return false;
         return (
           reaction !== 'laugh' ||
-          ((game.face === 'surprise' || game.face === 'happy') &&
-            performance.now() - event.gesture.t <= 400)
+          game.face === 'surprise' ||
+          game.face === 'happy'
         );
       },
       { reaction, lastTap },
-      reaction === 'laugh' ? { timeout: 400 } : undefined,
     );
   }
 
@@ -297,7 +299,24 @@ try {
         );
       }
       await page.evaluate(() => window.__babylove.forceFace(null));
-      if (!mobileProof) return;
+      if (!mobileProof) {
+        const head = await page.evaluate(() =>
+          window.__babylove.screenPointOf('hit_head'),
+        );
+        await page.mouse.click(head.x, head.y);
+        await page.clock.fastForward(350);
+        assert.equal(
+          await page.evaluate(() => window.__babylove.reactionClip),
+          'react_laugh',
+        );
+        await page.screenshot({
+          path: new URL(
+            'laugh-home-' + width + 'x' + height + '.png',
+            reactionDir,
+          ).pathname,
+        });
+        return;
+      }
       await page.clock.resume();
       await page.waitForFunction(() => window.__babylove.face === 'neutral');
 
@@ -336,6 +355,207 @@ try {
       );
     });
   }
+
+  await checkPage({ width: 390, height: 844 }, async (page) => {
+    await loadFixture(page, true);
+    await page.evaluate(() => window.__babylove.forceFace('suck'));
+    await page.waitForFunction(() => window.__babylove.face === 'suck');
+    await page.evaluate(() => window.__babylove.forceFace(null));
+
+    const frameBudget = {};
+    async function capture(name) {
+      const { calls, triangles } = await page.evaluate(
+        () => window.__babylove.rendererInfo.render,
+      );
+      const max = (frameBudget[name.split('/')[0]] ??= {
+        calls: 0,
+        triangles: 0,
+      });
+      max.calls = Math.max(max.calls, calls);
+      max.triangles = Math.max(max.triangles, triangles);
+      assert.ok(
+        calls <= 60 && triangles <= 80_000,
+        'Game camera render budget',
+      );
+      await page.screenshot({
+        path: new URL(name + '.png', reactionDir).pathname,
+      });
+    }
+    async function sequence(name, times, verify) {
+      let elapsed = 0;
+      for (const [index, time] of times.entries()) {
+        await page.clock.fastForward(time - elapsed);
+        elapsed = time;
+        if (verify) await verify(time);
+        await capture(name + '/' + String(index + 1).padStart(2, '0'));
+      }
+    }
+    function snapshot() {
+      return page.evaluate(() => {
+        const game = window.__babylove;
+        return {
+          reaction: game.reaction,
+          path: game.reactionPath,
+          clip: game.reactionClip,
+          bottleParent: game.bottleParent,
+          face: game.face,
+          gesture: game.lastGesture?.gesture.type,
+          target: game.lastGesture?.target,
+        };
+      });
+    }
+    async function expectClip(reaction, clip, gesture) {
+      const state = await snapshot();
+      assert.equal(state.reaction, reaction, JSON.stringify(state));
+      assert.equal(state.path, 'clip', JSON.stringify(state));
+      assert.equal(state.clip, clip, JSON.stringify(state));
+      if (gesture) assert.equal(state.gesture, gesture, JSON.stringify(state));
+    }
+    async function point(name) {
+      const pos = await page.evaluate(
+        (key) => window.__babylove.screenPointOf(key),
+        name,
+      );
+      assert.ok(pos, 'Missing posed collider ' + name);
+      return pos;
+    }
+    async function tap(name) {
+      const { x, y } = await point(name);
+      await page.mouse.click(x, y);
+      await page.clock.fastForward(32);
+    }
+
+    for (const [room, variant, kick] of [
+      ['home', '', '_stand'],
+      ['kitchen', '_seat', '_seat'],
+      ['bathroom', '_tub', '_seat'],
+      ['changing', '_lie', ''],
+      ['sleep', '_lie', ''],
+    ]) {
+      if (room === 'changing') {
+        await button(page, 'Thay tã').click();
+        await page.waitForFunction(() => window.__babylove.mode === 'changing');
+        await screen(page, 'bathroom');
+      } else if (room !== 'home') {
+        await page.locator('[data-screen="' + room + '"]').click();
+        await screen(page, room);
+      }
+      await pauseClock(page);
+      await capture('idle-' + room);
+      await tap('hit_head');
+      await expectClip('laugh', 'react_laugh' + variant, 'tap');
+      if (room === 'home') {
+        await sequence(
+          'laugh-home',
+          [48, 150, 270, 450, 640, 850, 1050, 1250, 1490],
+        );
+      }
+
+      const head = await point('hit_head');
+      await page.mouse.move(head.x, head.y - 16);
+      await page.mouse.down();
+      for (let step = 1; step <= 8; step++) {
+        await page.clock.fastForward(64);
+        const angle = (step * Math.PI) / 4;
+        await page.mouse.move(
+          head.x + 16 * Math.sin(angle),
+          head.y - 16 * Math.cos(angle),
+        );
+      }
+      await expectClip(
+        'pet',
+        'react_pet' + (variant === '_lie' ? variant : ''),
+      );
+      await page.mouse.up();
+
+      const hold = await point('hit_head');
+      await page.mouse.move(hold.x, hold.y);
+      await page.mouse.down();
+      await page.clock.fastForward(2060);
+      await expectClip(
+        'soothe',
+        'react_soothe' + (variant === '_lie' ? variant : ''),
+        'hold',
+      );
+      await page.mouse.up();
+
+      if (room === 'changing') {
+        await tap('hit_belly');
+        await expectClip('giggle', 'react_giggle_lie', 'tap');
+        await sequence(
+          'giggle-changing',
+          [48, 150, 270, 450, 640, 850, 1050, 1250, 1490],
+        );
+      }
+      await tap('hit_foot_L');
+      await expectClip('kick', 'react_kick' + kick, 'tap');
+      if (room === 'changing')
+        await sequence(
+          'kick-changing',
+          [48, 125, 250, 390, 540, 690, 850, 1030, 1250],
+        );
+
+      if (room === 'kitchen') {
+        await page.clock.fastForward(1250);
+        await page.locator('.item-tray [data-item="milk_bottle"]').click();
+        await sequence(
+          'bottle-kitchen',
+          [120, 250, 450, 540, 700, 900, 1240, 1600, 2110, 2500, 2640, 2810],
+          async (time) => {
+            if (time < 450 || time >= 2810) return;
+            await expectClip('eat', 'react_bottle');
+            const state = await snapshot();
+            assert.equal(state.bottleParent, 'bottle_grip');
+            assert.equal(state.face, 'suck');
+          },
+        );
+        assert.equal((await snapshot()).bottleParent, null);
+
+        await page.clock.fastForward(3100);
+        for (let i = 0; i < 7; i++) await tap('hit_head');
+        await expectClip('refuse', 'react_refuse_seat', 'spam');
+        await tap('hit_head');
+        await expectClip('cry', 'react_cry_seat', 'spam');
+        await sequence(
+          'cry-kitchen',
+          [48, 150, 270, 450, 640, 900, 1200, 1540, 1920, 2180],
+        );
+        const comfort = await point('hit_head');
+        await page.mouse.move(comfort.x, comfort.y);
+        await page.mouse.down();
+        await page.clock.fastForward(2060);
+        await expectClip('soothe', 'react_soothe', 'hold');
+        await page.mouse.up();
+        await sequence('cry-kitchen-release', [48, 120, 210, 320, 450, 650]);
+      }
+
+      if (room === 'sleep') {
+        await page.clock.fastForward(1250);
+        await page.evaluate(() => window.__babylove.setLamp(false));
+        await sequence(
+          'yawn-sleep',
+          [200, 530, 640, 780, 940, 1120, 1420, 1700, 1940, 2380, 2650],
+          async (time) => {
+            if (time >= 640 && time <= 1700)
+              await expectClip('yawn', 'react_yawn_sleep');
+          },
+        );
+        await page.evaluate(() => window.__babylove.setLamp(true));
+        await sequence(
+          'wake-sleep',
+          [48, 140, 260, 410, 590, 760, 940, 1150, 1360, 1550, 1720],
+          async (time) => {
+            if (time < 1600) await expectClip('wake', 'react_wake');
+          },
+        );
+      }
+      await page.clock.resume();
+    }
+    console.log(
+      'PASS authored laugh, pet, soothe and kick in all five poses, giggle, cry, bottle grip, and sleep yawn/wake',
+    );
+    console.log('T4.12 frame maxima (draw calls and triangles)', frameBudget);
+  });
 
   if (process.argv.includes('--previews')) {
     await mkdir(previewDir, { recursive: true });

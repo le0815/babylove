@@ -19,6 +19,7 @@ export const screens = {
     camera: 'cam_stand',
     anchor: 'anchor_stand',
     clip: 'stand_idle',
+    reactionPose: 'stand',
     stat: 'mood',
     label: 'home',
   },
@@ -26,6 +27,7 @@ export const screens = {
     ...base,
     room: 'room_kitchen',
     clip: 'highchair_idle',
+    reactionPose: 'seat',
     stat: 'fullness',
     label: 'food',
   },
@@ -33,6 +35,7 @@ export const screens = {
     ...base,
     room: 'room_bathroom',
     clip: 'tub_idle',
+    reactionPose: 'tub',
     stat: 'hygiene',
     label: 'hygiene',
   },
@@ -41,6 +44,7 @@ export const screens = {
     room: 'room_sleep',
     anchor: 'anchor_bed',
     clip: 'lie_idle',
+    reactionPose: 'sleep',
     asleepClip: 'sleep_idle',
     lighting: 'night',
     stat: 'energy',
@@ -52,6 +56,7 @@ export const changingView = {
   camera: 'cam_changing',
   anchor: 'anchor_changing',
   clip: 'lie_idle',
+  reactionPose: 'lie',
 } as const;
 const rig = CHARACTER.tripo;
 export const screenConfig = {
