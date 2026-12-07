@@ -49,6 +49,48 @@
       "preload": false
     },
     {
+      "key": "boy_v1_face_happy",
+      "file": "/assets/3d/boy_v1_face_happy.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "boy_v1_face_cry",
+      "file": "/assets/3d/boy_v1_face_cry.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "boy_v1_face_pout",
+      "file": "/assets/3d/boy_v1_face_pout.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "boy_v1_face_sleepy",
+      "file": "/assets/3d/boy_v1_face_sleepy.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "boy_v1_face_yawn",
+      "file": "/assets/3d/boy_v1_face_yawn.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "boy_v1_face_suck",
+      "file": "/assets/3d/boy_v1_face_suck.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "boy_v1_face_surprise",
+      "file": "/assets/3d/boy_v1_face_surprise.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
       "key": "items_newborn",
       "file": "/assets/3d/items_newborn.glb",
       "type": "glb",
