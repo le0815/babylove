@@ -48,7 +48,7 @@ P = PT.P
 V = PT.V
 FING = ("Thumb", "Index", "Mid", "Ring", "Pinky")
 BASE_FING = {"stand_idle": TP.ST["fingers"], "highchair_idle": TP.HC["fingers"], "tub_idle": TP.TB["fingers"],
-             "lie_idle": TP.LI["fingers"], "sleep_idle": TP.SL["fingers"]}
+             "lie_idle": TP.LI["fingers"], "sleep_idle": TP.SL["fingers"], "bassinet_idle": TP.BI["fingers"]}
 
 
 # ------------------------------------------------------------------ curves
@@ -293,7 +293,8 @@ def base_call(base, arm, fb, cache):
 
 
 GUARD_DEEP = {"stand_idle": -0.008}  # the standing forearm rests against the round flank (base: -5 mm)
-GUARD_PLANE = {"highchair_idle": lambda: TP.REF["tray_z"], "lie_idle": lambda: 0.0, "sleep_idle": lambda: 0.0}
+GUARD_PLANE = {"highchair_idle": lambda: TP.REF["tray_z"], "lie_idle": lambda: 0.0, "sleep_idle": lambda: 0.0,
+               "bassinet_idle": lambda: 0.0}
 
 
 def make_frame(spec):
@@ -431,6 +432,20 @@ def make_frame(spec):
             PT.upd()
             tg = sum(((pb[x + "_Hand"].head + pb[x + "_Mid3"].tail) / 2 for x in side), Vector()) / len(side)
             head_look(arm, tg, c("look"))
+        # A4.G3: free (not anchored) hands kept a skin gap off the given groups (spec["clear_free"], e.g. the
+        # head: a hand lifted off the chest of the lying baby meets the overhanging jaw); the wrist moves out
+        # along the surface normal (IK), the hand keeps its pose on the forearm
+        if spec.get("clear_free") and "ctx" in cache:
+            gap = spec.get("gap", 1.5) / 1000.0
+            for s in "LR":
+                if c(s + "tw") > 1e-6:
+                    continue
+                for it in range(6):
+                    sd, nrm = cache["ctx"].clearance(s, spec["clear_free"])
+                    if sd >= gap:
+                        break
+                    TP.ik_arm(arm, s, pb[s + "_Hand"].head + nrm * (gap - sd + 0.0007))
+                cache.setdefault("clear_mm", {})[s] = min(cache.get("clear_mm", {}).get(s, 99.0), round(sd * 1000, 2))
         if "G" in cache:
             TP.place(arm, cache["G"])
     return fn
@@ -715,6 +730,49 @@ GEST["lie_idle_b"].update(Lsw=wob((12, 2.5, 0.0), (4, 6, 0.3)), Rsw=wob((11, 2, 
                           Lab=bias(3, wob((6, 2, 0.1))), Rab=bias(3, wob((-5, 2.5, 0.4))),
                           Lroll=osc(12, 2.5, 0.1), Rroll=osc(11, 2, 0.5))
 GEST["sleep_idle_b"]["shots"] = (0.2, 0.34, 0.5, 0.72, 0.85)
+
+
+# ---- A4.G3: awake in the bassinet (base bassinet_idle: hands up on the chest, see tripo_poses.BI)
+def bfid(s, k, base="bassinet_idle"):
+    """The base clip's own finger fidget (tripo_poses.fingers_lr) at the variant's time t (the base runs
+    k cycles), so set_fingers (absolute curls) keeps it and the variant meets the base at its ends."""
+    C = TP.LIE_CFG[base]
+    ph = 0.0 if s == "L" else 0.4
+    return lambda t: C.get("fidget", 0.04) * math.sin(2 * math.pi * (2 * k * t + ph))
+
+
+# sleep_idle_b / _c: the base finger fidget kept (set_fingers writes absolute curls; 0.9 deg seam at the ends before)
+for _n in ("sleep_idle_b", "sleep_idle_c"):
+    for _s in "LR":
+        _k = GEST[_n].get(_s + "c")
+        GEST[_n][_s + "c"] = (bfid(_s, 1, "sleep_idle"),) + ((_k,) if _k is not None else ())
+
+
+GEST["bassinet_idle_b"] = dict(  # lifts the left hand up in front of the face and watches it open / close (the arms
+    base="bassinet_idle", N=150,  # are too short to reach the mouth), the right hand pats the chest, feet wiggle
+    Lsw=kseq((0.1, 0), (0.3, 24), (0.45, 21), (0.6, 26), (0.74, 22), (0.9, 0)),
+    Lel=kseq((0.1, 0), (0.3, 16), (0.5, 22), (0.74, 14), (0.9, 0)), Lab=kseq((0.1, 0), (0.3, 6), (0.74, 6), (0.9, 0)),
+    Lroll=kseq((0.12, 0), (0.32, 30), (0.5, 20), (0.7, 34), (0.9, 0)), Lflex=kseq((0.12, 0), (0.32, -10), (0.55, 5), (0.75, -8), (0.9, 0)),
+    Lc=(bfid("L", 1), kseq((0.28, 0), (0.34, -0.2), (0.42, 0.5), (0.5, -0.15), (0.58, 0.55), (0.66, -0.2), (0.74, 0.4), (0.84, 0))),
+    look=kseq((0.12, 0), (0.32, 0.4), (0.74, 0.4), (0.9, 0)), look_side="L",
+    Rc=(bfid("R", 1), osc(0.2, 2.5, 0.2)), Rflex=kseq((0.4, 0), (0.46, -14), (0.52, 0), (0.58, -12), (0.64, 0)),
+    Lhip=osc(4, 1.5, 0.0), Rhip=osc(-5, 2, 0.2), Lfoot=osc(6, 3, 0.1), Rfoot=osc(-6, 2.5, 0.3), flutter=0.05,
+    clear_free=("head",), gap=2.0, shots=(0.2, 0.34, 0.5, 0.66, 0.8),
+)
+_bkL, _bkR = _kick(3, 0.05), _kick(3, 0.5)
+GEST["bassinet_idle_c"] = dict(  # happy wiggle: hands lift off the chest toward the mobile, open / close, legs kick in turn
+    base="bassinet_idle", N=150,
+    Lsw=kseq((0.1, 0), (0.28, 16), (0.45, 12), (0.6, 18), (0.75, 14), (0.9, 0)),
+    Rsw=kseq((0.14, 0), (0.32, 14), (0.5, 18), (0.66, 12), (0.8, 15), (0.92, 0)),
+    Lel=kseq((0.1, 0), (0.3, 10), (0.6, 6), (0.9, 0)), Rel=kseq((0.14, 0), (0.34, 8), (0.66, 12), (0.92, 0)),
+    Lroll=osc(10, 2, 0.1), Rroll=osc(-9, 2, 0.4), Lflex=osc(-12, 2.5, 0.0), Rflex=osc(-12, 2, 0.3),
+    Lc=(bfid("L", 1), kseq((0.22, 0), (0.3, -0.2), (0.38, 0.45), (0.46, -0.15), (0.54, 0.5), (0.62, -0.2), (0.7, 0.4), (0.8, 0))),
+    Rc=(bfid("R", 1), kseq((0.26, 0), (0.34, 0.4), (0.42, -0.2), (0.5, 0.5), (0.58, -0.15), (0.66, 0.45), (0.82, 0))),
+    Lhip=lambda t: -6 * _bkL(t), Rhip=lambda t: -6 * _bkR(t), Lknee=lambda t: -18 * _bkL(t), Rknee=lambda t: -16 * _bkR(t),
+    Lfoot=lambda t: 9 * _bkL(t), Rfoot=lambda t: 9 * _bkR(t),
+    hp=kseq((0.15, 0), (0.35, 5), (0.7, 5), (0.9, 0)), hy=osc(6, 1.5, 0.1), flutter=0.07,
+    clear_free=("head",), gap=2.0, shots=(0.2, 0.32, 0.46, 0.6, 0.76),
+)
 GEST["sleep_idle_c"]["shots"] = (0.18, 0.3, 0.5, 0.74, 0.86)
 ORDER = list(GEST)
 

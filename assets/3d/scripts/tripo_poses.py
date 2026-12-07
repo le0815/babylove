@@ -12,6 +12,8 @@ grasp, idle_bounce), the hand grip empties, the mesh and the 51 bones are kept a
   lie_idle        120 f (4 s)  lying on the back, arms and legs softly bent (frog legs), 3 belly
                                breaths (bassinet and changing table)
   sleep_idle      120 f (4 s)  like lie_idle, looser, head turned to one side, 2 slow breaths
+  bassinet_idle   150 f (5 s)  A4.G3: awake in the bassinet, hands resting on the belly (sleep-like arms),
+                               frog legs, glances, finger fidgets, foot kicks (BI below)
 
 Origin conventions (Blender Z-up, face -Y; glTF: up +Y, face +Z), constant within each clip:
   stand_idle           armature origin on the floor between the feet (soles at z = 0)
@@ -597,7 +599,43 @@ def stamp_of(cache, f, tag):
 
 
 def ride(arm, s, A, cache, f, tag, off=(0.0, 0.0, 0.0)):
+    if A.get("stick") and s in cache.get("stick", {}):
+        return ride_stick(arm, s, A, cache, f, off)
     return solve_arm(arm, s, A, cache, stamp=stamp_of(cache, f, tag), T_off=off)
+
+
+# A4.G3: hands resting on the body ("stick" arms). The surface solve of solve_arm, run on every frame, lands
+# a few mm apart from one frame to the next (its nudge loop stops anywhere inside the band as the breathing
+# chest moves), so a resting hand trembled (up to 8 mm / frame in sleep_idle). A stick arm is solved once on
+# the clip's neutral pose (setup_clip); the wrist is kept in the Spine02 frame (it rides on the breaths) and
+# each frame only runs the two-bone IK to it (+ the slide offset), the hand orientation and the guard.
+def stick_setup(ctx, name, cache):
+    C = LIE_CFG[name]
+    A = C["arm"]
+    arm = ctx.arm
+    cache["stick"], cache["stick_off"] = {}, {}
+    for s in "LR":
+        off = tuple(C["offR"]) if s == "R" else (0.0, 0.0, 0.0)
+        solve_arm(arm, s, A, cache, stamp=("stick", id(cache), s), T_off=off)
+        sp = arm.pose.bones["Spine02"].matrix
+        cache["stick"][s] = sp.inverted() @ arm.pose.bones[s + "_Hand"].head
+        cache["stick_off"][s] = Vector(off)
+
+
+def ride_stick(arm, s, A, cache, f, off):
+    G = cache.get("G") or Matrix.Identity(4)
+    Ri = G.to_3x3().inverted()
+    sp = arm.pose.bones["Spine02"].matrix
+    T = sp @ cache["stick"][s] + Ri @ mirror(Vector(off) - cache["stick_off"][s], s)
+    d = Ri @ mirror(A["d"], s) if A.get("d") else None
+    n = Ri @ mirror(A["n"], s) if A.get("n") else None
+    pole = Ri @ mirror(A["pole"], s) if A.get("pole") else None
+    short = ik_arm(arm, s, T, pole)
+    orient_hand(arm, s, d, n, A.get("split", 0.5), A.get("wmax", 45.0), A.get("roll", 1.0))
+    mv = guard_arm(arm, s, cache, stamp=stamp_of(cache, f, "stick"))
+    info = {"short_mm": round(short, 1), "guard_mm": mv}
+    cache.setdefault("solve", {})[s] = info
+    return info
 
 
 def done(arm, cache):
@@ -715,10 +753,26 @@ SL = dict(LI, hip=40.0, abduct=16.0, ext=10.0, knee=50.0, foot=10.0, fingers=0.3
           belly=3.4, clav=0.4, breaths=3, retract=0.0, kick=1.2, kick_lag=0.1,
           arm=dict(pre=dict(upper=(0.433, 0.660, 0.065), fore=(0.290, -1.031, -0.506), hand=(0.169, -0.785, -0.422)),
                    T=(0.046, 0.003, 0.142), d=(-0.5, -0.8, -0.2), n=(0, 0, -1), surf="trunk", pole=(0.308, 0.373, 0.342),
-                   split=0.62, roll=0.31, wmax=18.6, band=(0.0002, 0.0025)),
+                   split=0.62, roll=0.31, wmax=18.6, band=(0.0002, 0.0025), stick=True),
           offR=(0.0, -0.012, 0.0),
           yaw=K((0.3, 0), (0.5, 1.5), (0.7, 0)), nod=K((0.2, 0), (0.5, 1.0), (0.8, 0)),
           slide=dict(Ly=K((0.5, 0), (0.6, 0.002), (0.7, 0)), Ry=K((0.2, 0), (0.3, 0.002), (0.4, 0))))
+
+
+# A4.G3: awake in the bassinet (lamp on): not the changing-table splay of lie_idle but the sleep pose's
+# arms (both hands up on the chest under the chin, higher than asleep), softly frog-bent legs,
+# head straight up and glancing around, quicker breaths, finger fidgets, the hands slide a little
+# on the chest, small foot kicks. Frame 0 sits close to sleep_idle frame 0 (fall_asleep / wake_up
+# bridge the two with full-body takes, tripo_sleep.py).
+BI = dict(SL, hip=45.0, abduct=14.0, ext=9.0, knee=56.0, foot=6.0, fingers=0.4, fidget=0.1, head_turn=0.0, head_tilt=0.0,
+          head_flex=5.0, belly=3.0, clav=0.5, breaths=4, retract=0.0, kick=3.5, kick_lag=0.12,
+          arm=dict(pre=dict(upper=(0.2, 0.9, -0.3), fore=(0.7, -0.4, 0.5), hand=(0.5, -0.6, 0.6)),
+                   T=(0.052, 0.03, 0.14), d=(-0.8, 0.2, -0.3), n=(0, 0, -1), surf="trunk", pole=(1.0, -0.2, -0.6),
+                   split=0.6, roll=0.4, wmax=30.0, band=(0.0002, 0.0025), stick=True),
+          offR=(0.0, -0.01, 0.0),
+          yaw=K((0.08, 0), (0.2, 12), (0.34, 11), (0.46, 0), (0.6, -9), (0.74, -10), (0.86, 0)),
+          nod=K((0.15, 0), (0.3, 3), (0.55, 1.5), (0.75, 0)),
+          slide=dict(Ly=K((0.25, 0), (0.38, 0.006), (0.5, 0)), Ry=K((0.58, 0), (0.7, -0.006), (0.84, 0))))
 
 
 def lie_neutral(arm, C):
@@ -751,7 +805,7 @@ def lie_frame_cfg(tag, C):
         N = N or C["N"]
         t = f / N
         lie_neutral(arm, C)
-        fingers_lr(arm, C["fingers"], t, 0.1 if tag == "li" else 0.04, 2, 0.4)
+        fingers_lr(arm, C["fingers"], t, C.get("fidget", 0.1 if tag == "li" else 0.04), 2, 0.4)
         br = 0.5 - 0.5 * math.cos(TAU * C["breaths"] * t)
         belly_breath(arm, br * C["belly"], C["clav"] * br)
         for s in "LR":  # small kicks, the right leg kick_lag of the cycle behind
@@ -855,15 +909,17 @@ def lie_G(ctx, X):
 
 
 # ------------------------------------------------------------------ clips
-LIE_CFG = {"lie_idle": LI, "sleep_idle": SL}
+LIE_CFG = {"lie_idle": LI, "sleep_idle": SL, "bassinet_idle": BI}
+LIE_NAMES = tuple(LIE_CFG)
 CLIPS = {
     "stand_idle": (ST["N"], stand_frame, stand_neutral, None),
     "highchair_idle": (HC["N"], highchair_frame, highchair_neutral, "seat"),
     "tub_idle": (TB["N"], tub_frame, tub_neutral, "seat"),
     "lie_idle": (LI["N"], lie_frame_cfg("li", LI), lambda arm: lie_neutral(arm, LI), "lie"),
     "sleep_idle": (SL["N"], lie_frame_cfg("sl", SL), lambda arm: lie_neutral(arm, SL), "lie"),
+    "bassinet_idle": (BI["N"], lie_frame_cfg("bi", BI), lambda arm: lie_neutral(arm, BI), "lie"),
 }
-EXTREME = {"stand_idle": 40, "highchair_idle": 40, "tub_idle": 30, "lie_idle": 40, "sleep_idle": 40}
+EXTREME = {"stand_idle": 40, "highchair_idle": 40, "tub_idle": 30, "lie_idle": 40, "sleep_idle": 40, "bassinet_idle": 40}
 OLD = ("wave_arms", "grasp", "idle_bounce")
 SYM_PAIRS = ["Clavicle", "Upperarm", "Forearm", "Hand", "Thigh", "Calf", "Foot", "ToeBase"]
 FINGER_PAIRS = ["Mid3", "Thumb3", "Index3", "Pinky3"]
@@ -907,6 +963,8 @@ def setup_clip(ctx, name, cache):
             cache["G"] = seat_G(ctx, X)
         else:
             cache["G"], cache["tilt"] = lie_G(ctx, X)
+            if LIE_CFG.get(name, {}).get("arm", {}).get("stick"):
+                stick_setup(ctx, name, cache)
 
     return N, fn
 
@@ -1007,7 +1065,7 @@ def arm_metrics(ctx, base, X):
     out = {"elbowL_deg": round(elbow_deg(arm, "L"), 1), "elbowR_deg": round(elbow_deg(arm, "R"), 1)}
     B = body_of(ctx)
     tree = None
-    if base in ("stand_idle", "lie_idle", "sleep_idle"):
+    if base in ("stand_idle",) + LIE_NAMES:
         tree = BVHTree.FromPolygons([tuple(p) for p in X[B.trunk.idx]], B.ttris)
     for s in "LR":
         sub, nh = B.limb[s]
@@ -1018,7 +1076,7 @@ def arm_metrics(ctx, base, X):
             out["fore%s_tray_mm" % s] = round(float(Fo[:, 2].min() - REF["tray_z"]) * 1000, 2)
         elif base == "tub_idle":
             out["hand%s_water_mm" % s] = round(float(H[:, 2].min() - REF["water_z"]) * 1000, 2)
-        elif base in ("lie_idle", "sleep_idle"):
+        elif base in LIE_NAMES:
             up = X[ctx.dom == s + "_Upperarm"]
             out["hand%s_mattress_mm" % s] = round(float(H[:, 2].min()) * 1000, 2)
             out["fore%s_mattress_mm" % s] = round(float(Fo[:, 2].min()) * 1000, 2)
