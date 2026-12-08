@@ -33,7 +33,9 @@ Run (Blender 5.3 flatpak, absolute paths, ALWAYS through the shared lock):
       -P <repo>/assets/3d/scripts/meshy_retarget.py -- --in <boy-v1-tex.glb> --meshy <raw dir> \
       [--clips <spec>] [--out <glb>] [--sheet <dir>] [--step 6] [--chain a,b,c] [--closeup] [--ref]
 
-  --clips   comma list of  name=raw.glb[:pose[:loop | :start>end]]
+  --clips   comma list of  name=raw.glb[:pose[:loop | :start>end][:opt=v...]]
+            options (A4.G4-C): trim=N drops the first N output frames, neck=F keeps share F of the Head
+            rotation (damps big head swings), blend=N frames for the start / end blend of a transition
             raw.glb relative to --meshy (or absolute); pose lie | stand | seat | tub (default lie);
             "loop" makes a seamless loop; "start>end" names clips of the same list whose first
             pose this clip starts from / ends on (either side may be empty, e.g. ":>stand_idle_m").
@@ -87,6 +89,7 @@ DEFAULT_CLIPS = ("meshy_bassinet_idle=anim_bassinet_idle.glb:lie:loop,"
                  "meshy_wake_up=anim_wake_up.glb:lie:meshy_sleep_idle>meshy_bassinet_idle")
 POSES = ("lie", "stand", "seat", "tub")
 FINGER_SRC = {"lie": "sleep_idle", "stand": "stand_idle", "seat": "highchair_idle", "tub": "tub_idle"}
+BASE = FINGER_SRC  # contact metrics of each pose (tripo_poses.contact names)
 
 
 def parse_clips(spec, mdir):
@@ -100,11 +103,18 @@ def parse_clips(spec, mdir):
                  pose=parts[1] if len(parts) > 1 and parts[1] else "lie", loop=False, start=None, end=None)
         if c["pose"] not in POSES:
             raise SystemExit("pose of %s must be one of %s" % (name, POSES))
-        if len(parts) > 2:
-            if parts[2] == "loop":
+        c.update(trim=0, neck=None, blend=None)
+        for tok in parts[2:]:
+            if tok == "loop":
                 c["loop"] = True
-            elif ">" in parts[2]:
-                c["start"], c["end"] = [x or None for x in parts[2].split(">")]
+            elif tok.startswith("trim="):
+                c["trim"] = int(tok[5:])
+            elif tok.startswith("neck="):
+                c["neck"] = float(tok[5:])
+            elif tok.startswith("blend="):
+                c["blend"] = int(tok[6:])
+            elif ">" in tok:
+                c["start"], c["end"] = [x or None for x in tok.split(">")]
         out[name.strip()] = c
     for n, c in out.items():
         for k in ("start", "end"):
@@ -207,7 +217,7 @@ def mesh_map(ma, new, ctx):
     return k, Vector(off.tolist())
 
 
-def retarget(tr, ma, act, fingers, kmap):
+def retarget(tr, ma, act, fingers, kmap, damp=None):
     """Per output frame (30 fps): the Tripo local pose {bone: (quat, loc)} before placement, the
     wrist targets (Meshy wrist relative to the Meshy chest, carried onto the Tripo rest mesh) and
     the FK hand rotations (armature space)."""
@@ -251,8 +261,9 @@ def retarget(tr, ma, act, fingers, kmap):
                 cur = (D @ tr.rest[n].inverted()) @ (tr.rest_head[TAIM[n]] - tr.rest_head[n])
                 if want.length > 1e-6 and cur.length > 1e-6:
                     D = cur.normalized().rotation_difference(want.normalized()) @ D
-            if n in DAMP:
-                D = base.slerp(D if base.dot(D) >= 0 else -D, DAMP[n])
+            dmp = damp or DAMP
+            if n in dmp:
+                D = base.slerp(D if base.dot(D) >= 0 else -D, dmp[n])
             q = base.inverted() @ D
             if n in TWIST:  # swing-twist split about the local Y (bone) axis, twist scaled down
                 tw = Quaternion((q.w, 0.0, q.y, 0.0))
@@ -369,7 +380,7 @@ SWING_MAX = 50.0  # deg, most the shoulder swing may add to the retargeted arm
 ROLL_MAX = 40.0  # deg, most the elbow may be turned out about the shoulder->wrist line
 
 
-def settle_arms(ctx, poses, wrap, mattress=True):
+def settle_arms(ctx, poses, wrap, mattress=True, tray=False):
     """Per frame and arm: the arm swings rigidly at the shoulder (Upperarm rotated about the axis
     shoulder->hand x trunk normal; elbow, forearm twist and wrist untouched, so the arm skin does
     not stretch) until hand + forearm are outside the trunk, and a hand that comes near the trunk
@@ -405,6 +416,10 @@ def settle_arms(ctx, poses, wrap, mattress=True):
                 hsd, hn = hand_sd(tree, X[:nh])
                 sd, n = (hsd, hn) if hsd <= fsd else (fsd, fn)
                 zmin = float(X[:, 2].min()) if mattress else 9.0
+                if tray:  # high chair: hand / forearm skin over the tray (not the belly cut-out) stays above its top
+                    ov = (np.abs(X[:, 0]) >= TP.REF["tray_hole_x"]) | (X[:, 1] <= TP.REF["tray_edge_y"])
+                    if ov.any():
+                        zmin = min(zmin, float(X[ov, 2].min() - TP.REF["tray_z"]))
                 if zmin < lo and zmin < sd:  # under the mattress
                     sd, n = zmin, Vector((0, 0, 1))
                 if sd < lo:
@@ -591,7 +606,7 @@ def measure(ctx, name, poses, loop):
             r["where"] = where
         if f % 3 == 0:
             r["ov"] = {"%s/%s" % k: len(v) for k, v in ctx.overlaps(X).items() if v}
-        r.update(TP.contact(ctx, "sleep_idle", X))
+        r.update(TP.contact(ctx, BASE.get(getattr(ctx, "pose_base", "lie"), "sleep_idle"), X))
         rows.append(r)
         hands.append([np.array(arm.pose.bones[s + "_Hand"].head) for s in "LR"])
     H = np.array(hands)
@@ -613,7 +628,7 @@ def measure(ctx, name, poses, loop):
     for k in rows[0]:
         if k.endswith("_mm"):
             vals = [r[k] for r in rows if r.get(k) is not None]
-            rep[k] = [min(vals), max(vals)]
+            rep[k] = [min(vals), max(vals)] if vals else None
     return rep
 
 
@@ -680,6 +695,8 @@ def main():
     src, mdir, dst, sheet_dir = opt("--in"), opt("--meshy"), opt("--out"), opt("--sheet")
     step = int(opt("--step", "6"))
     clips = parse_clips(opt("--clips", DEFAULT_CLIPS), mdir)
+    if any(c["pose"] in ("seat", "tub") for c in clips.values()):  # tray top / water from the room GLBs
+        TP.apply_refs(TP.room_refs(opt("--rooms", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build"))))
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.fps = FPS
@@ -722,7 +739,9 @@ def main():
     for name, c in clips.items():
         ma, act, new = load_meshy(c["src"])
         kmap = mesh_map(ma, new, ctx)
-        frames = retarget(tr, ma, act, fingers[c["pose"]], kmap)
+        damp = dict(DAMP, Head=c["neck"]) if c["neck"] is not None else None
+        frames = retarget(tr, ma, act, fingers[c["pose"]], kmap, damp)
+        frames = frames[c["trim"]:]
         for o in new:
             bpy.data.objects.remove(o, do_unlink=True)
         bpy.data.actions.remove(act)
@@ -740,6 +759,7 @@ def main():
     for name in order:
         c = clips[name]
         check("retarget", raw[name])
+        ctx.pose_base = c["pose"]
         if c["pose"] == "lie":
             placed, tilt = place_all(ctx, raw[name], wrap=False)
             check("place", placed)
@@ -748,7 +768,7 @@ def main():
         else:
             placed, tilt = place_upright(ctx, raw[name], c["pose"], wrap=False)
             legfix = None
-        guarded, ainfo = settle_arms(ctx, placed, wrap=False, mattress=c["pose"] == "lie") if "--nosettle" not in a else (placed, {})
+        guarded, ainfo = settle_arms(ctx, placed, wrap=False, mattress=c["pose"] == "lie", tray=c["pose"] == "seat") if "--nosettle" not in a else (placed, {})
         check("arms", guarded)
         guarded = recontact(ctx, guarded, wrap=False) if c["pose"] == "lie" else place_upright(ctx, guarded, c["pose"], False)[0]
         check("contact", guarded)
@@ -757,7 +777,7 @@ def main():
         else:
             st = final[c["start"]][0] if c["start"] else None
             en = final[c["end"]][0] if c["end"] else None
-            poses = make_transition(guarded, st, en, *EDGE_BLEND)
+            poses = make_transition(guarded, st, en, *((c["blend"], c["blend"]) if c["blend"] else EDGE_BLEND))
         final[name] = poses
         r = measure(ctx, name, poses, c["loop"])
         r.update({"placement": tilt, "arms": ainfo, "leg_lift_deg": legfix})

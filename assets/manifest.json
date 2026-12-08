@@ -27,6 +27,12 @@
       "preload": false
     },
     {
+      "key": "char_baby_boy_newborn_tripo_v1_meshy_all",
+      "file": "/assets/3d/char_baby_boy_newborn_tripo_v1_meshy_all.glb",
+      "type": "glb",
+      "preload": false
+    },
+    {
       "key": "room_kitchen",
       "file": "/assets/3d/room_kitchen.glb",
       "type": "glb",
