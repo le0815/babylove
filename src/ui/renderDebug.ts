@@ -2,6 +2,7 @@ import type { WebGLRenderer } from 'three';
 import { t } from '../i18n/vi';
 import { RENDER } from '../config/render';
 import type { Reaction } from '../core/animState';
+import type { ClipSet } from '../config/clipSets';
 import { averageFps } from '../core/display';
 
 import type { RoutedGesture } from '../game/InputRouter';
@@ -12,6 +13,7 @@ export function createRenderDebug(
   getLastGesture: () => RoutedGesture | null,
   getReaction: () => Reaction | null,
   getLampOn: () => boolean,
+  getClipSet: () => ClipSet,
   getBones: () => number,
   getBabyTriangles: () => number,
   getBath: () => { coverage: number; foam: number } | undefined,
@@ -41,7 +43,7 @@ export function createRenderDebug(
         ? `\n${labels.gesture} ${last.gesture.type}  ${labels.target} ${last.target ?? labels.noTarget}`
         : '';
     }
-    const state = `\n${labels.reaction} ${getReaction() ?? labels.noTarget}  ${labels.lamp} ${getLampOn() ? labels.lampOn : labels.lampOff}`;
+    const state = `\n${labels.reaction} ${getReaction() ?? labels.noTarget}  ${labels.lamp} ${getLampOn() ? labels.lampOn : labels.lampOff}\n${t('debugClipSet')} ${getClipSet()}`;
     if (stateLine.textContent !== state) stateLine.textContent = state;
     if (metrics.data && elapsedMs < refreshIntervalMs) return;
 

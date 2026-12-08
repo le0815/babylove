@@ -1,4 +1,4 @@
-import { newbornItems } from '../../src/config/assets';
+import { newbornItems, tripoAnimationContract } from '../../src/config/assets';
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { expect, test } from 'vitest';
@@ -14,7 +14,7 @@ test('ships the newborn items through the manifest', () => {
   );
 });
 
-test.each(glbs)('$key meets the GLB asset contract', async ({ file }) => {
+test.each(glbs)('$key meets the GLB asset contract', async ({ key, file }) => {
   const path = new URL(`../../public${file}`, import.meta.url);
   const bytes = await readFile(path).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') {
@@ -52,9 +52,18 @@ test.each(glbs)('$key meets the GLB asset contract', async ({ file }) => {
       }
     }
   }
-  const issues = checkAsset(
-    basename(file),
-    summarizeGlb(document, bytes.byteLength),
-  );
+  const summary = summarizeGlb(document, bytes.byteLength);
+  if (
+    key === tripoAnimationContract.sleepKey ||
+    key === tripoAnimationContract.allKey
+  ) {
+    // A skeleton-only export has no skin object to identify its joint nodes.
+    summary.bones = document
+      .getRoot()
+      .listNodes()
+      .map((node) => node.getName())
+      .filter((name) => name !== tripoAnimationContract.rigRoot);
+  }
+  const issues = checkAsset(basename(file), summary);
   expect(issues, issues.join('\n')).toEqual([]);
 });

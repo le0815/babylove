@@ -97,30 +97,44 @@ describe('face priority', () => {
 describe('sleep and wake faces', () => {
   const startedAt = 100;
 
-  it('shows the drowsy, yawn and settle beats before closing the eyes', () => {
-    const { drowsyMs, yawnMs, settleMs } = faceConfig.sleep;
-    const at = (elapsed: number) =>
-      sampleFaceTransition({ kind: 'sleep', startedAt }, startedAt + elapsed);
-    expect(at(0)).toBe('sleepy');
-    expect(at(drowsyMs - 1)).toBe('sleepy');
-    expect(at(drowsyMs)).toBe('yawn');
-    expect(at(drowsyMs + yawnMs - 1)).toBe('yawn');
-    expect(at(drowsyMs + yawnMs)).toBe('sleepy');
-    expect(at(drowsyMs + yawnMs + settleMs - 1)).toBe('sleepy');
-    expect(at(drowsyMs + yawnMs + settleMs)).toBeNull();
-  });
+  it.each([3200, 7433])(
+    'aligns yawn and eye closure with a %i ms fall clip',
+    (durationMs) => {
+      const { yawnStart, yawnEnd } = faceConfig.sleep;
+      const at = (elapsed: number) =>
+        sampleFaceTransition(
+          { kind: 'sleep', startedAt, durationMs },
+          startedAt + elapsed,
+        );
+      expect(at(0)).toBe('sleepy');
+      expect(at(Math.ceil(yawnStart * durationMs) - 1)).toBe('sleepy');
+      expect(at(Math.ceil(yawnStart * durationMs))).toBe('yawn');
+      expect(at(Math.ceil(yawnEnd * durationMs) - 1)).toBe('yawn');
+      expect(at(Math.ceil(yawnEnd * durationMs))).toBe('eyes_closed');
+      expect(at(durationMs - 1)).toBe('eyes_closed');
+      expect(at(durationMs)).toBeNull();
+    },
+  );
 
-  it('opens to sleepy eyes and blinks once before resuming normal faces', () => {
-    const { closedMs, drowsyMs } = faceConfig.wake;
-    const at = (elapsed: number) =>
-      sampleFaceTransition({ kind: 'wake', startedAt }, startedAt + elapsed);
-    expect(at(0)).toBe('eyes_closed');
-    expect(at(closedMs - 1)).toBe('eyes_closed');
-    expect(at(closedMs)).toBe('sleepy');
-    expect(at(closedMs + drowsyMs - 1)).toBe('sleepy');
-    expect(at(closedMs + drowsyMs)).toBe('eyes_closed');
-    expect(at(closedMs + drowsyMs + CHARACTER.blink.durationMs)).toBeNull();
-  });
+  it.each([2800, 7433])(
+    'opens, blinks and settles across a %i ms wake clip',
+    (durationMs) => {
+      const sleepyAt = Math.ceil(faceConfig.wake.sleepyStart * durationMs);
+      const blinkAt = Math.ceil(faceConfig.wake.blinkStart * durationMs);
+      const at = (elapsed: number) =>
+        sampleFaceTransition(
+          { kind: 'wake', startedAt, durationMs },
+          startedAt + elapsed,
+        );
+      expect(at(0)).toBe('eyes_closed');
+      expect(at(sleepyAt - 1)).toBe('eyes_closed');
+      expect(at(sleepyAt)).toBe('sleepy');
+      expect(at(blinkAt - 1)).toBe('sleepy');
+      expect(at(blinkAt)).toBe('eyes_closed');
+      expect(at(blinkAt + CHARACTER.blink.durationMs)).toBe('neutral');
+      expect(at(durationMs)).toBeNull();
+    },
+  );
 });
 
 describe('face blinking', () => {

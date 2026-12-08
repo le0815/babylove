@@ -9,6 +9,7 @@ import {
   type Object3D,
 } from 'three';
 import { CHARACTER } from '../../config/character';
+import { bassinetArmKeyRanges, clipFades } from '../../config/clipSets';
 import { reactionClips } from '../../config/reactionClips';
 
 export type TripoGesture = 'wave_arms' | 'grasp' | 'grasp_L' | 'grasp_R';
@@ -21,9 +22,37 @@ type Overlay = {
   startedAt: number;
   endsAt: number;
   loop?: boolean;
+  fullBody?: boolean;
 };
 const armTrack = /^[LR]_(Clavicle|Upperarm|Forearm|Hand)\.quaternion$/;
 const digitTrack = /^[LR]_(Thumb|Index|Mid|Ring|Pinky)[123]\.quaternion$/;
+
+export function prepareBassinetClip(source: AnimationClip) {
+  const range = bassinetArmKeyRanges[source.name];
+  if (!range) return source;
+  const clip = source.clone();
+  const [first, last] = range;
+  for (const track of clip.tracks) {
+    if (!/^L_(Upperarm|Forearm|Hand)\.quaternion$/.test(track.name)) continue;
+    const { times } = track;
+    const size = track.getValueSize();
+    const keep = (time: number) => {
+      const frame = Math.round(time * CHARACTER.tripo.fps);
+      return (
+        time === times[0] ||
+        time === times[times.length - 1] ||
+        frame < first ||
+        frame > last
+      );
+    };
+    // Let the quaternion interpolant bridge the baked flip between intact keys.
+    track.times = times.filter(keep);
+    track.values = track.values.filter((_, index) =>
+      keep(times[Math.floor(index / size)]),
+    );
+  }
+  return clip;
+}
 
 export class TripoClips {
   private readonly mixer: AnimationMixer;
@@ -31,6 +60,7 @@ export class TripoClips {
   private bottleBase?: AnimationAction;
   private base?: AnimationClip;
   private idleLocked = false;
+  private transitionStartedAt?: number;
   private blend?: {
     from: [AnimationAction, number][];
     elapsed: number;
@@ -44,11 +74,10 @@ export class TripoClips {
     spec: Overlay;
     action: AnimationAction;
     fadeMs: number;
-    weight: number;
   };
   private readonly outgoing = new Map<
     AnimationAction,
-    { until: number; duration: number; weight: number }
+    { until: number; duration: number; weight: number; spec: Overlay }
   >();
   private readonly replays = new Set<AnimationAction>();
   readonly hasIdle: boolean;
@@ -56,11 +85,15 @@ export class TripoClips {
     root: Object3D,
     private readonly clips: Map<string, AnimationClip>,
     private readonly rng = Math.random,
+    private readonly externalClip?: (name: string) => AnimationClip | undefined,
   ) {
     this.mixer = new AnimationMixer(root);
     this.mixer.addEventListener('loop', ({ action }) => {
       if (
         this.idleLocked ||
+        this.transitionStartedAt !== undefined ||
+        (this.active?.spec.fullBody &&
+          this.active.action.getEffectiveWeight() > 0) ||
         this.bottleBase?.isScheduled() ||
         action !== this.idle ||
         this.pool.length < 2
@@ -70,7 +103,7 @@ export class TripoClips {
       const name = nextIdleClip(this.pool, current, this.baseLoops, this.rng);
       this.baseLoops = name === this.pool[0] ? this.baseLoops + 1 : 0;
       if (name !== current)
-        this.transition(this.clips.get(name)!, idleBlend.fadeSeconds);
+        this.transition(this.findClip(name)!, idleBlend.fadeSeconds);
     });
     this.fingers = ['L', 'R'].map((s) =>
       root.getObjectByName('player_finger_' + s)!,
@@ -98,10 +131,10 @@ export class TripoClips {
     }
   }
   get idleClip() {
-    return this.idle?.isRunning() ? this.idle.getClip().name : null;
+    return this.idle?.isScheduled() ? this.idle.getClip().name : null;
   }
   get clipTime() {
-    return this.idle?.isRunning() ? this.idle.time : null;
+    return this.idle?.isScheduled() ? this.idle.time : null;
   }
   playIdle(name: string | null) {
     if (name === null) {
@@ -116,17 +149,18 @@ export class TripoClips {
       }
       return;
     }
-    const clip = this.clips.get(name);
+    const clip = this.findClip(name);
     if (!clip) return;
     this.idleLocked = true;
     this.replaceIdle(clip);
   }
-  setBase(clip: AnimationClip) {
+  setBase(clip: AnimationClip, pool?: readonly string[]) {
     this.stop();
-    this.selectPool(clip);
+    this.selectPool(clip, pool);
     this.startIdle(this.idleLocked && this.idle ? this.idle.getClip() : clip);
   }
   private replaceIdle(clip: AnimationClip) {
+    this.transitionStartedAt = undefined;
     for (const [action] of this.blend?.from ?? []) action.stop();
     this.blend = undefined;
     this.idle?.stop();
@@ -140,26 +174,47 @@ export class TripoClips {
       .play();
     this.mixer.update(0);
   }
-  blendBase(clip: AnimationClip, duration: number) {
-    this.selectPool(clip);
-    if (!this.idleLocked) this.transition(clip, duration);
+  playTransition(
+    clip: AnimationClip,
+    target: AnimationClip,
+    now: number,
+    pool?: readonly string[],
+  ) {
+    this.selectPool(target, pool);
+    if (this.idleLocked) return;
+    this.transition(clip, clipFades.bassinetSeconds);
+    const action = this.idle!;
+    action.setLoop(LoopOnce, 1);
+    action.paused = true;
+    action.time = 0;
+    this.transitionStartedAt = now;
+    if (this.active)
+      this.active.fadeMs = Math.min(
+        this.active.fadeMs,
+        clipFades.bassinetSeconds * 1000,
+      );
   }
-  private selectPool(clip: AnimationClip) {
+  private findClip(name: string) {
+    return this.clips.get(name) ?? this.externalClip?.(name);
+  }
+  private selectPool(clip: AnimationClip, pool = idlePools[clip.name] ?? []) {
     this.base = clip;
-    this.pool = (idlePools[clip.name] ?? []).filter((name) =>
-      this.clips.has(name),
-    );
+    this.pool = pool.filter((name) => this.findClip(name));
     this.baseLoops = 1;
   }
   private transition(clip: AnimationClip, duration: number) {
+    if (!this.idle || !this.idle.isScheduled()) {
+      this.startIdle(clip);
+      return;
+    }
     const to = this.mixer.clipAction(clip);
-    if (!this.idle || this.idle === to) return;
+    if (this.idle === to) return;
     const outgoing = new Set([
       ...(this.blend?.from.map(([action]) => action) ?? []),
       this.idle,
     ]);
     outgoing.delete(to);
-    if (!to.isRunning()) to.reset().setEffectiveWeight(0).play();
+    if (!to.isScheduled()) to.reset().setEffectiveWeight(0).play();
     this.blend = {
       from: Array.from(outgoing, (action) => [
         action,
@@ -171,6 +226,7 @@ export class TripoClips {
     this.idle = to;
   }
   stop() {
+    this.transitionStartedAt = undefined;
     this.blend = undefined;
     this.mixer.stopAllAction();
     this.active = undefined;
@@ -180,6 +236,18 @@ export class TripoClips {
     this.fingers.forEach((prop) => (prop.visible = false));
   }
   update(delta: number, now: number, overlay?: Overlay) {
+    if (this.transitionStartedAt !== undefined && this.idle) {
+      const elapsed = Math.max(0, (now - this.transitionStartedAt) / 1000);
+      const duration = this.idle.getClip().duration;
+      this.idle.time = Math.min(elapsed, duration);
+      if (elapsed >= duration) {
+        this.replaceIdle(this.base!);
+        // The terminal pose matches the next idle at frame zero.
+        delta = Math.min(delta, elapsed - duration);
+      } else {
+        overlay = undefined;
+      }
+    }
     if (this.blend && this.idle) {
       const blend = this.blend;
       blend.elapsed += delta;
@@ -199,20 +267,24 @@ export class TripoClips {
       overlay?.startedAt !== this.active?.spec.startedAt
     ) {
       if (this.active) {
-        const { action, fadeMs } = this.active;
+        const { action, fadeMs, spec } = this.active;
         this.outgoing.set(action, {
           until: now + fadeMs,
           duration: fadeMs,
           weight: action.getEffectiveWeight(),
+          spec,
         });
       }
       this.active = undefined;
       if (overlay) {
-        const { name, loop } = overlay;
-        let clip = this.overlays.get(name);
-        const source = name.startsWith('react_')
-          ? this.clips.get(name)
-          : undefined;
+        const { name, loop, fullBody } = overlay;
+        let clip = fullBody
+          ? this.externalClip?.(name)
+          : this.overlays.get(name);
+        const source =
+          !fullBody && name.startsWith('react_')
+            ? this.clips.get(name)
+            : undefined;
         if (!clip && source) {
           clip = source.clone();
           AnimationUtils.makeClipAdditive(
@@ -233,8 +305,11 @@ export class TripoClips {
           this.active = {
             spec: overlay,
             action,
-            fadeMs: loop ? reactionClips.fadeMs : CHARACTER.tripo.crossfadeMs,
-            weight: reactionClips.weight[name] ?? 1,
+            fadeMs: fullBody
+              ? clipFades.fullBodyReactionMs
+              : loop
+                ? reactionClips.fadeMs
+                : CHARACTER.tripo.crossfadeMs,
           };
         }
       }
@@ -250,10 +325,13 @@ export class TripoClips {
       }
     }
     if (overlay && this.active) {
-      const { name, startedAt, endsAt, loop } = overlay;
-      const { action, fadeMs, weight } = this.active;
+      const { name, startedAt, endsAt, loop, fullBody } = overlay;
+      const { action, fadeMs } = this.active;
       const elapsed = Math.max(0, now - startedAt);
       const duration = action.getClip().duration;
+      const end = fullBody
+        ? Math.min(endsAt, startedAt + duration * 1000)
+        : endsAt;
       const seconds = elapsed / 1000;
       action.paused = true;
       action.time = loop
@@ -265,8 +343,7 @@ export class TripoClips {
               : seconds,
           );
       action.setEffectiveWeight(
-        weight *
-          Math.max(0, Math.min(1, elapsed / fadeMs, (endsAt - now) / fadeMs)),
+        Math.max(0, Math.min(1, elapsed / fadeMs, (end - now) / fadeMs)),
       );
     }
     this.updateMixer(delta);
@@ -278,11 +355,14 @@ export class TripoClips {
   }
   private updateMixer(delta: number) {
     let bottleWeight = 0;
-    if (this.active?.spec.name === 'react_bottle')
-      bottleWeight = this.active.action.getEffectiveWeight();
-    for (const action of this.outgoing.keys())
-      if (action.getClip().name === 'react_bottle')
+    const fullBody: AnimationAction[] = [];
+    const collect = (action: AnimationAction, spec: Overlay) => {
+      if (spec.fullBody) fullBody.push(action);
+      else if (spec.name === 'react_bottle')
         bottleWeight += action.getEffectiveWeight();
+    };
+    if (this.active) collect(this.active.action, this.active.spec);
+    for (const [action, { spec }] of this.outgoing) collect(action, spec);
 
     // The palms and mouth meet at the authored highchair reference. Keep the
     // running idle underneath and blend out its motion while the bottle is held.
@@ -290,27 +370,39 @@ export class TripoClips {
       const base = this.clips.get('highchair_idle');
       if (base) this.bottleBase = this.mixer.clipAction(base.clone());
     }
-    if (!this.bottleBase || !this.idle || bottleWeight <= 0) {
+    if (this.bottleBase && bottleWeight > 0) {
+      this.bottleBase.paused = true;
+      this.bottleBase.setEffectiveWeight(Math.min(1, bottleWeight)).play();
+      fullBody.push(this.bottleBase);
+    } else {
       if (this.bottleBase?.isScheduled()) this.bottleBase.stop();
+    }
+    const weight = fullBody.reduce(
+      (total, action) => total + action.getEffectiveWeight(),
+      0,
+    );
+    if (!this.idle || weight === 0) {
       this.mixer.update(delta);
       return;
     }
-    bottleWeight = Math.min(1, bottleWeight);
-    this.bottleBase.paused = true;
-    this.bottleBase.setEffectiveWeight(bottleWeight).play();
-    const idleWeight = this.idle.getEffectiveWeight();
-    const remaining = 1 - bottleWeight;
-    this.idle.setEffectiveWeight(idleWeight * remaining);
-    for (const [action] of this.blend?.from ?? [])
-      action.setEffectiveWeight(action.getEffectiveWeight() * remaining);
+    const base = [
+      this.idle,
+      ...(this.blend?.from.map(([action]) => action) ?? []),
+    ];
+    const weights = base.map((action) => action.getEffectiveWeight());
+    base.forEach((action, i) =>
+      action.setEffectiveWeight(weights[i] * Math.max(0, 1 - weight)),
+    );
+    const overrides = fullBody.map((action) => action.getEffectiveWeight());
+    if (weight > 1)
+      fullBody.forEach((action, i) =>
+        action.setEffectiveWeight(overrides[i] / weight),
+      );
     this.mixer.update(delta);
     // Restore nominal weights for the next base transition.
-    this.idle.setEffectiveWeight(idleWeight);
-    if (this.blend) {
-      const weight = Math.max(0, 1 - this.blend.elapsed / this.blend.duration);
-      for (const [action, initial] of this.blend.from)
-        action.setEffectiveWeight(initial * weight);
-    }
+    base.forEach((action, i) => action.setEffectiveWeight(weights[i]));
+    if (weight > 1)
+      fullBody.forEach((action, i) => action.setEffectiveWeight(overrides[i]));
   }
 
   seek(

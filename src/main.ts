@@ -1,7 +1,9 @@
 import { reactionClips } from './config/reactionClips';
 import { GameAudio } from './game/Audio';
 import { itemSounds, reactionSounds } from './config/audio';
-import { faceConfig, faceTextures, type FaceKey } from './config/face';
+import { faceTextures, type FaceKey } from './config/face';
+import { clipSetQuery, type ClipSet } from './config/clipSets';
+import { parseClipSet } from './core/clipSet';
 import {
   chooseFace,
   sampleFaceBlink,
@@ -80,6 +82,7 @@ declare global {
       readonly screen: ScreenKey | null;
       readonly mode: BathMode | null;
       readonly idleClip: string | null;
+      readonly clipSet: ClipSet;
       readonly clipTime: number | null;
       playIdle(name: string | null): void;
       go(key: ScreenKey): Promise<void>;
@@ -141,6 +144,7 @@ let active:
     }
   | undefined;
 const query = new URLSearchParams(location.search);
+const requestedClipSet = parseClipSet(query.get(clipSetQuery));
 const legacy = query.get('baby') === 'legacy';
 const reviewing = import.meta.env.DEV && !legacy && query.get('review') === '1';
 const preview = newGame('boy', t('defaultName'), Date.now());
@@ -169,6 +173,7 @@ let coreTickCount = 0;
 let review: ReturnType<typeof createTripoReview> | undefined;
 const getReaction = () => active?.baby.reaction ?? null;
 const getLampOn = () => !data.baby.asleep;
+const getClipSet = (): ClipSet => active?.rooms.meshy.clipSet ?? 'false';
 const projection = new Vector3();
 function screenPointOf(
   rooms: Awaited<ReturnType<typeof createRoomManager>>,
@@ -187,13 +192,14 @@ function screenPointOf(
 }
 const { queryKey, enabledValue } = RENDER.debug;
 const updateDebug =
-  new URLSearchParams(window.location.search).get(queryKey) === enabledValue
+  query.get(queryKey) === enabledValue
     ? createRenderDebug(
         ui,
         renderer,
         () => lastGesture,
         getReaction,
         getLampOn,
+        getClipSet,
         () => active?.baby.boneCount ?? 0,
         () => active?.baby.triangleCount ?? 0,
         () => active?.hygiene?.snapshot,
@@ -213,6 +219,9 @@ if (import.meta.env.DEV) {
     },
     get idleClip() {
       return active?.baby.idleClip ?? null;
+    },
+    get clipSet() {
+      return getClipSet();
     },
     get clipTime() {
       return active?.baby.clipTime ?? null;
@@ -346,7 +355,7 @@ if (import.meta.env.DEV) {
   };
 }
 
-void createRoomManager(renderer, maxParticles, legacy)
+void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
   .then(async (rooms) => {
     const itemPreviews = reviewing
       ? undefined
@@ -354,7 +363,13 @@ void createRoomManager(renderer, maxParticles, legacy)
     const initial = reviewing ? 'home' : 'sleep';
     const apply = await rooms.resolve(initial, 'tub', reviewing);
     const { clip, restLegs, reactionPose } = apply();
-    const baby = new BabyController(rooms.baby, performance.now());
+    const baby = new BabyController(
+      rooms.baby,
+      performance.now(),
+      undefined,
+      undefined,
+      rooms.meshy,
+    );
     baby.events.on('reactionStarted', ({ key }) => {
       const sound = reactionSounds[key];
       if (playing && sound) audio.play(sound);
@@ -405,8 +420,7 @@ void createRoomManager(renderer, maxParticles, legacy)
     let needs = emptyNeeds;
     let desiredMode: BathMode = 'tub';
     let generation = 0;
-    let lampTransition:
-      (FaceTransition & { clip: string; yawnPlayed: boolean }) | null = null;
+    let lampTransition: FaceTransition | null = null;
     let wakeCry = false;
     let queue = Promise.resolve();
     const fade = async (from: number, to: number) => {
@@ -468,19 +482,12 @@ void createRoomManager(renderer, maxParticles, legacy)
       return queue;
     }
     function updateLampFace(now: number) {
-      if (wakeCry && baby.reaction !== 'wake') {
-        wakeCry = false;
-        baby.react('cry', now);
-      }
       if (!lampTransition) return null;
-      const { kind, startedAt, clip } = lampTransition;
       const face = sampleFaceTransition(lampTransition, now);
       if (face === null) {
         lampTransition = null;
-        if (kind === 'sleep') baby.setLampClip(clip, true, now);
-      } else if (face === 'yawn' && !lampTransition.yawnPlayed) {
-        baby.playSleepYawn(startedAt + faceConfig.sleep.drowsyMs);
-        lampTransition.yawnPlayed = true;
+        if (wakeCry) baby.react('cry', now);
+        wakeCry = false;
       }
       return face;
     }
@@ -491,25 +498,20 @@ void createRoomManager(renderer, maxParticles, legacy)
       const clip = rooms.toggleLamp();
       if (!clip) return;
       const now = performance.now();
-      const interruptedSleep = lampTransition?.kind === 'sleep';
+      const durationMs = baby.setLampClip(clip, asleep, now, animate);
       lampTransition =
-        animate && rooms.faces
-          ? {
+        durationMs === null
+          ? null
+          : {
               kind: asleep ? 'sleep' : 'wake',
-              startedAt:
-                now -
-                (!asleep && interruptedSleep ? faceConfig.wake.closedMs : 0),
-              clip,
-              yawnPlayed: false,
-            }
-          : null;
-      if (!asleep || !lampTransition) baby.setLampClip(clip, asleep, now);
-      wakeCry = false;
+              startedAt: now,
+              durationMs,
+            };
+      wakeCry = !asleep && cry && lampTransition !== null;
       if (asleep) props.cancelFlight();
       else {
         rooms.particles.clear();
-        if (animate && baby.playWake(now)) wakeCry = cry;
-        else if (cry) baby.react('cry', now);
+        if (cry && !wakeCry) baby.react('cry', now);
       }
       touches = emptyTouches;
     }

@@ -5,6 +5,7 @@ import {
   babyClips,
   babyMorphs,
   tripoContract,
+  tripoAnimationContract,
 } from '../../src/config/assets';
 import { checkAsset, type AssetSummary } from '../../src/core/assetCheck';
 
@@ -67,6 +68,32 @@ test.each(['hand_L_grip', 'hand_R_grip'])(
     expect(issues).toEqual(['Missing nodes: ' + missing]);
   },
 );
+
+test('checks animation-only assets with a subset of the rig and no mesh data', () => {
+  const { sleepKey, allKey, sleepClips, bytes } = tripoAnimationContract;
+  const summary = { ...empty, bones: ['Head', 'Pelvis'], bytes };
+  expect(
+    checkAsset(sleepKey + '.glb', { ...summary, clips: sleepClips }),
+  ).toEqual([]);
+  expect(
+    checkAsset(sleepKey + '.glb', { ...summary, clips: sleepClips.slice(1) }),
+  ).toEqual(['Missing clips: ' + sleepClips[0]]);
+  expect(
+    checkAsset(allKey + '.glb', { ...summary, clips: ['meshy_future_clip'] }),
+  ).toEqual([]);
+  expect(
+    checkAsset(allKey + '.glb', {
+      ...summary,
+      bones: ['unmapped'],
+      clips: ['stand_idle'],
+      bytes: bytes + 1,
+    }),
+  ).toEqual([
+    'Unknown bones: unmapped',
+    'Invalid clip names: stand_idle',
+    'GLB bytes: 1500001 exceeds 1500000',
+  ]);
+});
 
 test('checks room-specific nodes', () => {
   expect(

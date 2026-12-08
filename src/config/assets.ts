@@ -1,4 +1,5 @@
 import { idlePools } from './idlePools';
+import { bassinetClips, meshyBassinetClips } from './clipSets';
 import { ITEMS } from './items';
 export const newbornItems = {
   key: 'items_newborn',
@@ -12,12 +13,22 @@ export const tripoContract = {
     'idle_bounce',
     'wave_arms',
     'grasp',
+    bassinetClips.fall,
+    bassinetClips.wake,
     ...Object.values(idlePools).flat(),
   ],
   bytes: 1_700_000,
   bones: Object.values(tripoRig),
   grips: { L: 'hand_L_grip', R: 'hand_R_grip' },
   triangles: 30_000,
+};
+export const tripoAnimationContract = {
+  sleepKey: tripoContract.key + '_meshy',
+  allKey: tripoContract.key + '_meshy_all',
+  sleepClips: Object.values(meshyBassinetClips),
+  prefix: 'meshy_',
+  rigRoot: 'Armature',
+  bytes: 1_500_000,
 };
 // Names and model budgets from ART_3D §§3–6, 8, 10. Blockout scope from TASKS.md A3.0.
 export const assetFilePatterns = {

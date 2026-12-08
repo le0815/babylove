@@ -1,5 +1,6 @@
 import {
   tripoContract,
+  tripoAnimationContract,
   adultHandBudget,
   assetBudgets,
   assetFilePatterns,
@@ -29,12 +30,6 @@ export function checkAsset(fileName: string, summary: AssetSummary): string[] {
   if (!type) return [`Unrecognized GLB filename: ${fileName}`];
 
   const issues: string[] = [];
-  const tripo = fileName === tripoContract.key + '.glb';
-  const budget = tripo ? tripoContract : assetBudgets[type];
-  const triangles = summary.meshes.reduce(
-    (total, mesh) => total + mesh.triangles,
-    0,
-  );
 
   function requireNames(
     label: string,
@@ -48,6 +43,34 @@ export function checkAsset(fileName: string, summary: AssetSummary): string[] {
   function checkBudget(label: string, actual: number, limit: number) {
     if (actual > limit) issues.push(`${label}: ${actual} exceeds ${limit}`);
   }
+
+  const { sleepKey, allKey, sleepClips, prefix, bytes } =
+    tripoAnimationContract;
+  if (fileName === sleepKey + '.glb' || fileName === allKey + '.glb') {
+    const unknownBones = summary.bones.filter(
+      (name) => !tripoContract.bones.includes(name),
+    );
+    if (unknownBones.length)
+      issues.push('Unknown bones: ' + unknownBones.join(', '));
+    if (fileName === sleepKey + '.glb') {
+      requireNames('clips', sleepClips, summary.clips);
+    } else {
+      const invalidClips = summary.clips.filter(
+        (name) => !name.startsWith(prefix),
+      );
+      if (invalidClips.length)
+        issues.push('Invalid clip names: ' + invalidClips.join(', '));
+    }
+    checkBudget('GLB bytes', summary.bytes, bytes);
+    return issues;
+  }
+
+  const tripo = fileName === tripoContract.key + '.glb';
+  const budget = tripo ? tripoContract : assetBudgets[type];
+  const triangles = summary.meshes.reduce(
+    (total, mesh) => total + mesh.triangles,
+    0,
+  );
 
   requireNames(
     'nodes',

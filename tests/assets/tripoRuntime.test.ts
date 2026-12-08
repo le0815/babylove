@@ -1,4 +1,4 @@
-import { tripoContract } from '../../src/config/assets';
+import { tripoAnimationContract, tripoContract } from '../../src/config/assets';
 import { CHARACTER } from '../../src/config/character';
 import { faceTextures } from '../../src/config/face';
 import { readFile } from 'node:fs/promises';
@@ -6,6 +6,7 @@ import { expect, test, vi } from 'vitest';
 import {
   Bone,
   Quaternion,
+  QuaternionLinearInterpolant,
   Texture,
   AnimationMixer,
   AnimationClip,
@@ -36,66 +37,127 @@ vi.mock('../../src/game/fx/Particles', () => ({
   },
 }));
 
-import { TripoClips } from '../../src/game/baby/TripoClips';
+import {
+  prepareBassinetClip,
+  TripoClips,
+} from '../../src/game/baby/TripoClips';
+import { MeshyClips } from '../../src/game/baby/MeshyClips';
 
-test('lamp pose blend reverses continuously and lands on the target at 300 ms', () => {
+test('uses available all-mode roles and loads the sleep fallback only on demand', async () => {
+  const { allKey, sleepKey, sleepClips } = tripoAnimationContract;
+  const takes = ['meshy_stand_idle', 'meshy_stand_wave', 'meshy_cry_stand'];
+  const load = vi.fn(async (key: string) => ({
+    animations: [...(key === allKey ? takes : sleepClips)].map(
+      (name) =>
+        new AnimationClip(name, 1, [
+          new NumberKeyframeTrack('Pelvis.position[y]', [0, 1], [3, 4]),
+        ]),
+    ),
+  }));
+  const loader = { has: () => true, load } as unknown as AssetLoader;
+  const meshy = new MeshyClips('all', loader);
+  await meshy.prepare(false);
+  expect(load.mock.calls).toEqual([[allKey]]);
+  expect(meshy.clipSet).toBe('all');
+  expect(meshy.idlePool('stand_idle')).toEqual([takes[0], takes[1]]);
+  expect(meshy.idlePool('tub_idle')).toBeUndefined();
+  expect(meshy.idlePool('bassinet_idle')).toBeUndefined();
+  const reaction = meshy.reaction('cry', 'stand', false);
+  expect(reaction).toEqual({ name: takes[2], fullBody: true, loop: false });
+  expect(meshy.reaction('cry', 'tub', false)).toBeUndefined();
+
   const root = new Object3D();
   for (const side of ['L', 'R']) {
     const prop = new Object3D();
     prop.name = 'player_finger_' + side;
     root.add(prop);
   }
-  const pose = (name: string, x: number) =>
-    new AnimationClip(name, 1, [
-      new NumberKeyframeTrack('.position[x]', [0, 1], [x, x]),
-    ]);
-  const awake = pose('lie_idle', 0),
-    asleep = pose('sleep_idle', 1);
-  const clips = new TripoClips(root, new Map());
-  const duration = screenConfig.sleepBlendMs / 1000;
-  clips.setBase(awake);
-  clips.blendBase(asleep, duration);
-  clips.update(0.15, 150);
-  expect(root.position.x).toBeCloseTo(0.5);
-  clips.blendBase(awake, duration);
-  clips.update(0, 150);
-  expect(root.position.x).toBeCloseTo(0.5);
-  clips.update(0.15, 300);
-  expect(root.position.x).toBeCloseTo(0.25);
-  clips.update(0.15, 450);
-  expect(root.position.x).toBe(0);
-  clips.blendBase(asleep, duration);
-  clips.update(0.3, 750);
-  expect(root.position.x).toBe(1);
+  const pelvis = new Bone();
+  pelvis.name = 'Pelvis';
+  root.add(pelvis);
+  const base = meshy.get(takes[0])!;
+  base.tracks[0].values.fill(2);
+  const mixer = new TripoClips(root, new Map(), Math.random, (name) =>
+    meshy.get(name),
+  );
+  mixer.setBase(base);
+  const overlay = { ...reaction!, startedAt: 0, endsAt: Infinity };
+  mixer.update(0.05, 50, overlay);
+  expect(pelvis.position.y).toBeCloseTo(2.525);
+  mixer.update(0.45, 500, overlay);
+  expect(pelvis.position.y).toBeCloseTo(3.5);
+  mixer.update(0.45, 950, overlay);
+  expect(pelvis.position.y).toBeCloseTo(2.975);
+  mixer.update(0.55, 1500, overlay);
+  expect(pelvis.position.y).toBeCloseTo(2);
+
+  await meshy.prepare(true);
+  expect(load.mock.calls).toEqual([[allKey], [sleepKey]]);
+  expect(meshy.idlePool('bassinet_idle')).toEqual(['meshy_bassinet_idle']);
 });
 
-test('mixer switches at a pool loop and a lamp toggle interrupts that crossfade', () => {
+test('falls back to Blender when the optional sleep asset cannot load', async () => {
+  const load = vi.fn().mockRejectedValue(new Error('Unavailable'));
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const loader = { has: () => true, load } as unknown as AssetLoader;
+    const meshy = new MeshyClips('true', loader);
+    await meshy.prepare(false);
+    expect(load).not.toHaveBeenCalled();
+    await meshy.prepare(true);
+    expect(meshy.clipSet).toBe('false');
+    expect(meshy.bassinet('fall')).toBeUndefined();
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+test('bassinet transitions are one-shots and interrupt a pool crossfade smoothly', () => {
   const root = new Object3D();
   for (const side of ['L', 'R']) {
     const prop = new Object3D();
     prop.name = 'player_finger_' + side;
     root.add(prop);
   }
-  const poses = ['lie_idle', 'lie_idle_b', 'sleep_idle'].map(
-    (name, x) =>
-      new AnimationClip(name, 1, [
-        new NumberKeyframeTrack('.position[x]', [0, 1], [x, x]),
-      ]),
-  );
+  const pose = (name: string, from: number, to = from) =>
+    new AnimationClip(name, 1, [
+      new NumberKeyframeTrack('.position[x]', [0, 1], [from, to]),
+    ]);
+  const awake = pose('bassinet_idle', 0);
+  const variant = pose('bassinet_idle_b', 0.2);
+  const sleeping = pose('sleep_idle', 1);
+  const fall = pose('fall_asleep', 0, 1);
+  const wake = pose('wake_up', 1, 0);
   const clips = new TripoClips(
     root,
-    new Map(poses.map((clip) => [clip.name, clip])),
+    new Map(
+      [awake, variant, sleeping, fall, wake].map((clip) => [clip.name, clip]),
+    ),
     () => 0.99,
   );
-  clips.setBase(poses[0]);
+  clips.setBase(awake);
   clips.update(1, 1000);
   clips.update(0.15, 1150);
-  expect(root.position.x).toBeCloseTo(0.5);
-  clips.blendBase(poses[2], 0.3);
+  expect(root.position.x).toBeCloseTo(0.1);
+  clips.playTransition(fall, sleeping, 1150);
   clips.update(0, 1150);
+  expect(clips.idleClip).toBe(fall.name);
+  expect(root.position.x).toBeCloseTo(0.1);
+  clips.update(0.5, 1650);
   expect(root.position.x).toBeCloseTo(0.5);
-  clips.update(0.3, 1450);
-  expect(root.position.x).toBeCloseTo(2);
+  clips.playTransition(wake, awake, 1650);
+  clips.update(0, 1650);
+  expect(root.position.x).toBeCloseTo(0.5);
+  clips.update(0.1, 1750);
+  expect(clips.idleClip).toBe(wake.name);
+  expect(root.position.x).toBeCloseTo(0.9);
+  clips.update(0.9, 2650);
+  expect(clips.idleClip).toBe(awake.name);
+  expect(root.position.x).toBe(0);
+  clips.playTransition(fall, sleeping, 2650);
+  clips.update(1.5, 4150);
+  expect(clips.idleClip).toBe(sleeping.name);
+  expect(root.position.x).toBe(1);
 });
 
 test('reaction overlays keep translations and fade held deltas into and out of the base', () => {
@@ -665,7 +727,7 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     ).toHaveLength(1);
     await enter('sleep');
     expect(room.asleep).toBe(true);
-    expect(room.toggleLamp()).toBe('lie_idle');
+    expect(room.toggleLamp()).toBe('bassinet_idle');
     expect(
       vi
         .mocked(AssetLoader.prototype.load)
@@ -807,6 +869,37 @@ test('Tripo base poses preserve the authored skeleton and gaze follows anatomica
     const asset = await loader.load(tripoContract.key);
     const reference = await loader.load(tripoContract.key);
     const controller = new BabyController(asset, 0, () => 0);
+    for (const name of ['fall_asleep', 'wake_up']) {
+      const source = asset.animations.find((clip) => clip.name === name)!;
+      const clip = prepareBassinetClip(source);
+      const leftArm = (take: AnimationClip) =>
+        take.tracks.find((track) => track.name === 'L_Upperarm.quaternion')!;
+      const original = leftArm(source);
+      const repaired = leftArm(clip);
+      expect(clip.duration).toBe(source.duration);
+      expect(repaired.values.slice(0, 4)).toEqual(original.values.slice(0, 4));
+      expect(repaired.values.slice(-4)).toEqual(original.values.slice(-4));
+      const sample = new QuaternionLinearInterpolant(
+        repaired.times,
+        repaired.values,
+        repaired.getValueSize(),
+      );
+      const previous = new Quaternion()
+        .fromArray(sample.evaluate(0))
+        .normalize();
+      const current = new Quaternion();
+      for (
+        let frame = 1;
+        frame <= Math.round(clip.duration * CHARACTER.tripo.fps);
+        frame++
+      ) {
+        current
+          .fromArray(sample.evaluate(frame / CHARACTER.tripo.fps))
+          .normalize();
+        expect(current.angleTo(previous)).toBeLessThan(Math.PI / 4);
+        previous.copy(current);
+      }
+    }
     const head = reference.scene.getObjectByName('Head')!;
     const bindFrame = head.getWorldQuaternion(new Quaternion()).invert();
     const mixer = new AnimationMixer(reference.scene);

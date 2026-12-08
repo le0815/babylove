@@ -42,6 +42,6 @@ export const faceConfig = {
   graspHappyMs: (CHARACTER.tripo.releaseFrame / CHARACTER.tripo.fps) * 1000,
   // Keep all eight mipmapped expression atlases within the room's GPU budget.
   textureMaxSize: 768,
-  sleep: { drowsyMs: 600, yawnMs: 1200, settleMs: 500 },
-  wake: { closedMs: 120, drowsyMs: 600 },
+  sleep: { yawnStart: 0.3, yawnEnd: 0.47 },
+  wake: { sleepyStart: 0.04, blinkStart: 0.26 },
 } as const;

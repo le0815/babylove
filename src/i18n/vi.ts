@@ -51,6 +51,7 @@ const strings = {
   longestDays: 'Ngày nuôi lâu nhất',
   comingSoon: 'Sắp có',
   debugBones: 'Xương',
+  debugClipSet: 'Bộ chuyển động',
   debugFoam: 'Bọt',
   debugBabyTriangles: 'Tam giác bé',
   sleeping: 'Bé đang ngủ',

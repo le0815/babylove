@@ -4,11 +4,6 @@ export type ReactionPose = 'stand' | 'seat' | 'tub' | 'lie' | 'sleep';
 
 export const reactionClips = {
   fadeMs: 300,
-  // These takes stretch from the sleep pose. Use a lighter blend as the
-  // bassinet transitions through lie_idle to keep the sleeves seated.
-  weight: { react_yawn_sleep: 0.45, react_wake: 0.45 } as Partial<
-    Record<string, number>
-  >,
   keys: {
     laugh: 'laugh',
     giggle: 'giggle',

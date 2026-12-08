@@ -7,26 +7,29 @@ import type { BabyState } from './babyState';
 export type FaceTransition = {
   kind: 'sleep' | 'wake';
   startedAt: number;
+  durationMs: number;
 };
-export type TransitionFace = 'sleepy' | 'yawn' | 'eyes_closed';
+export type TransitionFace = 'sleepy' | 'yawn' | 'eyes_closed' | 'neutral';
 
 export function sampleFaceTransition(
   transition: FaceTransition,
   now: number,
 ): TransitionFace | null {
-  let elapsed = now - transition.startedAt;
+  const elapsed = now - transition.startedAt;
+  const { durationMs } = transition;
+  if (elapsed >= durationMs) return null;
+  const progress = elapsed / durationMs;
   if (transition.kind === 'sleep') {
-    const { drowsyMs, yawnMs, settleMs } = faceConfig.sleep;
-    if (elapsed < drowsyMs) return 'sleepy';
-    elapsed -= drowsyMs;
-    if (elapsed < yawnMs) return 'yawn';
-    return elapsed < yawnMs + settleMs ? 'sleepy' : null;
+    const { yawnStart, yawnEnd } = faceConfig.sleep;
+    if (progress < yawnStart) return 'sleepy';
+    return progress < yawnEnd ? 'yawn' : 'eyes_closed';
   }
-  const { closedMs, drowsyMs } = faceConfig.wake;
-  if (elapsed < closedMs) return 'eyes_closed';
-  elapsed -= closedMs;
-  if (elapsed < drowsyMs) return 'sleepy';
-  return elapsed < drowsyMs + CHARACTER.blink.durationMs ? 'eyes_closed' : null;
+  const { sleepyStart, blinkStart } = faceConfig.wake;
+  if (progress < sleepyStart) return 'eyes_closed';
+  if (progress < blinkStart) return 'sleepy';
+  return elapsed < durationMs * blinkStart + CHARACTER.blink.durationMs
+    ? 'eyes_closed'
+    : 'neutral';
 }
 
 type FaceBlink = { startedAt: number; second: boolean };

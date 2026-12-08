@@ -9,7 +9,7 @@ const fixture = JSON.parse(
     'utf8',
   ),
 );
-const previewDir = new URL('../assets/previews/3d/t49/', import.meta.url);
+const previewDir = new URL('../playwright-report/t49/', import.meta.url);
 const faceDir = new URL('../playwright-report/t411/', import.meta.url);
 const reactionDir = new URL('../playwright-report/t412/', import.meta.url);
 const server = await createServer({ server: { host: '127.0.0.1' } });
@@ -43,8 +43,8 @@ try {
     }
   }
 
-  async function open(page) {
-    await page.goto(url, { waitUntil: 'domcontentloaded' });
+  async function open(page, search = '') {
+    await page.goto(url + search, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__babylove?.ready);
   }
 
@@ -201,7 +201,7 @@ try {
     );
   });
 
-  async function loadFixture(page, mockTimers = false) {
+  async function loadFixture(page, mockTimers = false, search = '') {
     const time = fixture.savedAt + 60_000;
     if (mockTimers) await page.clock.install({ time });
     else await page.clock.setFixedTime(time);
@@ -209,7 +209,7 @@ try {
       if (!localStorage.getItem('babylove.save'))
         localStorage.setItem('babylove.save', JSON.stringify(old));
     }, fixture);
-    await open(page);
+    await open(page, search);
     await button(page, 'Tiếp tục').click();
     await screen(page, 'home');
     await claimGift(page);
@@ -332,13 +332,13 @@ try {
       }
 
       await captureFace(300, 'sleepy', 'sleep-1-sleepy');
-      await captureFace(600, 'yawn', 'sleep-2-yawn');
+      await captureFace(850, 'yawn', 'sleep-2-yawn');
       assert.equal(
-        await page.evaluate(() => window.__babylove.reaction),
-        'yawn',
+        await page.evaluate(() => window.__babylove.reactionClip),
+        null,
       );
-      await captureFace(1050, 'sleepy', 'sleep-3-settle');
-      await captureFace(750, 'eyes_closed', 'sleep-4-closed');
+      await captureFace(500, 'eyes_closed', 'sleep-3-settle');
+      await captureFace(1650, 'eyes_closed', 'sleep-4-closed');
       assert.match(
         await page.evaluate(() => window.__babylove.idleClip),
         /^sleep_idle/,
@@ -353,6 +353,39 @@ try {
       console.log(
         'PASS head-tap expressions, feeding, sleep and wake faces, and 390×844 face screenshots',
       );
+    });
+  }
+
+  for (const [clipSet, prefix, fallMs, wakeMs] of [
+    ['false', '', 3200, 2800],
+    ['true', 'meshy_', 7434, 7434],
+  ]) {
+    await checkPage({ width: 390, height: 844 }, async (page) => {
+      await loadFixture(page, true, '?debug=1&meshy=' + clipSet);
+      await page.locator('[data-screen="sleep"]').click();
+      await screen(page, 'sleep');
+      await pauseClock(page);
+      assert.equal(
+        await page.evaluate(() => window.__babylove.clipSet),
+        clipSet,
+      );
+      assert.match(
+        await page.locator('.render-debug').innerText(),
+        new RegExp('Bộ chuyển động ' + clipSet),
+      );
+      const idleClip = () => page.evaluate(() => window.__babylove.idleClip);
+      assert.equal(await idleClip(), prefix + 'bassinet_idle');
+      for (const [lampOn, transition, idle, duration] of [
+        [false, 'fall_asleep', 'sleep_idle', fallMs],
+        [true, 'wake_up', 'bassinet_idle', wakeMs],
+      ]) {
+        await page.evaluate((on) => window.__babylove.setLamp(on), lampOn);
+        await page.clock.fastForward(100);
+        assert.equal(await idleClip(), prefix + transition);
+        await page.clock.fastForward(duration);
+        assert.equal(await idleClip(), prefix + idle);
+      }
+      console.log('PASS complete bassinet chain with meshy=' + clipSet);
     });
   }
 
@@ -534,25 +567,30 @@ try {
         await page.evaluate(() => window.__babylove.setLamp(false));
         await sequence(
           'yawn-sleep',
-          [200, 530, 640, 780, 940, 1120, 1420, 1700, 1940, 2380, 2650],
+          [200, 530, 640, 780, 940, 1120, 1420, 1700, 1940, 2380, 3300],
           async (time) => {
-            if (time >= 640 && time <= 1700)
-              await expectClip('yawn', 'react_yawn_sleep');
+            assert.equal(
+              await page.evaluate(() => window.__babylove.idleClip),
+              time < 3200 ? 'fall_asleep' : 'sleep_idle',
+            );
           },
         );
         await page.evaluate(() => window.__babylove.setLamp(true));
         await sequence(
           'wake-sleep',
-          [48, 140, 260, 410, 590, 760, 940, 1150, 1360, 1550, 1720],
+          [48, 140, 260, 410, 590, 760, 940, 1150, 1360, 1550, 2900],
           async (time) => {
-            if (time < 1600) await expectClip('wake', 'react_wake');
+            assert.equal(
+              await page.evaluate(() => window.__babylove.idleClip),
+              time < 2800 ? 'wake_up' : 'bassinet_idle',
+            );
           },
         );
       }
       await page.clock.resume();
     }
     console.log(
-      'PASS authored laugh, pet, soothe and kick in all five poses, giggle, cry, bottle grip, and sleep yawn/wake',
+      'PASS authored laugh, pet, soothe and kick in all five poses, giggle, cry, bottle grip, and bassinet transitions',
     );
     console.log('T4.12 frame maxima (draw calls and triangles)', frameBudget);
   });

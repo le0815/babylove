@@ -15,13 +15,17 @@ import {
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { tripoRig } from '../../config/rigTripo';
-import { TripoClips, type TripoGesture } from './TripoClips';
-import { screens, screenConfig } from '../../config/screens';
+import {
+  prepareBassinetClip,
+  TripoClips,
+  type TripoGesture,
+} from './TripoClips';
+import { changingView, screens } from '../../config/screens';
+import { bassinetClips } from '../../config/clipSets';
 import { reactionClips, type ReactionPose } from '../../config/reactionClips';
 import { resolveReactionClip } from '../../core/reactionClip';
 import { attachTripoFingers, prepareTripoPose } from './TripoPose';
 import { CHARACTER } from '../../config/character';
-import { faceConfig } from '../../config/face';
 import { derive, type BabyState } from '../../core/babyState';
 import {
   activeReaction,
@@ -40,6 +44,7 @@ import {
 import { smoothLook, targetLook } from '../../core/lookAt';
 import { stepSpring, volumeScale } from '../../core/spring';
 import { createCharacterEvents, type ReactionPath } from './characterEvents';
+import type { MeshyClips } from './MeshyClips';
 
 const { blendMs, breath, fallback, grasp, look, reactions, spring, stroke } =
   CHARACTER;
@@ -95,7 +100,12 @@ export class BabyController {
   private asleep = false;
   private poseOnly = false;
   private reactionPose: ReactionPose = 'stand';
-  private authoredReaction?: ReturnType<typeof resolveReactionClip>;
+  private authoredReaction?: {
+    name: string;
+    loop: boolean;
+    fullBody?: boolean;
+  };
+  readonly canHoldBottle: boolean;
   private useRestLegs?: boolean;
   private petClip = 'pet';
   private action: AnimationAction | null = null;
@@ -117,10 +127,14 @@ export class BabyController {
     now: number,
     private readonly rng = Math.random,
     private readonly pose = 'pose_bouncer',
+    private readonly meshy?: MeshyClips,
   ) {
-    this.clips = new Map(asset.animations.map((clip) => [clip.name, clip]));
+    this.clips = new Map(
+      asset.animations.map((clip) => [clip.name, prepareBassinetClip(clip)]),
+    );
     const isTripo = !!asset.scene.getObjectByName(tripoRig.hips);
     this.isTripo = isTripo;
+    this.canHoldBottle = !!asset.scene.getObjectByName('bottle_grip');
     const graspClip = this.clips.get('grasp');
     if (graspClip && !isTripo) {
       for (const side of sides) {
@@ -189,7 +203,12 @@ export class BabyController {
         this.tripo = prepareTripoPose((role) => this.bones.get(role)!.bone);
     }
     if (isTripo && asset.animations.length)
-      this.tripoClips = new TripoClips(asset.scene, this.clips, this.rng);
+      this.tripoClips = new TripoClips(
+        asset.scene,
+        this.clips,
+        this.rng,
+        (name) => this.meshy?.get(name),
+      );
     this.configureGaze(asset.scene);
     const poseClip = this.clips.get(pose);
     if (poseClip) {
@@ -238,13 +257,6 @@ export class BabyController {
       : 'procedural';
   }
 
-  get canHoldBottle() {
-    return (
-      !!this.tripoClips &&
-      !!resolveReactionClip('eat', this.reactionPose, this.clips, true)
-    );
-  }
-
   get idleClip() {
     return this.tripoClips?.idleClip ?? null;
   }
@@ -270,60 +282,62 @@ export class BabyController {
       [
         screens.kitchen.clip,
         screens.bathroom.clip,
+        changingView.clip,
         screens.sleep.clip,
         screens.sleep.asleepClip,
       ].some((pose) => pose === name);
     this.useRestLegs = restLegs;
-    this.resetPose(asleep, now, this.clips.get(name));
+    const pool = this.meshy?.idlePool(name);
+    this.resetPose(asleep, now, this.baseClip(name, pool), pool);
   }
 
-  setLampClip(name: string, asleep: boolean, now: number) {
-    const clip = this.clips.get(name);
-    if (clip && this.tripoClips) {
-      if (!this.poseOnly) {
-        this.setScreenClip(name, asleep, now, false);
-        return;
-      }
+  private baseClip(name: string, pool?: readonly string[]) {
+    const external = pool?.[0];
+    return (
+      (external ? this.meshy?.get(external) : undefined) ?? this.clips.get(name)
+    );
+  }
+
+  setLampClip(name: string, asleep: boolean, now: number, animate = true) {
+    const pool = this.meshy?.idlePool(name);
+    const clip = this.baseClip(name, pool);
+    const role = asleep ? 'fall' : 'wake';
+    const transition =
+      this.meshy?.bassinet(role) ?? this.clips.get(bassinetClips[role]);
+    if (clip && this.tripoClips && this.poseOnly && animate && transition) {
       this.asleep = asleep;
       this.state = null;
       this.authoredReaction = undefined;
       if (asleep) this.react('sleep', now);
-      this.tripoClips.blendBase(clip, screenConfig.sleepBlendMs * secondsPerMs);
-    } else this.setAsleep(asleep, now);
+      this.tripoClips.playTransition(transition, clip, now, pool);
+      return transition.duration / secondsPerMs;
+    }
+    if (clip && this.tripoClips) this.setScreenClip(name, asleep, now, false);
+    else this.setAsleep(asleep, now);
+    return null;
   }
 
   drinkBottle(now: number, durationMs: number) {
     this.react('eat', now, undefined, reactions.cry.priority, durationMs);
   }
 
-  playWake(now: number) {
-    return (
-      !!this.tripoClips &&
-      !!resolveReactionClip('wake', this.reactionPose, this.clips) &&
-      this.react('wake', now)
-    );
-  }
-
-  playSleepYawn(now: number) {
-    if (
-      this.react('yawn', now, undefined, reactions.cry.priority) &&
-      this.state
-    )
-      this.state.endsAt = now + faceConfig.sleep.yawnMs;
-  }
-
   setAsleep(asleep: boolean, now: number) {
     if (this.asleep !== asleep) this.resetPose(asleep, now);
   }
 
-  private resetPose(asleep: boolean, now: number, clip?: AnimationClip) {
+  private resetPose(
+    asleep: boolean,
+    now: number,
+    clip?: AnimationClip,
+    pool?: readonly string[],
+  ) {
     this.asleep = asleep;
     for (const { bone, rotation, scale } of this.bones.values()) {
       bone.quaternion.copy(rotation);
       bone.scale.copy(scale);
     }
     // Let the old action restore its bindings before sampling the new clip.
-    if (clip && this.tripoClips) this.tripoClips.setBase(clip);
+    if (clip && this.tripoClips) this.tripoClips.setBase(clip, pool);
     else this.tripoClips?.stop();
     this.mixer.uncacheRoot(this.mixer.getRoot());
     this.fading.clear();
@@ -393,14 +407,17 @@ export class BabyController {
         rightSide && this.clips.has('pet_right') ? 'pet_right' : 'pet';
     }
     this.authoredReaction = this.tripoClips
-      ? resolveReactionClip(
+      ? (this.meshy?.reaction(key, this.reactionPose, bottleMs !== undefined) ??
+        resolveReactionClip(
           key,
           this.reactionPose,
           this.clips,
           bottleMs !== undefined,
-        )
+        ))
       : undefined;
-    const clip = this.clips.get(this.authoredReaction?.name ?? key);
+    const clip = this.authoredReaction?.fullBody
+      ? this.meshy?.get(this.authoredReaction.name)
+      : this.clips.get(this.authoredReaction?.name ?? key);
     if (next && clip) {
       next.authored = true;
       if (this.authoredReaction && bottleMs !== undefined)
@@ -658,6 +675,7 @@ export class BabyController {
               startedAt: state.startedAt,
               endsAt: state.endsAt,
               loop: this.authoredReaction?.loop,
+              fullBody: this.authoredReaction?.fullBody,
             }
           : undefined,
       );

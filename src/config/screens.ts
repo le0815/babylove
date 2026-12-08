@@ -1,4 +1,5 @@
 import { CHARACTER } from './character';
+import { bassinetClips } from './clipSets';
 
 export const screenOrder = ['home', 'kitchen', 'bathroom', 'sleep'] as const;
 export type ScreenKey = (typeof screenOrder)[number];
@@ -43,9 +44,9 @@ export const screens = {
     ...base,
     room: 'room_sleep',
     anchor: 'anchor_bed',
-    clip: 'lie_idle',
+    clip: bassinetClips.awake,
     reactionPose: 'sleep',
-    asleepClip: 'sleep_idle',
+    asleepClip: bassinetClips.asleep,
     lighting: 'night',
     stat: 'energy',
     label: 'sleepRoom',
@@ -65,7 +66,6 @@ export const screenConfig = {
   homeFrameShift: 0.08,
   kitchenFrameShift: -0.095,
   fadeMs: 200,
-  sleepBlendMs: 300,
   sleepDaylight: 0.32,
   fallbackRoom: 'room_bedroom',
   fallbackClip: 'idle_bounce',
@@ -76,7 +76,7 @@ export const screenConfig = {
     highchair_idle: { offset: [0, -0.032, -0.025], rotation: [-5, 0, 0] },
     tub_idle: { offset: [0, -0.032, -0.035], rotation: [-8, 0, 0] },
     lie_idle: { offset: [0, 0.127, 0.215], rotation: [-90, 0, 0] },
-    sleep_idle: { offset: [0, 0.127, 0.215], rotation: [-90, 0, 0] },
+    bassinet_idle: { offset: [0, 0.127, 0.215], rotation: [-90, 0, 0] },
   },
   bedroomFloorY: 0.014,
   seated: {

@@ -15,6 +15,7 @@ import {
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { newbornItems, tripoContract } from '../config/assets';
+import type { ClipSet } from '../config/clipSets';
 import {
   changingView,
   screenConfig,
@@ -25,6 +26,7 @@ import {
 import { RENDER } from '../config/render';
 import { AssetLoader } from './assets/AssetLoader';
 import { FaceTextures } from './baby/FaceTextures';
+import { MeshyClips } from './baby/MeshyClips';
 import { attachTripoFingers } from './baby/TripoPose';
 import { createSoftMaterials } from './materials';
 import {
@@ -40,8 +42,10 @@ export async function createRoomManager(
   renderer: WebGLRenderer,
   maxParticles: number,
   legacy: boolean,
+  clipSet: ClipSet = 'false',
 ) {
   const loader = new AssetLoader();
+  const meshy = new MeshyClips(legacy ? 'false' : clipSet, loader);
   const [baby, items] = await Promise.all([
     loader.load(legacy ? 'char_baby_boy_newborn' : tripoContract.key),
     loader.load(newbornItems.key),
@@ -191,12 +195,15 @@ export async function createRoomManager(
       key === 'bathroom' && bath === 'changing' ? changingView : screens[key];
     let fallback =
       review || (legacy && key === 'home') || !loader.has(view.room);
-    const loaded = fallback
-      ? await room(screenConfig.fallbackRoom)
-      : await room(view.room).catch(() => {
-          fallback = true;
-          return room(screenConfig.fallbackRoom);
-        });
+    const [loaded] = await Promise.all([
+      fallback
+        ? room(screenConfig.fallbackRoom)
+        : room(view.room).catch(() => {
+            fallback = true;
+            return room(screenConfig.fallbackRoom);
+          }),
+      review ? undefined : meshy.prepare(key === 'sleep'),
+    ]);
     if (fallback && !review && view.room !== screenConfig.fallbackRoom)
       warn(view.room + ' unavailable; using ' + screenConfig.fallbackRoom);
     const lying =
@@ -225,7 +232,9 @@ export async function createRoomManager(
       const requestedClip =
         key === 'sleep' && applyAsleep ? screens.sleep.asleepClip : view.clip;
       const clip =
-        !review && baby.animations.some((c) => c.name === requestedClip)
+        !review &&
+        (meshy.idlePool(requestedClip) ||
+          baby.animations.some((c) => c.name === requestedClip))
           ? requestedClip
           : screenConfig.fallbackClip;
       if (clip !== requestedClip && !legacy && !review)
@@ -296,6 +305,7 @@ export async function createRoomManager(
   }
   return {
     baby,
+    meshy,
     faces,
     itemModels: items.scene,
     showBaby(visible: boolean) {
@@ -337,7 +347,9 @@ export async function createRoomManager(
       current.lighting.toggle();
       const target = lampOn ? screens.sleep.clip : screens.sleep.asleepClip;
       const available =
-        !legacy && baby.animations.some((clip) => clip.name === target);
+        !legacy &&
+        (meshy.idlePool(target) ||
+          baby.animations.some((clip) => clip.name === target));
       if (available) placeBaby(screens.sleep, screens.sleep.scale);
       return target;
     },
