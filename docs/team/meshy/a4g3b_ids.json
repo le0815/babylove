@@ -1,0 +1,41 @@
+{
+  "rig": "01a2410c-a9d5-72f1-a168-d0485eb40b26",
+  "credits_spent": {
+    "text_to_motion": 40,
+    "animate": 12
+  },
+  "motion": {
+    "bassinet_idle": "01a24f2c-c807-751d-beee-df7e099dabae",
+    "fall_asleep": "01a24f2c-c824-7022-abcd-bd506b2a468f",
+    "sleep_idle": "01a24f2c-c8a5-7051-afc3-8922403737b7",
+    "wake_up": "01a24f2c-c928-77c4-8df3-a123dd416df4"
+  },
+  "animate": {
+    "bassinet_idle": "01a24f2e-4244-755c-bd15-c2cf02bdeb0d",
+    "fall_asleep": "01a24f2e-422e-71c8-bb51-2d20561ecf83",
+    "sleep_idle": "01a24f2e-4241-741a-b4ae-d2aad1d5a4d2",
+    "wake_up": "01a24f2e-4249-7063-983b-f0db281b9e38"
+  },
+  "prompts": {
+    "bassinet_idle": {
+      "prompt": "A baby lies flat on its back on a mattress, awake and calm. Elbows bent, both hands resting on its belly. Small gentle fidgets of the hands, head turns slightly side to side, knees bent up, legs kicking softly and slowly one at a time. Stays lying flat on the back the whole time, no rolling, no sitting up.",
+      "duration": 6,
+      "mode": "prime"
+    },
+    "fall_asleep": {
+      "prompt": "A baby lying flat on its back on a mattress yawns, slowly stretches both arms up and out to the sides, then brings the arms back down and settles both hands onto its chest, relaxes and falls asleep, lying still. Stays lying on the back the whole time, no rolling, no sitting up.",
+      "duration": 6,
+      "mode": "prime"
+    },
+    "sleep_idle": {
+      "prompt": "A baby sleeping on its back on a mattress, lying very still with both hands resting on its chest, only slow gentle breathing and tiny relaxed movements. Legs relaxed, knees slightly bent and apart. Lying flat on the back the whole time, no rolling.",
+      "duration": 6,
+      "mode": "prime"
+    },
+    "wake_up": {
+      "prompt": "A baby sleeping on its back on a mattress with hands on its chest wakes up, slowly stretches both arms and legs, rubs one eye with a hand, then lies awake calmly with both hands resting on its belly. Stays lying flat on the back the whole time, no rolling, no sitting up.",
+      "duration": 6,
+      "mode": "prime"
+    }
+  }
+}

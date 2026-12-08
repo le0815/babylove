@@ -1,0 +1,8 @@
+You are DEV (Codex) on Baby Love. Work in /home/max/Documents/babylove-wt/character-feel (branch feat/character-feel; it now contains both your character-feel work and the merged soft-render work from main). Don't commit, don't run a dev server, no new deps.
+
+Task: wire feedback particles and polish, keeping the reference quality bar (top mobile virtual-pet games) with original design.
+1. Subscribe to baby.events 'reactionStarted' in a small src/game/fx/ReactionFx.ts and emit particles (src/game/fx/Particles.ts) from config-driven rules in src/config/character.ts or render.ts: laugh → 3–5 sparkles around head_top; giggle (incl. cheek/belly) → 2–4 small hearts from the touched point; pet (while stroking) → a heart every ~400 ms at the stroke point, capped; soothe → 1 slow heart; kick → 2 sparkles at the foot; refuse → none; cry → tears from the eye positions (use eye_L/eye_R bones if present else head offsets) at an interval while crying; sleep_stir/sleep → occasional zzz at head_top when asleep. All counts/intervals in config.
+2. Optional subtle camera feedback: a tiny camera "breath"/punch-in (≤ 2% FOV change, spring-damped, config) on laugh/giggle — off at night. Never move the camera otherwise.
+3. Make sure the dev hook window.__babylove still exposes ready, reaction, reactionPath, lampOn, lastGesture, screenPointOf, emit, and add particleCount (live particles).
+4. Tests for any pure scheduling logic you add (src/core), coverage ≥ 90%.
+Verify npm run build, npm test, npm run lint, npm run coverage; report tails and files changed.

@@ -1,0 +1,22 @@
+# DEV T4.13 — new bassinet sleep chain + URL switch ?meshy=false|true|all
+
+Worktree: /home/max/Documents/babylove-wt/feat-four-screens (branch feat/four-screens). Don't commit (LEAD commits). Follow CLAUDE.md / CONVENTIONS.md. An ART agent works in parallel on assets/ (incl. assets/manifest.json) — do NOT edit assets/ or public/.
+
+## A. Blender sleep chain (default, ?meshy=false or no param) — commit 37dbea1
+New clips in char_baby_boy_newborn_tripo_v1.glb: bassinet_idle, bassinet_idle_b, bassinet_idle_c (5 s loops, awake lying in the bassinet, hands on chest), fall_asleep (3.2 s, full-body, from bassinet_idle frame 0 to sleep_idle frame 0, yawn peak at ~0.3–0.47 of the clip), wake_up (2.8 s, from sleep_idle frame 0 to bassinet_idle frame 0). Clips meet exactly → fades 0–100 ms.
+- Bassinet awake: idle pool bassinet_idle (+_b/_c) instead of lie_idle. Changing table keeps lie_idle.
+- Lamp off: play fall_asleep once as the full base clip, then sleep_idle pool. Lamp on: wake_up once, then bassinet_idle pool. Remove on this path the additive react_yawn_sleep/react_wake (45 %) and the 300 ms lie_idle→sleep_idle crossfade.
+- Faces (T4.11): sync sleepy→yawn→eyes_closed to fall_asleep timing (yawn face during ~0.3–0.47), and eyes_closed→sleepy→blink→neutral to wake_up.
+- Add the clip names to tripoContract.clips (src/config/assets.ts) and idlePools.
+- Owner complaint being fixed: arms jerk when falling asleep, arms hang limp in the bassinet. Verify with a 30 fps CDP screencast at 390×844 (lamp off → 6 s → lamp on → 5 s): no snap > 0.3 s of a big arm move.
+
+## B. URL parameter meshy (read once at startup, src/config, pure parse in core with tests)
+- meshy=false (default): everything as in A.
+- meshy=true: use Meshy clips for the bassinet sleep chain only. Animation-only GLB manifest key char_baby_boy_newborn_tripo_v1_meshy (skeleton + clips, NO mesh; Armature/Pelvis/Head rest matches the game GLB → bind by bone name to the game baby's skeleton): meshy_bassinet_idle (loop 6.63 s), meshy_fall_asleep (7.43 s), meshy_sleep_idle (loop), meshy_wake_up (7.43 s). Same chain logic as A with these names (no variants). Load lazily (sleep screen) and fall back to A if it fails.
+- meshy=all: every baby clip from Meshy. A second animation GLB char_baby_boy_newborn_tripo_v1_meshy_all is being produced now by ART (not there yet). Design the mapping as config: for each logical clip role (stand_idle pool, highchair_idle pool, tub_idle pool, lie_idle pool, bassinet chain, reaction clips per pose: react_<key>[_pose]) → clip name in that GLB, and fall back to the meshy=true / default clip when a role has no Meshy clip. Meshy reactions will be FULL-BODY clips (not additive deltas): play them as one-shot base overrides with a short crossfade back to the idle pool, not via makeClipAdditive. Write the config with the expected names below; missing clips just fall back.
+  Expected names in _meshy_all: meshy_stand_idle, meshy_stand_look, meshy_stand_wave, meshy_laugh_stand, meshy_giggle_stand, meshy_kick_stand, meshy_pet_stand, meshy_soothe_stand, meshy_refuse_stand, meshy_cry_stand, meshy_yawn_stand, meshy_highchair_idle, meshy_highchair_var, meshy_laugh_highchair, meshy_cry_highchair, meshy_refuse_highchair, meshy_bottle_highchair, meshy_kick_seat, meshy_tub_idle, meshy_laugh_tub, meshy_cry_tub, meshy_lie_idle, meshy_lie_var, meshy_laugh_lie, meshy_giggle_lie, meshy_kick_lie, meshy_cry_lie, meshy_pet_lie, meshy_soothe_lie (plus the 4 sleep-chain clips in the _meshy GLB). bottle: keep the prop attached to bottle_grip if the node exists in the game GLB (it does), regardless of the clip set.
+- Asset contract: tests/assets/glb.test.ts + src/core/assetCheck.ts treat every manifest GLB matching the baby name as a full baby. Add an animation-only contract for *_meshy / *_meshy_all (bones ⊆ Tripo rig names, required clips for _meshy = the 4 above; for _meshy_all only check names start with meshy_; no mesh/morph/triangle checks; size ≤ 1.5 MB). The manifest entry for _meshy already exists (npm test currently fails on it — fix that); the _meshy_all entry will appear later; tests must pass with or without it.
+- Show the active set in the ?debug=1 overlay and expose window.__babylove.clipSet.
+
+## Proof
+npm run build, npm test, npm run lint, npm run coverage, npm run smoke (add: for meshy=false and meshy=true, lamp off → idleClip goes fall_asleep→sleep_idle; lamp on → wake_up→bassinet_idle) must pass. Screencast frame sheets for both sets into playwright-report/t413/. Report results + changed files.

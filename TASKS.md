@@ -55,5 +55,7 @@ Quyết định: 3D mềm (không viền), không micro, sơ sinh ngồi ghế r
 - [done] [DEV] T4.7 Màn chào, tạo bé, hướng dẫn lần đầu, quà đăng nhập 7 ngày, màn kết thúc + kỷ lục, luật ngủ/thức (save v5).
 - [done] [DEV] T4.8 Tắm (bọt 8 vùng, vòi sen), khăn ướt, thay bỉm, bẩn 3 mức, chạm để cho ăn.
 - [done] [DEV] T4.9 Âm thanh CC0 + cài đặt (nhạc/âm/rung), nhu cầu (khóc, nút đỏ, banner), smoke Playwright (`npm run smoke`).
+- [done] [DEV/ART] T4.10–T4.13, A4.F1, A4.G2–G4: chạm mọi màn, nhìn theo ngón tay, biểu cảm texture, clip phản ứng, chuỗi ngủ ở nôi, tham số `?meshy=false|true|all` (xem HANDOVER.md).
+- [todo] [OWNER] Chọn bộ hoạt ảnh (Blender / Meshy nôi / toàn Meshy).
 - [todo] [LEAD] Test trên Android thật (cần bật lại wireless adb) và so với game tham khảo.
 - [todo] [DEV] Sự kiện thời tiết + Tủ thuốc/bệnh (M2).
