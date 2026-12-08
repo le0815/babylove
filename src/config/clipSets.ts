@@ -1,4 +1,5 @@
 import type { Reaction } from '../core/animState';
+import type { ClipSanitizeConfig } from '../core/clipSanitizer';
 import type { ReactionPose } from './reactionClips';
 
 export const clipSetQuery = 'meshy';
@@ -19,7 +20,17 @@ export const meshyBassinetClips = {
   wake: 'meshy_wake_up',
 } as const satisfies Record<keyof typeof bassinetClips, string>;
 
-export const clipFades = { bassinetSeconds: 0.1, fullBodyReactionMs: 100 };
+export const clipFades = { bassinetSeconds: 0.25, fullBodyReactionMs: 220 };
+
+export const clipSanitizeConfig: ClipSanitizeConfig = {
+  fps: 30,
+  spikeDeg: 25,
+  maxCluster: 6,
+  maxDegPerSec: 360,
+  maxPosMetersPerSec: 0.15,
+  maxPasses: 48,
+  meshyHeadMaxDeg: 26,
+};
 
 // Left arm keys around the baked IK flips in the 30 fps Blender takes.
 export const bassinetArmKeyRanges: Readonly<

@@ -1,5 +1,11 @@
 import { idlePools, idleBlend } from '../../config/idlePools';
+import {
+  clampQuaternionExcursion,
+  sanitizePositionTrack,
+  sanitizeQuaternionTrack,
+} from '../../core/clipSanitizer';
 import { nextIdleClip } from '../../core/idlePool';
+import { smoothstep } from '../../core/renderCurves';
 import {
   AnimationClip,
   AnimationMixer,
@@ -9,7 +15,11 @@ import {
   type Object3D,
 } from 'three';
 import { CHARACTER } from '../../config/character';
-import { bassinetArmKeyRanges, clipFades } from '../../config/clipSets';
+import {
+  bassinetArmKeyRanges,
+  clipFades,
+  clipSanitizeConfig,
+} from '../../config/clipSets';
 import { reactionClips } from '../../config/reactionClips';
 
 export type TripoGesture = 'wave_arms' | 'grasp' | 'grasp_L' | 'grasp_R';
@@ -27,37 +37,77 @@ type Overlay = {
 const armTrack = /^[LR]_(Clavicle|Upperarm|Forearm|Hand)\.quaternion$/;
 const digitTrack = /^[LR]_(Thumb|Index|Mid|Ring|Pinky)[123]\.quaternion$/;
 
-export function prepareBassinetClip(source: AnimationClip) {
+export function sanitizeAnimationClip(source: AnimationClip): AnimationClip {
   const range = bassinetArmKeyRanges[source.name];
-  if (!range) return source;
+  const isMeshy = source.name.startsWith('meshy_');
   const clip = source.clone();
-  const [first, last] = range;
   for (const track of clip.tracks) {
-    if (!/^L_(Upperarm|Forearm|Hand)\.quaternion$/.test(track.name)) continue;
-    const { times } = track;
-    const size = track.getValueSize();
-    const keep = (time: number) => {
-      const frame = Math.round(time * CHARACTER.tripo.fps);
-      return (
-        time === times[0] ||
-        time === times[times.length - 1] ||
-        frame < first ||
-        frame > last
+    if (range && /^L_(Upperarm|Forearm|Hand)\.quaternion$/.test(track.name)) {
+      const [first, last] = range;
+      const { times } = track;
+      const size = track.getValueSize();
+      const keep = (time: number) => {
+        const frame = Math.round(time * CHARACTER.tripo.fps);
+        return (
+          time === times[0] ||
+          time === times[times.length - 1] ||
+          frame < first ||
+          frame > last
+        );
+      };
+      // Let the quaternion interpolant bridge the baked flip between intact keys.
+      track.times = times.filter(keep);
+      track.values = track.values.filter((_, index) =>
+        keep(times[Math.floor(index / size)]),
       );
-    };
-    // Let the quaternion interpolant bridge the baked flip between intact keys.
-    track.times = times.filter(keep);
-    track.values = track.values.filter((_, index) =>
-      keep(times[Math.floor(index / size)]),
-    );
+    }
+
+    if (track.name.endsWith('.quaternion')) {
+      const cleaned = sanitizeQuaternionTrack(
+        track.times,
+        track.values,
+        clipSanitizeConfig,
+      );
+      let values = cleaned.values;
+      let modified = cleaned.modified;
+      if (isMeshy && track.name === 'Head.quaternion') {
+        const clamped = clampQuaternionExcursion(
+          values,
+          clipSanitizeConfig.meshyHeadMaxDeg,
+        );
+        if (clamped.modified) {
+          values = clamped.values;
+          modified = true;
+        }
+      }
+      if (modified) {
+        track.times = cleaned.times;
+        track.values = values;
+      }
+    } else if (track.name.endsWith('.position')) {
+      const cleaned = sanitizePositionTrack(
+        track.times,
+        track.values,
+        clipSanitizeConfig,
+      );
+      if (cleaned.modified) {
+        track.times = cleaned.times;
+        track.values = cleaned.values;
+      }
+    }
   }
   return clip;
+}
+
+export function prepareBassinetClip(source: AnimationClip) {
+  return sanitizeAnimationClip(source);
 }
 
 export class TripoClips {
   private readonly mixer: AnimationMixer;
   private idle?: AnimationAction;
   private bottleBase?: AnimationAction;
+  private lieBase?: AnimationAction;
   private base?: AnimationClip;
   private idleLocked = false;
   private transitionStartedAt?: number;
@@ -95,6 +145,7 @@ export class TripoClips {
         (this.active?.spec.fullBody &&
           this.active.action.getEffectiveWeight() > 0) ||
         this.bottleBase?.isScheduled() ||
+        this.lieBase?.isScheduled() ||
         action !== this.idle ||
         this.pool.length < 2
       )
@@ -128,6 +179,18 @@ export class TripoClips {
       const overlay = new AnimationClip(key, src.duration, tracks);
       AnimationUtils.makeClipAdditive(overlay, 0, src);
       this.overlays.set(key, overlay);
+      if (key === 'grasp_L' || key === 'grasp_R') {
+        const digitOnly = tracks
+          .filter(({ name }) => digitTrack.test(name))
+          .map((track) => track.clone());
+        const lieOverlay = new AnimationClip(
+          key + '_lie',
+          src.duration,
+          digitOnly,
+        );
+        AnimationUtils.makeClipAdditive(lieOverlay, 0, src);
+        this.overlays.set(key + '_lie', lieOverlay);
+      }
     }
   }
   get idleClip() {
@@ -241,8 +304,9 @@ export class TripoClips {
       const duration = this.idle.getClip().duration;
       this.idle.time = Math.min(elapsed, duration);
       if (elapsed >= duration) {
-        this.replaceIdle(this.base!);
-        // The terminal pose matches the next idle at frame zero.
+        this.transitionStartedAt = undefined;
+        // Smoothly crossfade from the final transition frame into the next idle.
+        this.transition(this.base!, clipFades.bassinetSeconds);
         delta = Math.min(delta, elapsed - duration);
       } else {
         overlay = undefined;
@@ -251,15 +315,16 @@ export class TripoClips {
     if (this.blend && this.idle) {
       const blend = this.blend;
       blend.elapsed += delta;
-      const remaining = Math.max(0, 1 - blend.elapsed / blend.duration);
+      const progress = Math.min(1, blend.elapsed / blend.duration);
+      const remaining = 1 - smoothstep(progress);
       let weight = 1;
       for (const [from, initial] of blend.from) {
         from.setEffectiveWeight(initial * remaining);
         weight -= initial * remaining;
-        if (!remaining) from.stop();
+        if (progress >= 1) from.stop();
       }
       this.idle.setEffectiveWeight(weight);
-      if (!remaining) this.blend = undefined;
+      if (progress >= 1) this.blend = undefined;
     }
     this.idle?.play();
     if (
@@ -314,14 +379,22 @@ export class TripoClips {
         }
       }
     }
-    for (const [action, { until, duration, weight }] of this.outgoing) {
+    for (const [action, { until, duration, weight, spec }] of this.outgoing) {
       if (now >= until || weight === 0) {
         action.stop();
         if (this.replays.delete(action))
           this.mixer.uncacheClip(action.getClip());
         this.outgoing.delete(action);
       } else {
-        action.setEffectiveWeight((weight * (until - now)) / duration);
+        const clipDuration = action.getClip().duration;
+        if (clipDuration > 0 && delta > 0) {
+          action.time = spec.loop
+            ? (action.time + delta) % clipDuration
+            : Math.min(clipDuration, action.time + delta);
+        }
+        action.setEffectiveWeight(
+          weight * smoothstep((until - now) / duration),
+        );
       }
     }
     if (overlay && this.active) {
@@ -342,24 +415,32 @@ export class TripoClips {
               ? (duration * elapsed) / (endsAt - startedAt)
               : seconds,
           );
-      action.setEffectiveWeight(
-        Math.max(0, Math.min(1, elapsed / fadeMs, (end - now) / fadeMs)),
-      );
+      const fadeIn = smoothstep(elapsed / fadeMs);
+      const fadeOut = smoothstep((end - now) / fadeMs);
+      action.setEffectiveWeight(fadeIn * fadeOut);
     }
     this.updateMixer(delta);
     this.fingers.forEach(
       (prop, i) =>
         (prop.visible =
-          !!this.active && overlay?.name === (i === 0 ? 'grasp_L' : 'grasp_R')),
+          !!this.active &&
+          (overlay?.name === (i === 0 ? 'grasp_L' : 'grasp_R') ||
+            overlay?.name === (i === 0 ? 'grasp_L_lie' : 'grasp_R_lie'))),
     );
   }
   private updateMixer(delta: number) {
     let bottleWeight = 0;
+    let lieRefWeight = 0;
+    const idleName = this.idle?.getClip().name ?? '';
+    const onBassinetBase =
+      idleName.startsWith('bassinet_idle') || idleName.startsWith('sleep_idle');
     const fullBody: AnimationAction[] = [];
     const collect = (action: AnimationAction, spec: Overlay) => {
       if (spec.fullBody) fullBody.push(action);
       else if (spec.name === 'react_bottle')
         bottleWeight += action.getEffectiveWeight();
+      else if (onBassinetBase && spec.name.endsWith('_lie'))
+        lieRefWeight += action.getEffectiveWeight();
     };
     if (this.active) collect(this.active.action, this.active.spec);
     for (const [action, { spec }] of this.outgoing) collect(action, spec);
@@ -376,6 +457,21 @@ export class TripoClips {
       fullBody.push(this.bottleBase);
     } else {
       if (this.bottleBase?.isScheduled()) this.bottleBase.stop();
+    }
+
+    // *_lie additive reactions are authored relative to lie_idle (arms out).
+    // Blending bassinet_idle -> lie_idle by reaction weight prevents double-folded
+    // arms from clipping into the chest and mattress.
+    if (lieRefWeight > 0 && !this.lieBase) {
+      const base = this.clips.get('lie_idle');
+      if (base) this.lieBase = this.mixer.clipAction(base.clone());
+    }
+    if (this.lieBase && lieRefWeight > 0) {
+      this.lieBase.paused = true;
+      this.lieBase.setEffectiveWeight(Math.min(1, lieRefWeight)).play();
+      fullBody.push(this.lieBase);
+    } else {
+      if (this.lieBase?.isScheduled()) this.lieBase.stop();
     }
     const weight = fullBody.reduce(
       (total, action) => total + action.getEffectiveWeight(),

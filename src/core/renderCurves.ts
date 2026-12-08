@@ -25,7 +25,7 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-function smooth(value: number): number {
+export function smoothstep(value: number): number {
   const t = clamp01(value);
   return t * t * (3 - 2 * t);
 }
@@ -35,17 +35,18 @@ export function particleOpacity(
   curve: ParticleCurve,
 ): number {
   return (
-    smooth(progress / curve.fadeIn) *
-    smooth((1 - progress) / (1 - curve.fadeOut))
+    smoothstep(progress / curve.fadeIn) *
+    smoothstep((1 - progress) / (1 - curve.fadeOut))
   );
 }
 
 export function particleScale(progress: number, curve: ParticleCurve): number {
   const [start, peak, end] = curve.scale;
   if (progress < curve.peakAt) {
-    return start + (peak - start) * smooth(progress / curve.peakAt);
+    return start + (peak - start) * smoothstep(progress / curve.peakAt);
   }
   return (
-    peak + (end - peak) * smooth((progress - curve.peakAt) / (1 - curve.peakAt))
+    peak +
+    (end - peak) * smoothstep((progress - curve.peakAt) / (1 - curve.peakAt))
   );
 }

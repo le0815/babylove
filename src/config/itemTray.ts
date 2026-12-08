@@ -68,9 +68,14 @@ export const feedConfig = {
   shrinkMs: 230,
   arcHeight: 0.095,
   milkSize: 0.118,
-  // Model metres in bottle_grip. +Y points from the palms to the mouth.
-  heldMilkSize: 0.105,
-  heldMilkTipY: 0.063,
+  // Model metres for mouth-anchored drinking bottle (+Y points into mouth).
+  heldMilkSize: 0.165,
+  heldMilkTipY: 0.078,
+  heldMilkTiltDeg: 62,
+  heldMilkLipDepth: 0.008,
+  heldMilkBobDeg: 2.8,
+  heldMilkBobMs: 420,
+  heldMilkPullOut: 0.12,
   pacifierSize: 0.058,
   medicineSize: 0.083,
   milkTilt: -55,

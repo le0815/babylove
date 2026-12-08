@@ -14,5 +14,5 @@ export const idleBlend = {
   baseWeight: 3,
   variantWeight: 1,
   maxBaseLoops: 2,
-  fadeSeconds: 0.3,
+  fadeSeconds: 0.55,
 };

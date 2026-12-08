@@ -15,6 +15,7 @@ import { needsConfig } from './config/needs';
 import { settingsConfig } from './config/settings';
 import { emptyNeeds, updateNeeds } from './core/needs';
 import { createSettings, readSettings } from './ui/Settings';
+import { createStatsMenu } from './ui/StatsMenu';
 import { createLifecycle } from './ui/Lifecycle';
 import { createTutorial } from './ui/Tutorial';
 import { dailyGift } from './core/dailyGift';
@@ -570,6 +571,42 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
           settings = updated;
           audio.setSettings(updated);
         });
+    const openStats = reviewing
+      ? undefined
+      : createStatsMenu(playUi, () => data, {
+          setStat(key, value) {
+            if (!playing) return;
+            const clamped = Math.max(0, Math.min(100, value));
+            data = { ...data, baby: { ...data.baby, [key]: clamped } };
+            persist();
+            active?.refresh();
+          },
+          setMany(values) {
+            if (!playing) return;
+            const nextBaby = { ...data.baby };
+            for (const [key, value] of Object.entries(values) as [
+              StatKey,
+              number,
+            ][]) {
+              nextBaby[key] = Math.max(0, Math.min(100, value));
+            }
+            data = { ...data, baby: nextBaby };
+            persist();
+            active?.refresh();
+          },
+          addCoins(amount) {
+            if (!playing) return;
+            data = {
+              ...data,
+              progress: {
+                ...data.progress,
+                coins: data.progress.coins + amount,
+              },
+            };
+            persist();
+            active?.refresh();
+          },
+        });
     const hud = reviewing
       ? undefined
       : createHud(
@@ -579,6 +616,7 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
             if (data.tutorial === 'done') shop?.open();
           },
           () => openSettings?.(),
+          () => openStats?.(),
         );
     function feedback(outcome: Reward, reactToLevel = true) {
       if (outcome.expGained || outcome.coinsGained) {

@@ -82,13 +82,13 @@ test('uses available all-mode roles and loads the sleep fallback only on demand'
   );
   mixer.setBase(base);
   const overlay = { ...reaction!, startedAt: 0, endsAt: Infinity };
-  mixer.update(0.05, 50, overlay);
-  expect(pelvis.position.y).toBeCloseTo(2.525);
-  mixer.update(0.45, 500, overlay);
+  mixer.update(0.11, 110, overlay);
+  expect(pelvis.position.y).toBeCloseTo(2.555);
+  mixer.update(0.39, 500, overlay);
   expect(pelvis.position.y).toBeCloseTo(3.5);
-  mixer.update(0.45, 950, overlay);
-  expect(pelvis.position.y).toBeCloseTo(2.975);
-  mixer.update(0.55, 1500, overlay);
+  mixer.update(0.39, 890, overlay);
+  expect(pelvis.position.y).toBeCloseTo(2.945);
+  mixer.update(0.61, 1500, overlay);
   expect(pelvis.position.y).toBeCloseTo(2);
 
   await meshy.prepare(true);
@@ -137,27 +137,27 @@ test('bassinet transitions are one-shots and interrupt a pool crossfade smoothly
   );
   clips.setBase(awake);
   clips.update(1, 1000);
-  clips.update(0.15, 1150);
+  clips.update(0.275, 1275);
   expect(root.position.x).toBeCloseTo(0.1);
-  clips.playTransition(fall, sleeping, 1150);
-  clips.update(0, 1150);
+  clips.playTransition(fall, sleeping, 1275);
+  clips.update(0, 1275);
   expect(clips.idleClip).toBe(fall.name);
   expect(root.position.x).toBeCloseTo(0.1);
-  clips.update(0.5, 1650);
+  clips.update(0.5, 1775);
   expect(root.position.x).toBeCloseTo(0.5);
-  clips.playTransition(wake, awake, 1650);
-  clips.update(0, 1650);
+  clips.playTransition(wake, awake, 1775);
+  clips.update(0, 1775);
   expect(root.position.x).toBeCloseTo(0.5);
-  clips.update(0.1, 1750);
+  clips.update(0.25, 2025);
   expect(clips.idleClip).toBe(wake.name);
-  expect(root.position.x).toBeCloseTo(0.9);
-  clips.update(0.9, 2650);
+  expect(root.position.x).toBeCloseTo(0.75);
+  clips.update(0.75, 2775);
   expect(clips.idleClip).toBe(awake.name);
-  expect(root.position.x).toBe(0);
-  clips.playTransition(fall, sleeping, 2650);
-  clips.update(1.5, 4150);
+  expect(root.position.x).toBeCloseTo(0);
+  clips.playTransition(fall, sleeping, 2775);
+  clips.update(1.5, 4275);
   expect(clips.idleClip).toBe(sleeping.name);
-  expect(root.position.x).toBe(1);
+  expect(root.position.x).toBeCloseTo(1);
 });
 
 test('reaction overlays keep translations and fade held deltas into and out of the base', () => {
@@ -200,8 +200,8 @@ test('reaction overlays keep translations and fade held deltas into and out of t
   clips.update(0.15, 1350, crying);
   expect(pelvis.position.y).toBeCloseTo(2 + 0.5 * 1.3);
   clips.update(0.85, 2200, crying);
-  // The clip has looped back to its authored nonzero initial delta.
-  expect(pelvis.position.y).toBeCloseTo(2 + 2 / 3);
+  // The clip has looped back to its authored nonzero initial delta (smoothstep(2/3) = 20/27).
+  expect(pelvis.position.y).toBeCloseTo(2 + 20 / 27);
   clips.update(0.2, 2400, crying);
   expect(pelvis.position.y).toBeCloseTo(2);
   clips.update(0.016, 2416);
@@ -955,12 +955,51 @@ test('Tripo base poses preserve the authored skeleton and gaze follows anatomica
             expect(angle, sample).toBeLessThan(
               MathUtils.degToRad(Math.hypot(yawDegrees, pitchDegrees)),
             );
+          } else if (
+            ['Spine01', 'Spine02', 'L_Clavicle', 'R_Clavicle', 'Head'].includes(
+              node.name,
+            )
+          ) {
+            // 3D kinetic gaze chain & breathing stay strictly within natural anatomical bounds.
+            expect(angle, sample).toBeLessThan(MathUtils.degToRad(12));
           } else {
             expect(angle, sample).toBeLessThan(0.001);
           }
         });
       }
       action.stop();
+    }
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+test('bassinet *_lie reactions keep both hands clear of the chest and mattress', async () => {
+  vi.stubGlobal('self', globalThis);
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1 }));
+  try {
+    mockRoomAssets();
+    const loader = new AssetLoader();
+    const asset = await loader.load(tripoContract.key);
+    const controller = new BabyController(asset, 0, () => 0);
+    const stats = createBaby(0);
+    const point = new Vector3(0, 1, 1);
+    const spine = asset.scene.getObjectByName('Spine02')!;
+    const handL = asset.scene.getObjectByName('L_Hand')!;
+    const handR = asset.scene.getObjectByName('R_Hand')!;
+
+    for (const key of ['cry', 'laugh', 'giggle', 'refuse', 'yawn'] as const) {
+      controller.setScreenClip('bassinet_idle', false, 0, false, 'lie');
+      expect(controller.react(key, 0)).toBe(true);
+      // Sample mid-reaction at full weight (500ms)
+      controller.update(500, 500, stats, point, false);
+      asset.scene.updateMatrixWorld(true);
+      const chestPos = spine.getWorldPosition(new Vector3());
+      const distL = handL.getWorldPosition(new Vector3()).distanceTo(chestPos);
+      const distR = handR.getWorldPosition(new Vector3()).distanceTo(chestPos);
+      expect(distL, `${key} L_Hand`).toBeGreaterThan(0.075);
+      expect(distR, `${key} R_Hand`).toBeGreaterThan(0.075);
     }
   } finally {
     vi.restoreAllMocks();

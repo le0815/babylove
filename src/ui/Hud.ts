@@ -45,6 +45,7 @@ export function createHud(
   read: () => SaveData,
   openShop: () => void,
   openSettings: () => void,
+  openStats?: () => void,
 ) {
   const bar = document.createElement('header');
   bar.className = 'hud';
@@ -75,6 +76,10 @@ export function createHud(
   stats.hidden = true;
   let timer: ReturnType<typeof setTimeout>;
   heart.onclick = () => {
+    if (openStats) {
+      openStats();
+      return;
+    }
     const data = read();
     const labels = (Object.keys(STATS.initial) as StatKey[]).map((key) => {
       const label = document.createElement('span');

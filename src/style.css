@@ -1147,3 +1147,90 @@ body {
   font: inherit;
   cursor: pointer;
 }
+
+.stats-panel {
+  box-sizing: border-box;
+  width: min(86cqw, 336px);
+  padding: 16px;
+  border: 1px solid #fff;
+  border-radius: 20px;
+  background: #fff6e8;
+  color: #603f45;
+  font:
+    600 clamp(13px, 3.6cqw, 16px)/1.35 ui-rounded,
+    system-ui,
+    sans-serif;
+  box-shadow: 0 12px 38px #67454d52;
+}
+
+.stats-panel::backdrop {
+  background: #51343b50;
+}
+
+.stats-panel h2 {
+  margin: 0 0 10px;
+  font-size: 1.25em;
+}
+
+.stats-sliders {
+  display: grid;
+  gap: 8px;
+}
+
+.stat-row {
+  display: grid;
+  gap: 4px;
+  padding: 4px 2px;
+  border-bottom: 1px solid #ead4cc;
+}
+
+.stat-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.stat-row input[type='range'] {
+  width: 100%;
+  accent-color: #e87a90;
+  cursor: pointer;
+}
+
+.stats-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.stats-presets button {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #ebc6ad;
+  border-radius: 99px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 0.88em;
+  cursor: pointer;
+}
+
+.stats-deadline {
+  margin: 10px 0 0;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
+.stats-panel > button {
+  display: block;
+  min-height: 44px;
+  margin: 12px 0 0 auto;
+  padding: 0 18px;
+  border: 1px solid #ebc6ad;
+  border-radius: 99px;
+  background: #f9e2ce;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

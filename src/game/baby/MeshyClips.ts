@@ -10,6 +10,7 @@ import {
 import type { ReactionPose } from '../../config/reactionClips';
 import type { Reaction } from '../../core/animState';
 import type { AssetLoader } from '../assets/AssetLoader';
+import { sanitizeAnimationClip } from './TripoClips';
 
 export class MeshyClips {
   private all?: Map<string, AnimationClip>;
@@ -91,7 +92,7 @@ export class MeshyClips {
               duration > 0 &&
               tracks.length > 0,
           )
-          .map((clip) => [clip.name, clip]),
+          .map((clip) => [clip.name, sanitizeAnimationClip(clip)]),
       );
     } catch (error) {
       if (import.meta.env.DEV)
