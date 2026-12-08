@@ -1,3 +1,4 @@
+import { newGame } from '../../src/core/newGame';
 import { expect, it } from 'vitest';
 import { CHARACTER } from '../../src/config/character';
 import { STATS } from '../../src/config/stats';
@@ -31,18 +32,28 @@ it('classifies touches and ignores sleeping or crying babies', async () => {
 });
 
 it('rewards positive reactions under one shared rolling hourly cap', () => {
-  const baby = createBaby(0);
-  const limit = CHARACTER.mood.maxTouchesPerHour;
-  const taps = Array.from({ length: limit - 1 }, (_, index) => index);
-  const last = rewardTouch(baby, taps, limit);
-  expect(last.state.mood).toBe(baby.mood + 1);
-  expect(last.touches).toHaveLength(limit);
-  expect(rewardTouch(last.state, last.touches, limit + 1).state).toBe(
-    last.state,
+  const save = newGame('boy', 'A', 0);
+  let outcome = rewardTouch(save, [], 0);
+  expect(outcome.reward?.expGained).toBe(1);
+  expect(outcome.save.progress.coins).toBe(save.progress.coins + 1);
+  for (let i = 1; i < CHARACTER.mood.maxTouchesPerHour; i++)
+    outcome = rewardTouch(outcome.save, outcome.touches, i);
+  expect(outcome.save.baby.mood).toBe(
+    save.baby.mood + CHARACTER.mood.maxTouchesPerHour,
   );
+  expect(outcome.save.progress.exp).toBe(10);
+  expect(rewardTouch(outcome.save, outcome.touches, 11).save).toBe(
+    outcome.save,
+  );
+  expect(rewardTouch(outcome.save, [], 11).reward?.expGained).toBe(0);
   expect(
-    rewardTouch(last.state, last.touches, STATS.millisecondsPerHour).state.mood,
-  ).toBe(baby.mood + 2);
-  const full = { ...baby, mood: STATS.max };
-  expect(rewardTouch(full, [], 0)).toEqual({ state: full, touches: [] });
+    rewardTouch(outcome.save, outcome.touches, STATS.millisecondsPerHour).reward
+      ?.expGained,
+  ).toBe(1);
+  expect(
+    rewardTouch({ ...save, baby: { ...save.baby, mood: 91 } }, [], 0).reward
+      ?.expGained,
+  ).toBe(0);
+  const full = { ...save, baby: { ...save.baby, mood: STATS.max } };
+  expect(rewardTouch(full, [], 0).save).toBe(full);
 });

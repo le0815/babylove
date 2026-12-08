@@ -11,8 +11,11 @@ export const PROGRESSION = {
     15: 'crawl',
     21: 'walk',
     25: 'talk',
-  } as Record<number, string>,
+  } as const satisfies Record<number, string>,
 } as const;
 export const expRequired = (level: number): number =>
   50 + 25 * (Math.min(level, 30) - 1);
 export const levelReward = (level: number): number => 20 + 5 * level;
+
+export type Milestone =
+  (typeof PROGRESSION.milestones)[keyof typeof PROGRESSION.milestones];

@@ -13,6 +13,7 @@ export const RENDER = {
   exposure: 1,
   coreTickIntervalMs: 1000,
   materials: {
+    tripo: { saturation: 0.68, brightness: 1.12 },
     character: {
       roughness: 0.82,
       wrap: 0.38,
@@ -77,6 +78,18 @@ export const RENDER = {
     eyeOffset: [0.043, 0.088, 0.095],
     surfaceLift: 0.034,
     kinds: {
+      confetti: {
+        color: '#ffa6bd',
+        lifetime: [0.9, 1.5],
+        speed: [0.55, 0.95],
+        spread: 0.65,
+        gravity: -1.6,
+        size: 0.055,
+        scale: [0.6, 1, 0.8],
+        peakAt: 0.15,
+        fadeIn: 0.04,
+        fadeOut: 0.7,
+      },
       heart: {
         color: '#ff8faf',
         lifetime: [0.65, 0.95],
@@ -100,6 +113,30 @@ export const RENDER = {
         peakAt: 0.27,
         fadeIn: 0.1,
         fadeOut: 0.42,
+      },
+      bubble: {
+        color: '#d3f7ff',
+        lifetime: [0.8, 1.4],
+        speed: [0.2, 0.45],
+        spread: 0.18,
+        gravity: 0.08,
+        size: 0.051,
+        scale: [0.45, 1, 1.22],
+        peakAt: 0.4,
+        fadeIn: 0.06,
+        fadeOut: 0.38,
+      },
+      water: {
+        color: '#b9eeff',
+        lifetime: [0.37, 0.62],
+        speed: [-0.75, -0.48],
+        spread: 0.056,
+        gravity: -1.3,
+        size: 0.045,
+        scale: [0.65, 1, 0.65],
+        peakAt: 0.25,
+        fadeIn: 0.08,
+        fadeOut: 0.45,
       },
       tear: {
         color: '#85c1f2',

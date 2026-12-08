@@ -1,6 +1,9 @@
 import { initialProgress, type ProgressState } from './progression';
 import { initialInventory, type Inventory } from './inventory';
 import { SAVE } from '../config/save';
+import { lifecycle } from '../config/lifecycle';
+import type { DailyGift } from './dailyGift';
+import { isTutorialStep, type TutorialStep } from './tutorial';
 import { STATS } from '../config/stats';
 import { clearStats, tick, type BabyState } from './babyState';
 
@@ -10,7 +13,10 @@ export interface Storage {
   removeItem(key: string): void;
 }
 export type SaveData = {
-  version: 4;
+  version: 5;
+  tutorial: TutorialStep;
+  dailyGift: DailyGift | null;
+  sleepRewardPending: boolean;
   inventory: Inventory;
   progress: ProgressState;
   savedAt: number;
@@ -18,6 +24,13 @@ export type SaveData = {
   baby: BabyState;
 };
 export const migrations: Record<number, (old: unknown) => unknown> = {
+  4: (old) => ({
+    ...(old as object),
+    version: 5,
+    tutorial: 'done',
+    dailyGift: null,
+    sleepRewardPending: false,
+  }),
   3: (old) => {
     const value = old as { savedAt: number; profile: object };
     return {
@@ -64,13 +77,21 @@ export function parse(raw: string | null): SaveData | null {
       !object(value.inventory)
     )
       return null;
-    const { profile, baby, progress, inventory } = value;
+    const { profile, baby, progress, inventory, dailyGift } = value;
     const validWindow = (w: unknown) =>
       object(w) &&
       finite(w.startedAt) &&
       Number.isInteger(w.count) &&
       (w.count as number) >= 0;
     if (
+      !isTutorialStep(value.tutorial) ||
+      typeof value.sleepRewardPending !== 'boolean' ||
+      (dailyGift !== null &&
+        (!object(dailyGift) ||
+          !Number.isSafeInteger(dailyGift.day) ||
+          !Number.isInteger(dailyGift.streak) ||
+          (dailyGift.streak as number) < 1 ||
+          (dailyGift.streak as number) > lifecycle.dailyGiftCoins.length)) ||
       !object(inventory.counts) ||
       !object(inventory.owned) ||
       !object(inventory.cooldowns) ||
@@ -120,6 +141,33 @@ export function comeBackBefore(savedAt: number): number {
   return savedAt + absenceResetMs;
 }
 
+export function resumeSaved(data: SaveData, now: number) {
+  const lastSeenAt = data.savedAt;
+  const elapsed = Math.max(0, now - lastSeenAt);
+  const offlineHours = elapsed / STATS.millisecondsPerHour;
+  if (elapsed > absenceResetMs) {
+    return {
+      data: { ...data, baby: clearStats(data.baby) },
+      offlineHours,
+      absent: true,
+    };
+  }
+  return {
+    data: {
+      ...data,
+      baby:
+        now < lastSeenAt
+          ? data.baby
+          : tick(data.baby, now, {
+              offline: true,
+              musicMobile: !!data.inventory.owned.music_mobile,
+            }),
+    },
+    offlineHours,
+    absent: false,
+  };
+}
+
 export function load(
   storage: Storage,
   now: number,
@@ -131,30 +179,7 @@ export function load(
       if (raw !== null) storage.setItem(SAVE.backupKey, raw);
       return null;
     }
-    const lastSeenAt = data.savedAt;
-    const elapsed = Math.max(0, now - lastSeenAt);
-    const offlineHours = elapsed / STATS.millisecondsPerHour;
-    if (elapsed > absenceResetMs) {
-      return {
-        data: { ...data, baby: clearStats(data.baby) },
-        offlineHours,
-        absent: true,
-      };
-    }
-    return {
-      data: {
-        ...data,
-        baby:
-          now < lastSeenAt
-            ? data.baby
-            : tick(data.baby, now, {
-                offline: true,
-                musicMobile: !!data.inventory.owned.music_mobile,
-              }),
-      },
-      offlineHours,
-      absent: false,
-    };
+    return resumeSaved(data, now);
   } catch {
     return null;
   }
@@ -176,5 +201,13 @@ export function hasSave(storage: Storage): boolean {
     return parse(storage.getItem(SAVE.key)) !== null;
   } catch {
     return false;
+  }
+}
+
+export function clearSave(storage: Storage): void {
+  try {
+    storage.removeItem(SAVE.key);
+  } catch {
+    /* Storage may be unavailable. */
   }
 }

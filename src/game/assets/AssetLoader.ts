@@ -1,3 +1,4 @@
+import { TextureLoader, SRGBColorSpace, type Texture } from 'three';
 import {
   GLTFLoader,
   type GLTF,
@@ -12,6 +13,19 @@ export class AssetLoader {
 
   constructor(source: AssetManifest = manifest) {
     this.entries = new Map(source.assets.map((entry) => [entry.key, entry]));
+  }
+
+  has(key: string) {
+    return this.entries.has(key);
+  }
+
+  async loadTexture(key: string): Promise<Texture> {
+    const entry = this.entries.get(key);
+    if (entry?.type !== 'texture') throw new Error('Missing texture: ' + key);
+    const texture = await new TextureLoader().loadAsync(entry.file);
+    texture.flipY = false;
+    texture.colorSpace = SRGBColorSpace;
+    return texture;
   }
 
   async load(key: string): Promise<GLTF> {

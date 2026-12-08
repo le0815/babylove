@@ -1,4 +1,5 @@
 """A3.0b: bedroom (room_bedroom) v2 -- soft 3D, baby bouncer, baked lighting. Script-built.
+A4.R1: + anchor_stand / cam_stand for the home screen (baby standing on the rug left of the bouncer).
 
 Run:
   flatpak run org.blender.Blender -b --factory-startup \
@@ -14,6 +15,10 @@ Scene contract (ART_3D §8 + owner decisions 2026-11-30):
                    frames the baby in the bouncer at ~45 % of the frame height, centre a little
                    below the middle; HUD bands (top 0-13 %, bottom 78-100 %) hold no key detail.
   cam_sleep        9:16, frames the bassinet from above (sleep view).
+  cam_stand        9:16, vertical FOV 38 deg, looking down 8 deg at the standing baby (home screen);
+                   the 0.52 m baby fills ~55 % of the frame height.
+  anchor_stand     floor (rug top) under the feet of the standing baby, left of the bouncer; local axes
+                   = world (baby faces -Y, toward cam_stand).
   anchor_baby      seat contact point of the bouncer (baby origin goes here; local axes =
                    world: baby faces -Y, toward cam_main). Play pose_bouncer / idle there.
   anchor_bassinet  top of the mattress, centre of the lying baby (pose_bassinet / sleep).
@@ -49,6 +54,11 @@ CAM_DIST = 1.32                      # metres from the aim point (baby ~45 % of 
 AIM_UP = 0.135                       # aim point above the seat contact
 AIM_FWD = 0.075                      # aim point behind the seat contact (+Y)
 FRAME_SHIFT = 0.071                  # raise the aim so the baby sits a little below centre
+STAND = Vector((-0.66, -0.06, 0.010))   # anchor_stand: feet of the standing baby, on the rug (home screen)
+STAND_H = 0.52                          # standing baby height in game (0.6 m model x 0.86)
+STAND_PITCH = 8.0                       # cam_stand looks down a little
+STAND_DIST = 1.38                       # baby ~55 % of the frame height
+STAND_AIM_UP = 0.255                    # aim point above the feet (baby centred a little below the middle)
 FLOOR_A, FLOOR_B = "f3e3cf", "fff4e0"
 WALL, WALL_TRIM, WALL_LOW = "fbd3dc", "d9a0b0", "ffe9f0"
 WOOD, WOOD_D = "c99a6b", "a9714f"
@@ -467,6 +477,7 @@ def main():
     a_baby = empty("anchor_baby", seat_pt, "ARROWS")
     a_bassinet = empty("anchor_bassinet", a_bass, "ARROWS")
     a_tray = empty("anchor_tray", (0.0, BOUNCER.y - 0.55, 0.42))
+    a_stand = empty("anchor_stand", STAND, "ARROWS")  # home screen: baby stands here, faces -Y
     aim = seat_pt + Vector((0, AIM_FWD, AIM_UP + FRAME_SHIFT))
     p = math.radians(CAM_PITCH)
     cam = C.add_camera("cam_main", aim + Vector((0, -math.cos(p), math.sin(p))) * CAM_DIST, aim, vfov_deg=CAM_VFOV)
@@ -474,7 +485,11 @@ def main():
     s_aim = a_bass + Vector((0, 0.04, 0.06))
     cam_sleep = C.add_camera("cam_sleep", s_aim + Vector((0, -math.cos(sp), math.sin(sp))) * 1.25, s_aim,
                              vfov_deg=CAM_VFOV)
-    for c in (cam, cam_sleep):
+    st = math.radians(STAND_PITCH)
+    st_aim = STAND + Vector((0, 0, STAND_AIM_UP))
+    cam_stand = C.add_camera("cam_stand", st_aim + Vector((0, -math.cos(st), math.sin(st))) * STAND_DIST, st_aim,
+                             vfov_deg=CAM_VFOV)
+    for c in (cam, cam_sleep, cam_stand):
         c.data.dof.use_dof = False
     sc.camera = cam
     bpy.context.view_layer.update()
@@ -496,10 +511,10 @@ def main():
     assert lamp_tris <= 3000, lamp_tris
     assert hit_tris <= 64, hit_tris
     assert all(v <= 65535 for v in vtx.values()), vtx
-    for c in (cam, cam_sleep):
+    for c in (cam, cam_sleep, cam_stand):
         vf = math.degrees(c.data.angle_y)
         assert 35 <= vf <= 40, vf
-    req = ("cam_main", "cam_sleep", "anchor_baby", "anchor_bassinet", "anchor_tray", "window_main", "lamp",
+    req = ("cam_main", "cam_sleep", "cam_stand", "anchor_stand", "anchor_baby", "anchor_bassinet", "anchor_tray", "window_main", "lamp",
            "lamp_shade", "hit_lamp", "bouncer", "bassinet")
     for n in req:
         assert n in sc.objects, n
@@ -517,7 +532,13 @@ def main():
     if bad:
         frame_bad.append(("curtain in the middle of the top band", len(bad)))
     bpy.context.view_layer.update()
-    hit_targets = [("hit_lamp", shade.matrix_world.translation.copy(), 0.005),
+    view_st = lambda pnt: (lambda v: (v.x, 1 - v.y))(w2c(sc, cam_stand, Vector(pnt)))
+    stand_frame = {"feet": view_st(STAND), "head_top": view_st(STAND + Vector((0, 0, STAND_H)))}
+    stand_frac = stand_frame["feet"][1] - stand_frame["head_top"][1]
+    assert 0.5 <= stand_frac <= 0.6, stand_frac
+    assert stand_frame["head_top"][1] > 0.13 and stand_frame["feet"][1] < 0.8, stand_frame
+    hit_targets = [("anchor_stand", STAND, 0.001),
+                   ("hit_lamp", shade.matrix_world.translation.copy(), 0.005),
                    ("hit_lamp", hit.matrix_world.translation.copy(), 0.001),
                    ("anchor_baby", seat_pt, 0.001), ("anchor_bassinet", a_bass, 0.001)]
 
@@ -527,7 +548,7 @@ def main():
     g = C.glb_stats(glb)
     for n in req:
         assert n in g["nodes"], "missing node in glb: " + n
-    assert g["cameras"] == 2
+    assert g["cameras"] == 3
     C.report(NAME, [
         ("objects", ", ".join(sorted(o.name for o in sc.objects))),
         ("triangles per mesh", tri), ("vertices per mesh", vtx),
@@ -536,17 +557,21 @@ def main():
         ("cam_main", "loc %s pitch %.0f deg" % (tuple(round(v, 3) for v in cam.location), CAM_PITCH)),
         ("framing (x, y from top)", {k: tuple(round(v, 3) for v in xy) for k, xy in frame.items()}),
         ("anchor_baby", tuple(round(v, 3) for v in seat_pt)), ("anchor_bassinet", tuple(round(v, 3) for v in a_bass)),
+        ("anchor_stand", tuple(round(v, 3) for v in STAND)),
+        ("cam_stand", "loc %s pitch %.0f deg" % (tuple(round(v, 3) for v in cam_stand.location), STAND_PITCH)),
+        ("cam_stand framing", {k: tuple(round(v, 3) for v in xy) for k, xy in stand_frame.items()}),
+        ("standing baby (%.2f m)" % STAND_H, "%.0f %% of cam_stand" % (stand_frac * 100)),
         ("bake", "ref %.3f, raw min %.3f max %.3f" % (ref, lmin, lmax)),
         ("glb bytes", g["bytes"]), ("glb triangles", g["tris"]), ("glb materials", g["materials"]),
         ("glb colour attrs", g["color_layers"]), ("glb extensions", g["extensions"]),
     ])
     if previews:
-        render_previews(sc, cam, cam_sleep, paths["previews"])
+        render_previews(sc, cam, cam_sleep, paths["previews"], cam_stand)
     assert not frame_bad, "cam_main framing: %s" % frame_bad
     C.report(NAME + " glb anchor/collider check", C.check_glb_points(glb, hit_targets))
 
 
-def render_previews(sc, cam, cam_sleep, out):
+def render_previews(sc, cam, cam_sleep, out, cam_stand):
     C.soft_world(sc, ambient=0.0)
     C.apply_unlit_preview([o for o in sc.objects if o.type == "MESH"])
     f = lambda n, ext="png": os.path.join(out, "%s_%s.%s" % (NAME, n, ext))
@@ -558,6 +583,14 @@ def render_previews(sc, cam, cam_sleep, out):
     C.render_still(sc, c34, f("34"), 720, 540)
     front = C.add_camera("prev_front", (0, -5.6, 1.4), (0, 0.2, 1.0), lens=35)
     C.render_still(sc, front, f("front"), 720, 540)
+    # home screen (A4.R1): cam_stand with a 0.5 m standing stand-in at anchor_stand (never exported)
+    import room_kit as K
+    home = os.path.join(out, "rooms", "home")
+    os.makedirs(home, exist_ok=True)
+    K.dummy_baby("dummy_stand", STAND, "stand", height=0.5)
+    p = os.path.join(home, NAME + "_cam_stand.png")
+    C.render_still(sc, cam_stand, p, 720, 1280, samples=16)
+    K.framing_overlay(p, os.path.join(home, NAME + "_cam_stand_guides.png"))
 
 
 main()

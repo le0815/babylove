@@ -1,0 +1,5 @@
+You are DEV (Codex) on Baby Love. Work ONLY in /home/max/Documents/babylove-wt/newborn-detail (branch art/newborn-detail — ART's new detailed newborn GLB is committed there). Don't commit, no deps, no dev server.
+1. src/config/assets.ts: raise assetBudgets.baby.triangles to 14000; add bones finger_index_L, finger_middle_L, finger_ring_L, finger_pinky_L, finger_index_R, finger_middle_R, finger_ring_R, finger_pinky_R, thumb_tip_L, thumb_tip_R to babyBones; add clip "grasp" to the required clips. Update docs/ART_3D.md §3 budget table (bé ≤ 14 000 tam giác, chủ dự án/LEAD chốt 2026-12-01) if it still says 12 000.
+2. BabyController: the grasp reaction must play the new "grasp" GLB clip (1 s) when present (clip path), procedural fallback must also bend thumb_tip_<side> and the per-finger bones. Hand side follows the tapped collider (hit_hand_L/R) — if the clip only animates one side or both, mirror/limit appropriately (inspect the GLB with @gltf-transform/core).
+3. Keep all tests green; update tests/assets expectations.
+Verify npm run build, npm test (incl. tests/assets — must be all green now), npm run lint, npm run coverage; report tails.

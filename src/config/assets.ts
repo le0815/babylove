@@ -1,3 +1,35 @@
+import { idlePools } from './idlePools';
+import { bassinetClips, meshyBassinetClips } from './clipSets';
+import { ITEMS } from './items';
+export const newbornItems = {
+  key: 'items_newborn',
+  nodes: Object.keys(ITEMS).map((key) => 'item_' + key),
+  children: { item_music_mobile: ['spin'], item_wet_wipe: ['lid', 'wipe'] },
+};
+import { tripoRig } from './rigTripo';
+export const tripoContract = {
+  key: 'char_baby_boy_newborn_tripo_v1',
+  clips: [
+    'idle_bounce',
+    'wave_arms',
+    'grasp',
+    bassinetClips.fall,
+    bassinetClips.wake,
+    ...Object.values(idlePools).flat(),
+  ],
+  bytes: 1_700_000,
+  bones: Object.values(tripoRig),
+  grips: { L: 'hand_L_grip', R: 'hand_R_grip' },
+  triangles: 30_000,
+};
+export const tripoAnimationContract = {
+  sleepKey: tripoContract.key + '_meshy',
+  allKey: tripoContract.key + '_meshy_all',
+  sleepClips: Object.values(meshyBassinetClips),
+  prefix: 'meshy_',
+  rigRoot: 'Armature',
+  bytes: 1_500_000,
+};
 // Names and model budgets from ART_3D §§3–6, 8, 10. Blockout scope from TASKS.md A3.0.
 export const assetFilePatterns = {
   baby: /^char_baby_(boy|girl)_[a-z0-9]+(?:_[a-z0-9]+)*\.glb$/,
@@ -143,12 +175,35 @@ export const roomNodes = new Map<
   [
     'bedroom',
     {
-      required: ['hit_lamp', 'anchor_bassinet', 'cam_sleep', 'lamp_shade'],
+      required: [
+        'hit_lamp',
+        'anchor_bassinet',
+        'cam_sleep',
+        'lamp_shade',
+        'cam_stand',
+        'anchor_stand',
+      ],
       later: ['anchor_lamp'],
     },
   ],
-  ['bathroom', { required: ['cam_changing', 'anchor_shower', 'hit_shower'] }],
-  ['kitchen', { required: ['hit_fridge'] }],
+  [
+    'bathroom',
+    {
+      required: [
+        'cam_changing',
+        'anchor_changing',
+        'anchor_shower',
+        'shower_head',
+        'tub_water',
+        'hit_shower',
+      ],
+    },
+  ],
+  ['kitchen', { required: ['hit_fridge', 'anchor_tray'] }],
+  [
+    'sleep',
+    { required: ['hit_lamp', 'anchor_lamp', 'lamp_shade', 'anchor_bed'] },
+  ],
   ['playroom', { required: ['hit_toy_shelf'] }],
   ['medicine', { required: ['hit_medicine_cabinet'] }],
 ]);

@@ -5,7 +5,10 @@ import { createBaby, tick } from '../../src/core/babyState';
 import { initialProgress } from '../../src/core/progression';
 import { parse, type SaveData } from '../../src/core/save';
 const base: SaveData = {
-  version: 4,
+  version: 5,
+  tutorial: 'done',
+  dailyGift: null,
+  sleepRewardPending: false,
   savedAt: 0,
   profile: { gender: 'boy', name: '', createdAt: 0 },
   baby: createBaby(0),
@@ -61,6 +64,7 @@ it('migrates v2 inventory and applies mobile during sleep', () => {
 it('passive items cannot be used actively', () => {
   const s = {
     ...base,
+    progress: { ...base.progress, level: 8 },
     inventory: {
       ...base.inventory,
       owned: { warm_blanket: true, music_mobile: true },

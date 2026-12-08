@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest';
+import { CHARACTER } from '../../src/config/character';
 import { smoothLook, targetLook } from '../../src/core/lookAt';
+
+const { look } = CHARACTER;
 
 it('computes signed head-space angles and clamps each axis', () => {
   expect(targetLook([0, 0, 1])).toEqual({ yaw: 0, pitch: 0 });
@@ -12,11 +15,20 @@ it('computes signed head-space angles and clamps each axis', () => {
   expect(targetLook([0, 0, 0])).toEqual({ yaw: 0, pitch: 0 });
 });
 
-it('uses a 150 ms time constant independent of frame partitioning', () => {
+it('caps imported rigs at their configured yaw and nod limits', () => {
+  const target = targetLook([1, 10, 1], look.tripo);
+  expect(target.yaw).toBeCloseTo((look.tripo.yawDegrees * Math.PI) / 180);
+  expect(target.pitch).toBeCloseTo((look.tripo.pitchDegrees * Math.PI) / 180);
+});
+
+it('follows a pressed finger faster and returns smoothly at any frame rate', () => {
   const start = { yaw: 0, pitch: 0.2 };
   const end = { yaw: 0.5, pitch: -0.2 };
-  const first = smoothLook(start, end, 150);
-  const split = smoothLook(smoothLook(start, end, 45), end, 105);
+  const first = smoothLook(start, end, look.returnMs);
+  const split = smoothLook(smoothLook(start, end, 45), end, look.returnMs - 45);
+  const follow = smoothLook(start, end, look.followMs, true);
+  expect(follow.yaw).toBeCloseTo(first.yaw);
+  expect(follow.yaw).toBeGreaterThan(smoothLook(start, end, look.followMs).yaw);
   expect(first.yaw).toBeCloseTo(end.yaw * (1 - Math.exp(-1)));
   expect(first.yaw).toBeCloseTo(split.yaw);
   expect(first.pitch).toBeCloseTo(split.pitch);

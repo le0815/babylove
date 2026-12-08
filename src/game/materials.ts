@@ -20,9 +20,12 @@ const { skinScatter } = character;
 type Profile =
   keyof Pick<typeof RENDER.materials, 'character' | 'room'> | 'eye';
 
-export function createSoftMaterials(renderer: WebGLRenderer) {
+export function createSoftMaterials(
+  renderer: WebGLRenderer,
+  characterColor = { saturation: 1, brightness: 1 },
+) {
   const accents = { value: RENDER.lighting.day.accents as number };
-  const saturation = { value: 1 };
+  const saturation = { value: characterColor.saturation };
   const eyes = new Set<MeshStandardMaterial>();
   let eyeEnvironment: WebGLRenderTarget | undefined;
 
@@ -46,6 +49,7 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
     source: MeshStandardMaterial,
     profile: Profile,
     hasAO: boolean,
+    lampMix?: { value: number },
   ) {
     const isEye = profile === 'eye';
     const isCharacter = profile !== 'room';
@@ -59,7 +63,7 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
     material.metalnessMap = null;
     material.roughness = isEye ? eye.roughness : style.roughness;
     material.roughnessMap = null;
-    material.vertexColors = false;
+    material.vertexColors = profile === 'room' && source.vertexColors;
     if (isEye) {
       material.envMap = getEyeEnvironment();
       material.envMapIntensity = eye.dayReflection;
@@ -67,7 +71,7 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
     }
 
     material.customProgramCacheKey = () =>
-      `soft:${profile}:${hasAO}:${hasSkinScatter}`;
+      `soft:${profile}:${hasAO}:${hasSkinScatter}:${Boolean(lampMix)}`;
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
         softWrap: { value: style.wrap },
@@ -79,6 +83,7 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
         softRimStrength: { value: style.rimStrength },
         softAccents: accents,
         softSaturation: saturation,
+        softBrightness: { value: characterColor.brightness },
         catchlightColor: { value: new Color(eye.catchlightColor) },
         catchlightDirection: {
           value: new Vector3(...eye.catchlightDirection).normalize(),
@@ -86,6 +91,19 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
         catchlightPower: { value: eye.catchlightPower },
         catchlightStrength: { value: eye.catchlightStrength },
       });
+      if (lampMix) {
+        shader.uniforms.lampMix = lampMix;
+        shader.vertexShader =
+          `attribute vec3 color_1; uniform float lampMix;\n${shader.vertexShader}`.replace(
+            '#include <color_vertex>',
+            '#include <color_vertex>\nvColor.rgb = mix(color_1, color.rgb, lampMix);',
+          );
+        // Both light states already contain diffuse lighting and occlusion.
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          'outgoingLight = diffuseColor.rgb + totalEmissiveRadiance;\n#include <opaque_fragment>',
+        );
+      }
       if (hasSkinScatter) {
         Object.assign(shader.uniforms, {
           skinScatterColor: { value: new Color(skinScatter.color) },
@@ -127,11 +145,11 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
       );
       if (isCharacter) {
         shader.fragmentShader =
-          `uniform float softSaturation;\n${shader.fragmentShader}`.replace(
+          `uniform float softSaturation, softBrightness;\n${shader.fragmentShader}`.replace(
             '#include <color_fragment>',
             `#include <color_fragment>
              float surfaceLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-             diffuseColor.rgb = mix(vec3(surfaceLuma), diffuseColor.rgb, softSaturation);`,
+             diffuseColor.rgb = mix(vec3(surfaceLuma), diffuseColor.rgb, softSaturation) * softBrightness;`,
           );
       }
 
@@ -183,7 +201,11 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
   >();
 
   return {
-    apply(root: Object3D, role: 'character' | 'room') {
+    apply(
+      root: Object3D,
+      role: 'character' | 'room',
+      lampMix?: { value: number },
+    ) {
       root.traverseVisible((node) => {
         if (!(node instanceof Mesh)) return;
         const { geometry } = node;
@@ -192,7 +214,7 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
           geometry.getAttribute('_ao') ??
           geometry.getAttribute('_AO') ??
           geometry.getAttribute('AO') ??
-          geometry.getAttribute('color');
+          (role === 'character' ? geometry.getAttribute('color') : undefined);
         if (ao) geometry.setAttribute('vertexAO', ao);
         const eyeMesh =
           /eye/i.test(node.name) && !/eyebrow|eyelid|eyelash/i.test(node.name);
@@ -211,7 +233,7 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
           }
           let material = variants.get(key);
           if (!material) {
-            material = convert(source, profile, Boolean(ao));
+            material = convert(source, profile, Boolean(ao), lampMix);
             variants.set(key, material);
           }
           return material;
@@ -223,8 +245,9 @@ export function createSoftMaterials(renderer: WebGLRenderer) {
     },
     update(daylight: number) {
       saturation.value =
-        RENDER.lighting.night.characterSaturation +
-        (1 - RENDER.lighting.night.characterSaturation) * daylight;
+        characterColor.saturation *
+        (RENDER.lighting.night.characterSaturation +
+          (1 - RENDER.lighting.night.characterSaturation) * daylight);
       accents.value =
         RENDER.lighting.night.accents +
         (RENDER.lighting.day.accents - RENDER.lighting.night.accents) *

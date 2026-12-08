@@ -1,0 +1,30 @@
+{
+  "version": 4,
+  "savedAt": 1764547200000,
+  "profile": { "gender": "boy", "name": "Bé Mây", "createdAt": 1764547200000 },
+  "baby": {
+    "health": 77,
+    "immunity": 45,
+    "mood": 75,
+    "fullness": 72,
+    "hygiene": 69,
+    "energy": 70,
+    "sick": null,
+    "asleep": false,
+    "lastTickAt": 1764547200000
+  },
+  "progress": {
+    "level": 2,
+    "exp": 8,
+    "coins": 24,
+    "careCoinsWindow": { "startedAt": 0, "count": 0 },
+    "petExpWindow": { "startedAt": 0, "count": 0 },
+    "milestonesSeen": []
+  },
+  "inventory": {
+    "counts": { "milk_bottle": 2 },
+    "owned": {},
+    "cooldowns": {},
+    "vaccinated": {}
+  }
+}

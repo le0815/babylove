@@ -16,6 +16,12 @@ test('accepts schema v2 with GLB, KTX2 and audio entries', () => {
       assets: [
         entry,
         {
+          key: 'boy_v1_tex_eyes_closed',
+          file: '/assets/3d/boy-v1-tex_eyes_closed.png',
+          type: 'texture',
+          preload: false,
+        },
+        {
           key: 'fx_atlas',
           file: '/assets/3d/fx_atlas.ktx2',
           type: 'ktx2',

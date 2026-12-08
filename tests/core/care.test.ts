@@ -5,7 +5,10 @@ import { createBaby } from '../../src/core/babyState';
 import { initialProgress } from '../../src/core/progression';
 import type { SaveData } from '../../src/core/save';
 const save: SaveData = {
-  version: 4,
+  version: 5,
+  tutorial: 'done',
+  dailyGift: null,
+  sleepRewardPending: false,
   inventory: initialInventory(),
   savedAt: 0,
   profile: { gender: 'boy', name: '', createdAt: 0 },
@@ -39,4 +42,21 @@ it('refuses food above 90 but accepts it at 90', () => {
       0,
     ).expGained,
   ).toBe(5);
+});
+
+it('rejects owned level-locked items without modifying the save', () => {
+  const input = {
+    ...save,
+    inventory: {
+      ...save.inventory,
+      counts: { vitamin_d: 1 },
+      owned: { pacifier: true, vaccine_bcg: true },
+    },
+  };
+  for (const key of ['pacifier', 'vitamin_d', 'vaccine_bcg'] as const) {
+    const result = useItem(input, key, 1000);
+    expect(result.result).toBe('locked');
+    expect(result.save).toBe(input);
+    expect(result.soothe).toBe(false);
+  }
 });

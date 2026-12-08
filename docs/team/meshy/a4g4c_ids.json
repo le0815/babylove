@@ -1,0 +1,413 @@
+{
+  "rig": "01a2410c-a9d5-72f1-a168-d0485eb40b26",
+  "rig_expires": "2026-12-07T12:34:54Z",
+  "credits_spent": {
+    "round1": 253,
+    "round2": {
+      "prime_retries": 39,
+      "swift_new": 60,
+      "swift_kick_tub_retry": 6,
+      "total": 105,
+      "total_by_balance": 108,
+      "note": "itemized 105; balance dropped 751->643 = 108"
+    },
+    "total": 361,
+    "balance_after": 643
+  },
+  "clips": {
+    "stand_idle": {
+      "pose": "stand",
+      "duration": 6,
+      "mode": "prime",
+      "prompt": "A baby stands upright on the floor on both feet, facing forward. Calm idle: gentle breathing, small slow weight shifts from foot to foot, arms relaxed hanging at the sides, head turns slightly. Stays standing in place the whole time, no walking.",
+      "motion_task": "01a25061-5d9e-7192-98af-052d89ed8751",
+      "animate_task": "01a25061-eaec-779f-9144-57f72ea9b955",
+      "credits": 13,
+      "file": "a4g4c/anim_stand_idle.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "laugh_stand": {
+      "pose": "stand",
+      "duration": 3,
+      "mode": "prime",
+      "prompt": "A baby stands upright on the floor on both feet, facing forward. Laughs happily: bounces up and down with knees bending, both hands thrown up in the air, head tilts back with joy, then arms come back down. Stays standing in place the whole time, no walking.",
+      "motion_task": "01a25061-5dff-7443-b20b-566234710216",
+      "animate_task": "01a25062-15e6-706c-9e71-a71e5d36cc8b",
+      "credits": 13,
+      "file": "a4g4c/anim_laugh_stand.glb",
+      "review": "ok; strong head pitch at peak (big-head rig), may need neck damping"
+    },
+    "cry_stand": {
+      "pose": "stand",
+      "duration": 4,
+      "mode": "prime",
+      "prompt": "A baby stands upright on the floor on both feet, facing forward. Cries: brings both fists up to rub its eyes, shoulders shaking with sobs, head bowed, body slumped. Stays standing in place the whole time, no walking.",
+      "motion_task": "01a25061-5e0e-742b-bed8-63ffe1dd5d4e",
+      "animate_task": "01a25062-0b4d-7709-9a1d-6891d328a704",
+      "credits": 13,
+      "file": "a4g4c/anim_cry_stand.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "giggle_stand": {
+      "pose": "stand",
+      "duration": 3,
+      "mode": "prime",
+      "prompt": "A baby stands upright on the floor on both feet, facing forward. Giggles as if tickled: squirms and twists the torso, hunches shoulders, arms pulled in close to the belly, wiggling. Stays standing in place the whole time, no walking.",
+      "motion_task": "01a25061-5e17-71f2-8473-0cb571fbc0f0",
+      "animate_task": "01a25061-fad9-7292-929b-b43bd481c680",
+      "credits": 13,
+      "file": "a4g4c/anim_giggle_stand.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "refuse_stand": {
+      "pose": "stand",
+      "duration": 3,
+      "mode": "prime",
+      "prompt": "A baby stands upright on the floor on both feet, facing forward. Refuses: turns its head firmly away to one side and pushes one hand out forward with palm out, leaning back slightly, then returns. Stays standing in place the whole time, no walking.",
+      "motion_task": "01a25061-5d0f-7616-86fb-2b246dcf2cc2",
+      "animate_task": "01a25062-2b91-75ad-b70b-7513d9fa593e",
+      "credits": 13,
+      "file": "a4g4c/anim_refuse_stand.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "pet_stand": {
+      "pose": "stand",
+      "duration": 3,
+      "mode": "prime",
+      "prompt": "A baby stands upright on the floor on both feet, facing forward. Enjoys being petted: tilts and leans its head to one side and up as if nuzzling into a hand, shoulders relaxed, small happy sway. Stays standing in place the whole time, no walking.",
+      "motion_task": "01a25061-5d4c-70b0-a1a6-495523e5b856",
+      "animate_task": "01a25062-380a-74c2-ba1d-f28ec785db24",
+      "credits": 13,
+      "file": "a4g4c/anim_pet_stand.glb",
+      "review": "ok; head lean very strong mid-clip"
+    },
+    "yawn_stand": {
+      "pose": "stand",
+      "duration": 4,
+      "mode": "prime",
+      "prompt": "A baby stands upright on the floor on both feet, facing forward. Yawns: stretches both arms up high above the head, leans back slightly, then lowers the arms and rubs one eye sleepily. Stays standing in place the whole time, no walking.",
+      "motion_task": "01a25061-5c62-70b0-89a5-8e9d165a3b45",
+      "animate_task": "01a25062-314d-73b1-bfd1-a686db26c290",
+      "credits": 13,
+      "file": "a4g4c/anim_yawn_stand.glb",
+      "review": "ok; arms up to face/head rather than high above"
+    },
+    "highchair_idle": {
+      "pose": "highchair",
+      "duration": 6,
+      "mode": "prime",
+      "prompt": "A baby sits upright on a high chair seat: bottom on the seat, thighs horizontal, knees bent 90 degrees, lower legs hanging down, hands on the tray in front. Calm idle: gentle breathing, hands pat the tray lightly, head looks around slowly, feet dangle and swing a little. Stays sitting on the seat the whole time, never stands up, legs stay bent.",
+      "motion_task": "01a25065-e37d-7144-a778-1887fe5e4818",
+      "animate_task": "01a25066-1c70-75b8-b820-c252bde48cfd",
+      "credits": 13,
+      "file": "a4g4c/anim_highchair_idle.glb",
+      "review": "v2 ok: seated throughout (fixes v1 stand-up)"
+    },
+    "laugh_highchair": {
+      "pose": "highchair",
+      "duration": 3,
+      "mode": "prime",
+      "prompt": "A baby sits upright in a high chair, legs hanging down, both hands resting on the tray in front. Laughs happily: bounces in the seat, both hands raised up in the air, head tilts back with joy, then hands come back down to the tray. Stays seated upright the whole time, does not stand up.",
+      "motion_task": "01a25061-5de1-70a0-8007-5830510cfb37",
+      "animate_task": "01a25062-5ca6-773f-b668-807d20a40520",
+      "credits": 13,
+      "file": "a4g4c/anim_laugh_highchair.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "cry_highchair": {
+      "pose": "highchair",
+      "duration": 4,
+      "mode": "prime",
+      "prompt": "A baby sits upright on a high chair seat: bottom on the seat, thighs horizontal, knees bent 90 degrees, lower legs hanging down, hands on the tray in front. Cries: brings both fists up to rub its eyes, shoulders shaking with sobs, head bowed. Stays sitting on the seat the whole time, never stands up, legs stay bent.",
+      "motion_task": "01a25065-e3e5-77d4-9f69-0964e3b0e9ef",
+      "animate_task": "01a25066-3a2d-760f-8500-2f0de05ceea6",
+      "credits": 13,
+      "file": "a4g4c/anim_cry_highchair.glb",
+      "review": "v2 ok: seated throughout, fists to eyes"
+    },
+    "refuse_highchair": {
+      "pose": "highchair",
+      "duration": 3,
+      "mode": "prime",
+      "prompt": "A baby sits upright in a high chair, legs hanging down, both hands resting on the tray in front. Refuses food: turns its head firmly away to one side and pushes one hand out forward with palm out, leaning back in the seat, then returns. Stays seated upright the whole time, does not stand up.",
+      "motion_task": "01a25061-b82e-706b-a75e-03fda65991d2",
+      "animate_task": "01a25062-3ad2-77d5-99c0-abb3d2cbe010",
+      "credits": 13,
+      "file": "a4g4c/anim_refuse_highchair.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "bottle_highchair": {
+      "pose": "highchair",
+      "duration": 5,
+      "mode": "prime",
+      "prompt": "A baby sits upright on a high chair seat: bottom on the seat, thighs horizontal, knees bent 90 degrees, lower legs hanging down, hands on the tray in front. Drinks from a baby bottle held with both hands at its mouth, elbows bent, head slightly tilted back, small rhythmic sucking motion. Stays sitting on the seat the whole time, never stands up, legs stay bent.",
+      "motion_task": "01a25065-e439-7023-81de-f6669bd70eb7",
+      "animate_task": "01a25066-1b62-7359-b411-ff2daac1475e",
+      "credits": 13,
+      "file": "a4g4c/anim_bottle_highchair.glb",
+      "review": "v2 ok: seated (knees deeply bent, compact), both hands at mouth"
+    },
+    "tub_idle": {
+      "pose": "tub",
+      "duration": 6,
+      "mode": "prime",
+      "prompt": "A baby sits in a bath tub with legs stretched forward. Playful idle: splashes the water with both hands, patting down on the water surface alternately, looks around, torso upright. Stays seated in the tub the whole time, does not stand up.",
+      "motion_task": "01a25061-b882-765b-8846-111c8a007073",
+      "animate_task": "01a25062-2c4a-7236-a0a9-0a7403d0bd4f",
+      "credits": 13,
+      "file": "a4g4c/anim_tub_idle.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "laugh_tub": {
+      "pose": "tub",
+      "duration": 3,
+      "mode": "prime",
+      "prompt": "A baby sits in a bath tub with legs stretched forward. Laughs happily: bounces the torso, both hands raised up in the air, head tilts back with joy, then splashes the hands down. Stays seated in the tub the whole time, does not stand up.",
+      "motion_task": "01a25061-beb8-72e5-aa40-0bb86d91ba8c",
+      "animate_task": "01a25062-650d-7050-a9f1-7badfe971b73",
+      "credits": 13,
+      "file": "a4g4c/anim_laugh_tub.glb",
+      "review": "ok; head flops forward at f53"
+    },
+    "cry_tub": {
+      "pose": "tub",
+      "duration": 4,
+      "mode": "prime",
+      "prompt": "A baby sits in a bath tub with legs stretched forward. Cries: brings both fists up to rub its eyes, shoulders shaking with sobs, head bowed. Stays seated in the tub the whole time, does not stand up.",
+      "motion_task": "01a25061-bf1a-778f-9454-520b86f2a333",
+      "animate_task": "01a25062-5c30-7464-9c9c-264d5a505030",
+      "credits": 13,
+      "file": "a4g4c/anim_cry_tub.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "lie_idle": {
+      "pose": "lie",
+      "duration": 6,
+      "mode": "prime",
+      "prompt": "A baby lies flat on its back on a changing table. Awake calm idle: arms bent with hands moving gently in the air above the chest, head turns slightly side to side, knees bent, legs move slowly. Stays lying flat on the back the whole time, no rolling, no sitting up.",
+      "motion_task": "01a25061-bfa3-72e9-a486-57e76750aba3",
+      "animate_task": "01a25062-5b9f-716c-8580-c7ed87c9075d",
+      "credits": 13,
+      "file": "a4g4c/anim_lie_idle.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "laugh_lie": {
+      "pose": "lie",
+      "duration": 3,
+      "mode": "prime",
+      "prompt": "A baby lies flat on its back on a changing table. Laughs happily: arms wave up in the air, legs bicycle and kick, head rocks with joy. Stays lying flat on the back the whole time, no rolling, no sitting up.",
+      "motion_task": "01a25061-f323-708e-9f64-bc8c7b4b00b1",
+      "animate_task": "01a25062-6b07-769d-b2f9-4b39e83a8fe3",
+      "credits": 13,
+      "file": "a4g4c/anim_laugh_lie.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "cry_lie": {
+      "pose": "lie",
+      "duration": 4,
+      "mode": "prime",
+      "prompt": "A baby lies flat on its back on a changing table. Cries: fists brought up to its eyes, arms and legs tense and flail, shoulders shaking with sobs, head turning side to side. Stays lying flat on the back the whole time, no rolling, no sitting up.",
+      "motion_task": "01a25061-fa2a-733f-9256-2515854d3f58",
+      "animate_task": "01a25062-8abe-741a-9bee-ebf9ec1df751",
+      "credits": 13,
+      "file": "a4g4c/anim_cry_lie.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "kick_lie": {
+      "pose": "lie",
+      "duration": 3,
+      "mode": "prime",
+      "prompt": "A baby lies flat on its back on a changing table. Kicks happily: both legs kick up and down quickly in a bicycling motion, arms waving a little. Stays lying flat on the back the whole time, no rolling, no sitting up.",
+      "motion_task": "01a25061-faad-76ad-bf05-90637b8d20b5",
+      "animate_task": "01a25062-763e-77bd-b8b7-6489f841beaa",
+      "credits": 13,
+      "file": "a4g4c/anim_kick_lie.glb",
+      "review": "ok: pose/orientation correct"
+    },
+    "stand_wave": {
+      "pose": "stand",
+      "duration": 4,
+      "mode": "swift",
+      "prompt": "A baby stands upright on the floor on both feet, facing forward. Claps its small hands together a few times, then waves one arm happily. Stays standing in place the whole time, no walking.",
+      "motion_task": "01a25062-31da-752a-8405-a966562f63c8",
+      "animate_task": "01a25062-6271-7312-ada4-f62f9f397792",
+      "credits": 6,
+      "file": "a4g4c/anim_stand_wave.glb",
+      "review": "swift mode (3 cr, BVH): clap + arm wave works; usable as stand variant"
+    },
+    "cry_highchair_v1": {
+      "pose": "highchair",
+      "duration": 4,
+      "mode": "prime",
+      "prompt": "A baby sits upright in a high chair, legs hanging down, both hands resting on the tray in front. Cries: brings both fists up to rub its eyes, shoulders shaking with sobs, head bowed. Stays seated upright the whole time, does not stand up.",
+      "motion_task": "01a25061-5e45-76b0-88ed-75c6114113d7",
+      "animate_task": "01a25061-e57f-72db-a34e-dc5285823fd4",
+      "credits": 13,
+      "file": "a4g4c/anim_cry_highchair_v1.glb",
+      "review": "WRONG POSE: baby stands (straight legs), not seated; needs retry"
+    },
+    "highchair_idle_v1": {
+      "pose": "highchair",
+      "duration": 6,
+      "mode": "prime",
+      "prompt": "A baby sits upright in a high chair, legs hanging down, both hands resting on the tray in front. Calm idle: gentle breathing, hands pat the tray lightly, head looks around slowly, small leg dangles. Stays seated upright the whole time, does not stand up.",
+      "motion_task": "01a25061-5d00-74a4-aa4b-4e2f7a9f24ea",
+      "animate_task": "01a25062-39b3-779a-8819-2522ed84a141",
+      "credits": 13,
+      "file": "a4g4c/anim_highchair_idle_v1.glb",
+      "review": "PARTLY WRONG: seated for first ~70% then legs straighten into a stand by the end; needs retry or trim to frames 0-~90"
+    },
+    "bottle_highchair_v1": {
+      "pose": "highchair",
+      "duration": 5,
+      "mode": "prime",
+      "prompt": "A baby sits upright in a high chair, legs hanging down, both hands resting on the tray in front. Drinks from a bottle: lifts both hands to hold a baby bottle at its mouth, head slightly tilted back, sucking with small rhythmic head motion, elbows bent. Stays seated upright the whole time, does not stand up.",
+      "motion_task": "01a25061-b887-7480-9c56-5554fd1332ee",
+      "animate_task": "01a25062-5fab-70d8-91ca-31df3a9a2bc7",
+      "credits": 13,
+      "file": "a4g4c/anim_bottle_highchair_v1.glb",
+      "review": "WRONG POSE: thighs vertical, reads as standing with bottle; needs retry"
+    },
+    "stand_look": {
+      "pose": "stand",
+      "duration": 5,
+      "mode": "swift",
+      "prompt": "A baby stands upright on the floor on both feet, facing forward. Curious idle: turns its head slowly to look left, then right, then up, small weight shift, arms relaxed at the sides. Stays standing in place the whole time, no walking.",
+      "motion_task": "01a25065-e45c-773d-ab86-73e2278a9724",
+      "animate_task": "01a25066-b3d4-7469-acf2-388358d34499",
+      "credits": 6,
+      "file": "a4g4c/anim_stand_look.glb",
+      "review": "ok: subtle head turns"
+    },
+    "kick_stand": {
+      "pose": "stand",
+      "duration": 3,
+      "mode": "swift",
+      "prompt": "A baby stands upright on the floor on both feet, facing forward. Happy little bounce: bends knees and bounces up and down a few times, arms swinging out with joy. Stays standing in place the whole time, no walking.",
+      "motion_task": "01a25065-e3ed-72c8-9204-15151a87bc4d",
+      "animate_task": "01a25066-5a04-720e-a6ba-a27df916c023",
+      "credits": 6,
+      "file": "a4g4c/anim_kick_stand.glb",
+      "review": "ok: small knee bounce, subtle"
+    },
+    "soothe_stand": {
+      "pose": "stand",
+      "duration": 4,
+      "mode": "swift",
+      "prompt": "A baby stands upright on the floor on both feet, facing forward. Calms down and relaxes: shoulders drop, slow deep breath, head tilts gently, arms hang loose, body sways softly. Stays standing in place the whole time, no walking.",
+      "motion_task": "01a25065-e4c8-75f2-a219-f8d92a3b18ee",
+      "animate_task": "01a25066-c5be-7398-b575-1db0c8ff5776",
+      "credits": 6,
+      "file": "a4g4c/anim_soothe_stand.glb",
+      "review": "ok: subtle relax"
+    },
+    "highchair_var": {
+      "pose": "highchair",
+      "duration": 5,
+      "mode": "swift",
+      "prompt": "A baby sits upright on a high chair seat: bottom on the seat, thighs horizontal, knees bent 90 degrees, lower legs hanging down, hands on the tray in front. Playful idle: bangs both hands on the tray, then claps them together, looks around. Stays sitting on the seat the whole time, never stands up, legs stay bent.",
+      "motion_task": "01a25065-e4eb-7565-95ef-0d31e00a89aa",
+      "animate_task": "01a25066-7575-749f-a830-0af2ff5ef9e4",
+      "credits": 6,
+      "file": "a4g4c/anim_highchair_var.glb",
+      "review": "ok: seated, hunched forward, head bows strongly"
+    },
+    "kick_seat": {
+      "pose": "highchair",
+      "duration": 3,
+      "mode": "swift",
+      "prompt": "A baby sits upright on a high chair seat: bottom on the seat, thighs horizontal, knees bent 90 degrees, lower legs hanging down, hands on the tray in front. Happily swings both lower legs back and forth, kicking the feet, hands stay on the tray. Stays sitting on the seat the whole time, never stands up, legs stay bent.",
+      "motion_task": "01a25065-e486-76ac-aac7-83a694fc584e",
+      "animate_task": "01a25066-a08c-7137-8973-c62a4911e753",
+      "credits": 6,
+      "file": "a4g4c/anim_kick_seat.glb",
+      "review": "ok: seated, lower-leg swing"
+    },
+    "kick_tub": {
+      "pose": "tub",
+      "duration": 3,
+      "mode": "swift",
+      "prompt": "A baby sits on its bottom on the floor of a bath tub, both legs stretched straight out forward in front of it, torso upright, hands resting beside the hips. Kicks both straight legs up and down splashing happily. Stays sitting on its bottom the whole time, legs stay straight out forward, never squats or stands.",
+      "motion_task": "01a2506d-31c3-7143-b668-07f58c175ed2",
+      "animate_task": "01a2506d-6791-7274-a60a-e2e1c8fff0b1",
+      "credits": 6,
+      "file": "a4g4c/anim_kick_tub.glb",
+      "review": "WRONG (v1 and v2): squats on feet instead of sitting with legs forward; do not use. Use tub_idle/laugh_tub or a prime retry"
+    },
+    "lie_var": {
+      "pose": "lie",
+      "duration": 5,
+      "mode": "swift",
+      "prompt": "A baby lies flat on its back on a changing table. Awake idle: grabs its own feet with both hands, legs raised, rocks gently, then lets go. Stays lying flat on the back the whole time, no rolling, no sitting up.",
+      "motion_task": "01a25065-e2a6-7714-a5b3-4de71f35a2ee",
+      "animate_task": "01a25066-1d25-74be-9518-00ecaece2dee",
+      "credits": 6,
+      "file": "a4g4c/anim_lie_var.glb",
+      "review": "ok: on back, leg/hand play"
+    },
+    "giggle_lie": {
+      "pose": "lie",
+      "duration": 3,
+      "mode": "swift",
+      "prompt": "A baby lies flat on its back on a changing table. Giggles as if tickled: squirms and wiggles the torso, knees pulled up to the belly, arms pulled in. Stays lying flat on the back the whole time, no rolling, no sitting up.",
+      "motion_task": "01a25066-1b86-76bd-b902-80af13679601",
+      "animate_task": "01a25067-22de-7313-afeb-72f3fba93594",
+      "credits": 6,
+      "file": "a4g4c/anim_giggle_lie.glb",
+      "review": "ok: on back, squirm"
+    },
+    "pet_lie": {
+      "pose": "lie",
+      "duration": 3,
+      "mode": "swift",
+      "prompt": "A baby lies flat on its back on a changing table. Enjoys being petted: turns its head to one side as if nuzzling into a hand, arms relax, small happy wiggle. Stays lying flat on the back the whole time, no rolling, no sitting up.",
+      "motion_task": "01a25066-3b7b-735f-be47-bc120287b008",
+      "animate_task": "01a25067-3ba6-74ce-96a2-d805cee1eecb",
+      "credits": 6,
+      "file": "a4g4c/anim_pet_lie.glb",
+      "review": "ok-ish: starts torso propped up at f0, settles on back by f35; trim start"
+    },
+    "soothe_lie": {
+      "pose": "lie",
+      "duration": 4,
+      "mode": "swift",
+      "prompt": "A baby lies flat on its back on a changing table. Calms down: arms and legs relax and settle slowly, hands come to rest on the belly, slow breathing. Stays lying flat on the back the whole time, no rolling, no sitting up.",
+      "motion_task": "01a25066-32f5-7087-9398-743de1ec467f",
+      "animate_task": "01a25066-f6bb-716a-b1a6-3fc9b24542f1",
+      "credits": 6,
+      "file": "a4g4c/anim_soothe_lie.glb",
+      "review": "ok: on back, settles"
+    },
+    "kick_tub_v1": {
+      "pose": "tub",
+      "duration": 3,
+      "mode": "swift",
+      "prompt": "A baby sits in a bath tub with legs stretched forward. Kicks both legs up and down in the water happily, hands on the tub sides, torso upright. Stays seated in the tub the whole time, does not stand up.",
+      "motion_task": "01a25066-1647-769c-8d51-9a8b82575bbb",
+      "animate_task": "01a25067-0dda-70ee-bc3b-837f07c9eb34",
+      "credits": 6,
+      "file": "a4g4c/anim_kick_tub_v1.glb",
+      "review": "WRONG: squatting"
+    }
+  },
+  "review_sheets": [
+    "a4g4c/RV_stand_front.png",
+    "a4g4c/RV_stand_side.png",
+    "a4g4c/RV_highchair_front.png",
+    "a4g4c/RV_highchair_side.png",
+    "a4g4c/RV_tub_lie_front.png",
+    "a4g4c/RV_tub_lie_side.png",
+    "a4g4c/RV_retry_highchair_front.png",
+    "a4g4c/RV_retry_highchair_side.png",
+    "a4g4c/RV_swift_extra_front.png",
+    "a4g4c/RV_swift_extra_side.png"
+  ],
+  "not_generated": [],
+  "notes": "swift text-to-motion costs 3 credits (vs prime 10) and animates fine on this rig; balance after: 751",
+  "unusable": [
+    "kick_tub (both versions)",
+    "cry_highchair_v1",
+    "highchair_idle_v1",
+    "bottle_highchair_v1"
+  ]
+}

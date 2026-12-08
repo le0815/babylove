@@ -1,0 +1,4 @@
+Rubber Duck Toy by Plat251, Poly Haven
+https://polyhaven.com/a/rubber_duck_toy
+License: CC0 1.0 (https://polyhaven.com/license)
+Downloaded 2026-12-03 (gltf 1k: .gltf, .bin, diffuse jpg only; normal/arm maps not used)

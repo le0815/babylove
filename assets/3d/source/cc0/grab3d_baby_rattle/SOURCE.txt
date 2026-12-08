@@ -1,0 +1,11 @@
+Asset: Baby Rattle
+Tác giả: Grab3D
+Trang nguồn: https://grab3d.com/models/toys/baby-rattle/
+Giấy phép: CC0 1.0 Universal (Public Domain) — https://creativecommons.org/publicdomain/zero/1.0/
+Ngày tải: 2026-12-03
+URL tải: https://grab3d.com/dl/baby-rattle/baby-rattle.glb
+
+File → key:
+- baby-rattle.glb → rattle
+
+Trang giấy phép của nhà phát hành: https://grab3d.com/license/

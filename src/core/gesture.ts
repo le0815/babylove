@@ -103,6 +103,7 @@ export function classifyGesture(
   state: GestureState,
   sample: PointerSample,
   draggable = false,
+  strokeEnabled = true,
 ): Update {
   const { id, type, x, y, t } = sample;
   const position = { x, y, t };
@@ -194,6 +195,7 @@ export function classifyGesture(
 
   if (
     type === 'move' &&
+    strokeEnabled &&
     !next.draggable &&
     (next.phase === 'tracking' || next.phase === 'stroking')
   ) {

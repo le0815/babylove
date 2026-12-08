@@ -22,6 +22,12 @@ function drawGlyph(ctx: CanvasRenderingContext2D, kind: ParticleKind) {
   ctx.fillStyle = kinds[kind].color;
   ctx.beginPath();
   switch (kind) {
+    case 'confetti':
+      ctx.rotate(-0.26);
+      ctx.fillRect(0.16, 0.36, 0.26, 0.53);
+      ctx.fillStyle = kinds.sparkle.color;
+      ctx.fillRect(0.56, 0.33, 0.21, 0.34);
+      return;
     case 'heart':
       ctx.moveTo(0.5, 0.93);
       ctx.bezierCurveTo(0.33, 0.78, 0.03, 0.58, 0.03, 0.33);
@@ -35,6 +41,18 @@ function drawGlyph(ctx: CanvasRenderingContext2D, kind: ParticleKind) {
       ctx.quadraticCurveTo(0.55, 0.55, 0.5, 0.98);
       ctx.quadraticCurveTo(0.45, 0.55, 0.02, 0.5);
       ctx.quadraticCurveTo(0.45, 0.45, 0.5, 0.02);
+      break;
+    case 'bubble':
+      ctx.strokeStyle = kinds.bubble.color;
+      ctx.lineWidth = 0.077;
+      ctx.arc(0.5, 0.5, 0.37, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.fillStyle = '#ffffff';
+      ctx.ellipse(0.35, 0.32, 0.12, 0.055, -0.7, 0, 2 * Math.PI);
+      break;
+    case 'water':
+      ctx.ellipse(0.5, 0.49, 0.09, 0.41, 0.06, 0, 2 * Math.PI);
       break;
     case 'tear':
       ctx.moveTo(0.5, 0.03);
@@ -93,6 +111,7 @@ export interface ParticleStyle {
   radius?: number;
   speed?: number;
   size?: number;
+  lifetimeScale?: number;
 }
 
 interface Particle {
@@ -178,7 +197,12 @@ export class Particles {
     kind: ParticleKind,
     worldPos: Vector3,
     count: number,
-    { radius = 0, speed: speedScale = 1, size = 1 }: ParticleStyle = {},
+    {
+      radius = 0,
+      speed: speedScale = 1,
+      size = 1,
+      lifetimeScale = 1,
+    }: ParticleStyle = {},
   ) {
     if (!Object.hasOwn(kinds, kind)) return;
     const { speed, spread, lifetime } = kinds[kind];
@@ -205,9 +229,14 @@ export class Particles {
           Math.sin(direction) * lateralSpeed * speedScale,
         ),
         age: 0,
-        lifetime: MathUtils.randFloat(lifetime[0], lifetime[1]),
+        lifetime: MathUtils.randFloat(lifetime[0], lifetime[1]) * lifetimeScale,
       });
     }
+  }
+
+  clear() {
+    this.active.length = 0;
+    this.update(0);
   }
 
   update(deltaMs: number) {

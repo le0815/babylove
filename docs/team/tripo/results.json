@@ -1,0 +1,90 @@
+{
+  "boy-v2": {
+    "task": "01a23232-9a97-7575-9088-c93040287986",
+    "status": "success",
+    "model": "01a23233-8ac7-7574-8bcc-4966af2c24e9"
+  },
+  "boy-v3": {
+    "task": "01a23233-9da4-70b6-9362-0c6355a7bf11",
+    "status": "success",
+    "model": "01a23234-d590-7435-be7f-2668895f7f97"
+  },
+  "boy-v4": {
+    "task": "01a23235-1b93-78c4-a687-7778239d91d7",
+    "status": "success",
+    "model": "01a23236-5d82-79c2-a590-502f156919c3"
+  },
+  "girl-v1": {
+    "task": "01a2323a-8e58-78fd-bcf0-f8f9b4c6f344",
+    "status": "success",
+    "model": "01a2323b-a274-70da-8357-02e45985b2a1"
+  },
+  "girl-v2": {
+    "task": "01a2323b-d4c9-7177-9c3f-ed1daed25615",
+    "status": "success",
+    "model": "01a2323d-0007-7eec-8f3d-f39a6d5dd95a"
+  },
+  "girl-v3": {
+    "task": "01a2323d-1489-7e48-91e5-8c870c5e8ae2",
+    "status": "success",
+    "model": "01a2323e-4623-7257-868d-eb1269e596d3"
+  },
+  "girl-v4": {
+    "task": "01a2323e-5a03-713e-b433-93170f89e67f",
+    "status": "success",
+    "model": "01a2323f-73c2-7de6-80b6-640b91c88448"
+  },
+  "boy-v1": {
+    "task": "01a23230-c773-705b-b145-e37e9c6d1961",
+    "status": "success",
+    "model": "01a23231-e79b-72ba-a244-e0bc5c24e81d"
+  },
+  "boy-h1": {
+    "task": "01a23249-afb5-79a9-bf36-a2170519f613",
+    "status": "success",
+    "model": "01a2324b-078e-7c77-8ad9-d174fe806ad8",
+    "prompt": "Cute stylized 3D cartoon newborn baby boy, chubby round body, large round head, sweet gentle smile, big dark-brown eyes, small button nose, soft rosy cheeks, full soft fluffy dark-brown hair in a rounded bowl cut with a short fringe over the forehead, small rounded ears, wearing a light blue short-sleeve romper with small white dots, bare chubby hands with five fingers, bare chubby feet with toes, standing in A-pose with arms slightly away from the body and legs slightly apart, soft pastel colours, smooth soft skin, clean game-ready mesh, full body, symmetrical"
+  },
+  "boy-h2": {
+    "task": "01a2324b-297a-718d-9c17-4071e754cfca",
+    "status": "success",
+    "model": "01a2324c-4a6b-7664-9595-1514e2f9c516",
+    "prompt": "Cute stylized 3D cartoon newborn baby boy, chubby round body, large round head, cheeky mischievous grin, big dark-brown eyes, small button nose, soft rosy cheeks, full messy spiky black hair sticking up in playful tufts, small rounded ears, wearing a light blue short-sleeve romper with small white dots, bare chubby hands with five fingers, bare chubby feet with toes, standing in A-pose with arms slightly away from the body and legs slightly apart, soft pastel colours, smooth soft skin, clean game-ready mesh, full body, symmetrical"
+  },
+  "boy-h3": {
+    "task": "01a2324c-65b4-749a-8dc7-0c18f98c5fbf",
+    "status": "success",
+    "model": "01a2324d-6e74-7eec-a240-96095819c112",
+    "prompt": "Cute stylized 3D cartoon newborn baby boy, chubby round body, large round head, playful happy smile, big dark-brown eyes, small button nose, soft rosy cheeks, short soft black hair with one small tuft of longer hair tied up on the crown of the head, small rounded ears, wearing a light blue short-sleeve romper with small white dots, bare chubby hands with five fingers, bare chubby feet with toes, standing in A-pose with arms slightly away from the body and legs slightly apart, soft pastel colours, smooth soft skin, clean game-ready mesh, full body, symmetrical"
+  },
+  "boy-h4": {
+    "task": "01a2324d-a768-7eaa-8631-73d3c367ed2d",
+    "status": "success",
+    "model": "01a2324e-d655-7b47-9548-7c0c90744454",
+    "prompt": "Cute stylized 3D cartoon newborn baby boy, chubby round body, large round head, sly playful smirk, big dark-brown eyes, small button nose, soft rosy cheeks, full wavy chestnut-brown hair swept to one side with a bouncy cowlick at the front, small rounded ears, wearing a light blue short-sleeve romper with small white dots, bare chubby hands with five fingers, bare chubby feet with toes, standing in A-pose with arms slightly away from the body and legs slightly apart, soft pastel colours, smooth soft skin, clean game-ready mesh, full body, symmetrical"
+  },
+  "girl-h1": {
+    "task": "01a2324f-1f9a-748c-8347-1023da7830e4",
+    "status": "success",
+    "model": "01a23250-4fbf-7319-9b8e-0a90299f90ec",
+    "prompt": "Cute stylized 3D cartoon newborn baby girl, chubby round body, large round head, sweet gentle smile, big dark-brown eyes, small button nose, soft rosy cheeks, full soft dark-brown hair with two tiny pigtails tied with pink ribbons, small rounded ears, wearing a light pink short-sleeve romper with small white dots, bare chubby hands with five fingers, bare chubby feet with toes, standing in A-pose with arms slightly away from the body and legs slightly apart, soft pastel colours, smooth soft skin, clean game-ready mesh, full body, symmetrical"
+  },
+  "girl-h2": {
+    "task": "01a23250-9846-71a4-af91-a61eae6b60d1",
+    "status": "success",
+    "model": "01a23252-2288-7b96-8ee2-8d857846da5c",
+    "prompt": "Cute stylized 3D cartoon newborn baby girl, chubby round body, large round head, cheeky mischievous grin, big dark-brown eyes, small button nose, soft rosy cheeks, full short black bob haircut with straight bangs and a small strawberry hair clip, small rounded ears, wearing a light pink short-sleeve romper with small white dots, bare chubby hands with five fingers, bare chubby feet with toes, standing in A-pose with arms slightly away from the body and legs slightly apart, soft pastel colours, smooth soft skin, clean game-ready mesh, full body, symmetrical"
+  },
+  "girl-h3": {
+    "task": "01a23252-4a3c-7723-a296-f2069ade1f8b",
+    "status": "success",
+    "model": "01a23253-bcbf-7dcf-a14b-ac034de5cf07",
+    "prompt": "Cute stylized 3D cartoon newborn baby girl, chubby round body, large round head, sweet happy smile, big dark-brown eyes, small button nose, soft rosy cheeks, full soft curly light-brown hair with a pink headband with a small bow, small rounded ears, wearing a light pink short-sleeve romper with small white dots, bare chubby hands with five fingers, bare chubby feet with toes, standing in A-pose with arms slightly away from the body and legs slightly apart, soft pastel colours, smooth soft skin, clean game-ready mesh, full body, symmetrical"
+  },
+  "girl-h4": {
+    "task": "01a23253-dfab-7697-bdfb-3c482372d28a",
+    "status": "success",
+    "model": "01a23255-3561-7711-b18e-76f3c8267b02",
+    "prompt": "Cute stylized 3D cartoon newborn baby girl, chubby round body, large round head, playful cheeky smile, big dark-brown eyes, small button nose, soft rosy cheeks, full black hair gathered into one small round bun on top of the head with a pink scrunchie, small rounded ears, wearing a light pink short-sleeve romper with small white dots, bare chubby hands with five fingers, bare chubby feet with toes, standing in A-pose with arms slightly away from the body and legs slightly apart, soft pastel colours, smooth soft skin, clean game-ready mesh, full body, symmetrical"
+  }
+}

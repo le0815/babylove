@@ -1,4 +1,9 @@
-import { PROGRESSION, expRequired, levelReward } from '../config/progression';
+import {
+  PROGRESSION,
+  expRequired,
+  levelReward,
+  type Milestone,
+} from '../config/progression';
 
 type Window = { startedAt: number; count: number };
 export type ProgressState = {
@@ -30,41 +35,45 @@ export function grantCare(
   statBefore: number,
   now: number,
 ) {
-  const state = {
-    ...input,
-    careCoinsWindow: windowAt(input.careCoinsWindow, now),
-    petExpWindow: windowAt(input.petExpWindow, now),
-    milestonesSeen: [...input.milestonesSeen],
-  };
+  const petExpWindow = windowAt(input.petExpWindow, now);
+  const allowed =
+    statBefore <= PROGRESSION.statLimit &&
+    (action !== 'pet' || petExpWindow.count < PROGRESSION.petExpLimit);
+  const exp = allowed ? PROGRESSION.exp[action] : 0;
+  const careCoinsWindow = windowAt(input.careCoinsWindow, now);
+  if (action === 'pet') petExpWindow.count += exp;
+  const coin = Number(
+    allowed && careCoinsWindow.count < PROGRESSION.careCoinLimit,
+  );
+  careCoinsWindow.count += coin;
+  const reward = grantExp(
+    { ...input, careCoinsWindow, petExpWindow, coins: input.coins + coin },
+    exp,
+  );
+  return { ...reward, coinsGained: reward.coinsGained + coin };
+}
+
+export function grantExp(input: ProgressState, expGained: number) {
+  const state = { ...input, milestonesSeen: [...input.milestonesSeen] };
   const previousStage = stageOf(state.level);
   const levelUps: number[] = [];
-  const milestones: string[] = [];
-  let expGained = 0;
+  const milestones: Milestone[] = [];
   let coinsGained = 0;
-  if (
-    statBefore <= PROGRESSION.statLimit &&
-    (action !== 'pet' || state.petExpWindow.count < PROGRESSION.petExpLimit)
-  ) {
-    expGained = PROGRESSION.exp[action];
-    if (action === 'pet') state.petExpWindow.count += expGained;
-    if (state.careCoinsWindow.count < PROGRESSION.careCoinLimit) {
-      state.careCoinsWindow.count++;
-      state.coins++;
-      coinsGained++;
-    }
-    state.exp += expGained;
-    while (state.exp >= expRequired(state.level)) {
-      state.exp -= expRequired(state.level);
-      state.level++;
-      levelUps.push(state.level);
-      const reward = levelReward(state.level);
-      state.coins += reward;
-      coinsGained += reward;
-      const milestone = PROGRESSION.milestones[state.level];
-      if (milestone && !state.milestonesSeen.includes(milestone)) {
-        state.milestonesSeen.push(milestone);
-        milestones.push(milestone);
-      }
+  state.exp += expGained;
+  while (expGained > 0 && state.exp >= expRequired(state.level)) {
+    state.exp -= expRequired(state.level);
+    state.level++;
+    levelUps.push(state.level);
+    const reward = levelReward(state.level);
+    state.coins += reward;
+    coinsGained += reward;
+    const milestone =
+      PROGRESSION.milestones[
+        state.level as keyof typeof PROGRESSION.milestones
+      ];
+    if (milestone && !state.milestonesSeen.includes(milestone)) {
+      state.milestonesSeen.push(milestone);
+      milestones.push(milestone);
     }
   }
   const stage = stageOf(state.level);

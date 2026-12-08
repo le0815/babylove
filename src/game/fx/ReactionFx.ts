@@ -22,7 +22,7 @@ export class ReactionFx {
   private readonly view = new Vector3();
   private readonly headTop: Object3D | undefined;
   private readonly eyes: readonly [Object3D | undefined, Object3D | undefined];
-  private readonly baseFov: number;
+  private baseFov: number;
   private punch = { value: 0, velocity: 0 };
   private crying: ParticleCadence | undefined;
   private sleeping: ParticleCadence | undefined;
@@ -33,7 +33,7 @@ export class ReactionFx {
     private readonly baby: BabyController,
     private readonly rig: Object3D,
     private readonly particles: Particles,
-    private readonly camera: PerspectiveCamera,
+    private camera: PerspectiveCamera,
     private readonly lampOn: () => boolean,
     private readonly viewCamera = () => camera,
   ) {
@@ -127,6 +127,14 @@ export class ReactionFx {
       }
     }
 
+    const camera = this.viewCamera();
+    if (this.camera !== camera) {
+      this.camera.fov = this.baseFov;
+      this.camera.updateProjectionMatrix();
+      this.camera = camera;
+      this.baseFov = camera.fov;
+      this.punch = { value: 0, velocity: 0 };
+    }
     if (!this.lampOn()) this.punch = { value: 0, velocity: 0 };
     else if (this.punch.value || this.punch.velocity)
       this.punch = stepSpring(this.punch, 0, deltaMs / 1000, cameraFx);

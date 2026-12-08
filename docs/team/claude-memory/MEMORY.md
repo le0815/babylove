@@ -1,0 +1,11 @@
+- [Team roles](team-roles.md) — Claude lead, Codex dev, Claude art; per-task worktrees; owner reviews per milestone
+- [Codex worktree dispatch](codex-worktree-dispatch.md) — run codex-companion with --cwd <worktree>; Codex can't commit, LEAD commits
+- [MTT-quality direction](mtt-quality-direction.md) — soft 3D, no mic, bouncer framing, scripted models; original art only
+- [Session state](session-state.md) — where M3D-0b stopped (ART A3.0b in flight) and next steps
+- [Visual review bar](visual-review-bar.md) — self-critique close-ups (3× DPR) vs reference before reporting; detailed hands/feet/ears
+- [Third-party 3D assets](third-party-3d-assets.md) — no more self-modelling; use 3D-gen API or downloaded/bought models
+- [Push after commit](push-after-commit.md) — every commit gets pushed to github right away
+- [Four-screen demo](four-screen-demo.md) — 4 screens + bottom icon nav; hygiene = tub + changing table (C)
+- [Codex full access](codex-full-access.md) — owner removed Codex sandbox for write tasks; companion patched locally
+- [Base model first](priority-base-model-first.md) — gameplay/graphics/boy-v1 before variants; living hand gestures; LEAD sources CC0 items
+- [Meshy animation](meshy-animation.md) — paid Meshy rig + text-to-motion; needs T-pose facing +Z; no finger bones

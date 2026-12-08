@@ -1,0 +1,54 @@
+[
+  {
+    "clip": "sleep_idle",
+    "phase": 3.3082000000007445,
+    "torso": {
+      "L": {
+        "projected": 624,
+        "min": 0.0008481771263296745,
+        "near": 9,
+        "deep": 0
+      },
+      "R": {
+        "projected": 399,
+        "min": 0.0016327096019309595,
+        "near": 5,
+        "deep": 0
+      }
+    }
+  },
+  {
+    "clip": "sleep_idle_b",
+    "phase": 3.2,
+    "torso": {
+      "L": {
+        "projected": 609,
+        "min": 0.0006161157579507304,
+        "near": 9,
+        "deep": 0
+      },
+      "R": {
+        "projected": 0,
+        "near": 0,
+        "deep": 0
+      }
+    }
+  },
+  {
+    "clip": "sleep_idle_c",
+    "phase": 3.2,
+    "torso": {
+      "L": {
+        "projected": 609,
+        "min": 0.0006251601565748777,
+        "near": 9,
+        "deep": 0
+      },
+      "R": {
+        "projected": 0,
+        "near": 0,
+        "deep": 0
+      }
+    }
+  }
+]

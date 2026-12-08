@@ -1,7 +1,5 @@
 # HANDOVER — Baby Love (chuyển máy, 2026-12-08)
 
-> Bản này nằm trên `main` để dễ thấy khi clone. Việc mới nhất ở nhánh `feat/four-screens`: hãy `git worktree add ../babylove-wt/feat-four-screens feat/four-screens` và làm việc ở đó (thư mục `docs/team/` chỉ có trên nhánh đó).
-
 File này dành cho Claude Code ở máy mới. Đọc hết file này trước, sau đó đọc `CLAUDE.md`, `CONVENTIONS.md`, `TASKS.md`, `GDD.md`, `docs/TECH_3D.md`, `docs/ART_3D.md`.
 Chủ dự án viết tiếng Việt và gọi Claude là "cậu"; Claude xưng "tớ". Trả lời bằng tiếng Việt, ngắn gọn, thẳng thắn.
 
@@ -18,46 +16,43 @@ Baby Love là game nuôi em bé chạy trên trình duyệt, giao diện tiếng
 - **Nhân vật chuẩn:** `boy-v1`, tạo bằng Tripo rồi auto-rig (51 xương, có ngón tay).
   - Đã có sẵn 9 kiểu bé khác (girl-v1, boy/girl-h1..h4), nhưng **chưa làm** theo ưu tiên của chủ dự án: gameplay, đồ hoạ và boy-v1 phải xong trước.
 
-## 2. Repo, nhánh, worktree
+## 2. Repo và cách làm việc (từ 2026-12-08: chỉ một thư mục)
 
 - **Remote:**
   - `github` là repo GitHub private, là remote chính.
   - `origin` là thư mục cloudfly cũ, **không dùng**.
-- **`main`:** ở `d98a494`, cũ. **Toàn bộ việc mới nằm ở nhánh `feat/four-screens`**, đi trước main 57+ commit, chưa merge. Chỉ merge khi chủ dự án duyệt.
-- **Cấu trúc thư mục ở máy cũ:**
-  - Repo chính: `~/Documents/babylove`, đang ở nhánh main.
-  - Mỗi task có một worktree ở `~/Documents/babylove-wt/<slug>`.
-  - Worktree đang làm: `~/Documents/babylove-wt/feat-four-screens`.
-- **Các nhánh art cũ đã merge, có thể bỏ qua:** art/baby-gestures, art/baby-poses, art/items-cc0, art/pose-fix, art/rooms-cc0, art/tripo-babies, feat/tripo-scene.
+- **Chỉ làm việc trong `~/Documents/babylove`** trên nhánh `main`. Chủ dự án yêu cầu **không tạo worktree, không tạo thư mục `babylove-wt` nữa**. Nếu cần tách việc thì tạo nhánh ngay trong thư mục này rồi merge lại.
+  - `main` đã gồm toàn bộ `feat/four-screens` (merge ngày 2026-12-08).
+  - Các nhánh cũ (`feat/four-screens`, `art/*`, `feat/tripo-scene`) chỉ còn để tham khảo lịch sử.
+- **Brief** cho DEV và ART viết vào `docs/team/briefs/`.
 - **Dựng lại ở máy mới:**
   ```sh
   git clone <github-url> ~/Documents/babylove && cd ~/Documents/babylove
   git remote rename origin github        # để tên remote khớp tài liệu
-  git worktree add ../babylove-wt/feat-four-screens feat/four-screens
-  cd ../babylove-wt/feat-four-screens && npm install
+  npm install
   npm run build && npm test && npm run lint && npm run coverage && npm run smoke
   ```
-  Kết quả lúc bàn giao: build, lint, coverage (core 100/99.3/100/100) và smoke đều qua, **201/201 test**.
+- **Asset lớn ngoài git** (file Meshy thô, file làm việc, ảnh chụp QA cũ): `/home/max/cloudfly/work/Personal/babylove/assets/` (network drive, xem README.md trong đó).
 
 ## 3. Cấu trúc team (quy tắc bắt buộc)
 
 | Vai | Ai | Làm gì |
 |---|---|---|
 | LEAD | Claude (phiên chính) | Chia việc, viết brief, review (tự chụp ảnh và xem), chạy build/test, commit, push, merge, viết docs. **Không tự viết code src/**. |
-| DEV | Codex CLI | Viết **toàn bộ code** (src/, tests/, scripts/), kể cả sửa nhỏ. Codex không commit được trong worktree, nên LEAD commit. |
+| DEV | Codex CLI | Viết **toàn bộ code** (src/, tests/, scripts/), kể cả sửa nhỏ. Codex không commit; LEAD commit. |
 | ART | Subagent Claude (`general-purpose`, model opus) | Blender headless, Meshy, xử lý asset. **Không được sửa src/ hay tests/**. |
 | Chủ dự án | — | Duyệt theo milestone. Hỏi họ khi yêu cầu gameplay chưa rõ, hoặc khi cần đổi công cụ hay môi trường. |
 
 **Cách giao việc cho DEV (Codex):**
 ```sh
 node ~/.claude/plugins/cache/openai-codex/codex/<ver>/scripts/codex-companion.mjs task --write --fresh \
-  --model gpt-6.2-sol --effort high --cwd <worktree> --prompt-file <brief.md>
+  --model gpt-6.2-sol --effort high --cwd ~/Documents/babylove --prompt-file <brief.md>
 ```
 - **Model:** dùng `gpt-6.2-sol`. **Chỉ dùng `gpt-6.2-astra` khi chủ dự án yêu cầu rõ**, thường để review read-only.
-- **Hủy job:** chạy `codex-companion.mjs cancel --cwd <wt>`.
+- **Hủy job:** chạy `codex-companion.mjs cancel --cwd ~/Documents/babylove`.
 - **Chạy job:** trong REPL, chạy lệnh trên ở nền với timeout ngắn rồi đợi thông báo hoàn tất.
 - **Plugin openai-codex 1.0.6:** máy cũ đã sửa `codex-companion.mjs` (khoảng dòng 491): job write dùng sandbox `danger-full-access` thay cho `workspace-write`, vì chủ dự án cho Codex toàn quyền. Ở máy mới phải sửa lại, nếu không Codex không chạy được vite, Chrome hay assets.
-- **Brief:** nằm ở `docs/team/briefs/` (bản sao từ `~/Documents/babylove-wt/_team/briefs/` ở máy cũ). Ở máy mới, viết brief vào `../babylove-wt/_team/briefs/` hoặc vào thư mục đó.
+- **Brief:** viết vào `docs/team/briefs/` (đã có mọi brief cũ để làm mẫu).
 
 **Cách giao việc cho ART:** gọi `Agent({subagent_type:'general-purpose', model:'opus', prompt:'Read and execute the brief at <path>'})`.
 - Nhiều agent dùng chung Blender thì luôn chạy qua khoá:
@@ -97,7 +92,7 @@ Các điểm quan trọng nhất trong memory:
 
 ## 6. Tiến độ (tính đến 2026-12-08)
 
-**Đã xong trên `feat/four-screens`, đã push:**
+**Đã xong, đã merge vào `main` và push:**
 
 | Commit | Task | Nội dung |
 |---|---|---|
@@ -147,7 +142,6 @@ Hook dev trong `window.__babylove`: `go(screen)`, `bathMode('tub'|'changing')`, 
 4. **Việc trong TASKS.md:**
    - Thời tiết, tủ thuốc và bệnh (M2).
    - Bé gái và các kiểu bé khác (để sau).
-   - Chủ dự án duyệt rồi merge `feat/four-screens` vào `main`.
 
 ## 8. Asset và pipeline Meshy
 
@@ -156,7 +150,7 @@ Hook dev trong `window.__babylove`: `go(screen)`, `bathMode('tub'|'changing')`, 
 - **Giá:** text-to-motion prime 10 credit, swift 3 credit (cho ra BVH, chất lượng kém hơn), áp chuyển động lên rig (animate) 3 credit.
 - **Retarget:** `assets/3d/scripts/meshy_retarget.py` (CLI `--clips name=raw.glb[:pose[:loop|:start>end]]`, các tùy chọn `trim=`, `neck=`, `blend=`) và `meshy_room_review.py`.
 - **Task ID và prompt:** `docs/team/meshy/*_ids.json`.
-- **File GLB thô của Meshy** (khoảng 400 MB ở `~/Documents/babylove-wt/_team/meshy/` máy cũ) **không đưa lên git**. Bản sao đầy đủ nằm trên network drive `/home/max/cloudfly/work/Personal/babylove/assets/` (meshy/, tripo/, work/, game/; xem README.md trong đó). Có thể tải lại từ Meshy theo task ID.
+- **File GLB thô của Meshy** (khoảng 400 MB) **không đưa lên git**. Bản sao đầy đủ nằm trên network drive `/home/max/cloudfly/work/Personal/babylove/assets/` (meshy/, tripo/, work/, game/; xem README.md trong đó). Có thể tải lại từ Meshy theo task ID.
 - **Tối ưu file:** pipeline chung là `npm run assets:3d` (meshopt). Khi chỉ cần tối ưu một file thì dùng `optimizeDocument` trong `scripts/assets3d.ts`.
 - **Kiểm tra asset:** `tests/assets` kiểm từng GLB trong manifest theo hợp đồng ở `src/config/assets.ts`. GLB chỉ chứa animation (`*_meshy*`) dùng hợp đồng riêng.
 

@@ -1,0 +1,6 @@
+Follow-up review fix for your T3.2b-render work in /home/max/Documents/babylove-wt/soft-render (branch feat/soft-render, uncommitted changes are yours — keep them). Don't commit; don't run a dev server.
+
+LEAD browser review (390×844, ?debug=1): the soft look, particles and DPR tiers work. One bug:
+- The contact shadow (src/game/fx/ContactShadow.ts) renders as a bright PINK/salmon disc under the baby; at night (lamp off) it stays bright and looks like a glowing pink halo instead of a shadow. A contact shadow must only DARKEN what is beneath it.
+Fix: render it as a darkening-only effect — e.g. MultiplyBlending (premultipliedAlpha where required) or NormalBlending with a dark warm-grey/purple colour from the palette at low opacity, gradient alpha falloff to 0 at the edge, depthWrite false, polygonOffset to avoid z-fighting, renderOrder before transparent FX. It must never brighten the surface and must look right in day and night (it can fade opacity slightly at night, value in config). Keep it one draw call. Also double-check it isn't affected by tone mapping in a way that lifts it (toneMapped: false is fine if colour is chosen accordingly).
+Then re-run npm run build, npm test, npm run lint, npm run coverage and report the tails and what you changed.

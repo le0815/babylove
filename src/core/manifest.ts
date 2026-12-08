@@ -1,7 +1,7 @@
 export interface ManifestEntry {
   key: string;
   file: string;
-  type: 'glb' | 'ktx2' | 'audio';
+  type: 'glb' | 'ktx2' | 'texture' | 'audio';
   room?: string;
   preload: boolean;
 }
@@ -29,6 +29,7 @@ export function isAssetManifest(value: unknown): value is AssetManifest {
       !/^\/assets\/(?:[\w-]+\/)*[\w-]+\.[\w-]+$/.test(entry.file) ||
       (entry.type !== 'glb' &&
         entry.type !== 'ktx2' &&
+        entry.type !== 'texture' &&
         entry.type !== 'audio') ||
       (entry.room !== undefined &&
         (typeof entry.room !== 'string' || !entry.room.trim())) ||

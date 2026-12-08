@@ -6,6 +6,7 @@ import {
   LoopOnce,
   LoopRepeat,
   Matrix4,
+  MathUtils,
   Mesh,
   Quaternion,
   Vector3,
@@ -13,6 +14,17 @@ import {
   type Object3D,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { tripoRig } from '../../config/rigTripo';
+import {
+  prepareBassinetClip,
+  TripoClips,
+  type TripoGesture,
+} from './TripoClips';
+import { changingView, screens } from '../../config/screens';
+import { bassinetClips } from '../../config/clipSets';
+import { reactionClips, type ReactionPose } from '../../config/reactionClips';
+import { resolveReactionClip } from '../../core/reactionClip';
+import { attachTripoFingers, prepareTripoPose } from './TripoPose';
 import { CHARACTER } from '../../config/character';
 import { derive, type BabyState } from '../../core/babyState';
 import {
@@ -32,6 +44,7 @@ import {
 import { smoothLook, targetLook } from '../../core/lookAt';
 import { stepSpring, volumeScale } from '../../core/spring';
 import { createCharacterEvents, type ReactionPath } from './characterEvents';
+import type { MeshyClips } from './MeshyClips';
 
 const { blendMs, breath, fallback, grasp, look, reactions, spring, stroke } =
   CHARACTER;
@@ -57,6 +70,14 @@ function mirrorPet(clip: AnimationClip) {
 }
 
 export class BabyController {
+  private readonly isTripo: boolean;
+  private readonly tripo?: ReturnType<typeof prepareTripoPose>;
+  private readonly tripoClips?: TripoClips;
+  private readonly legRest = new Map<Bone, Quaternion>();
+  triangleCount = 0;
+  get boneCount() {
+    return this.bones.size;
+  }
   readonly events = createCharacterEvents();
   private readonly mixer: AnimationMixer;
   private readonly clips: Map<string, AnimationClip>;
@@ -68,6 +89,7 @@ export class BabyController {
   private readonly previousMorphs = new Set<string>();
   private readonly morphs = new Map<string, number>();
   private readonly head: Bone;
+  private readonly headPose: BonePose;
   private readonly basis = new Quaternion();
   private readonly eyeBases = new Map<string, Quaternion>();
   private readonly worldRotation = new Quaternion();
@@ -76,6 +98,15 @@ export class BabyController {
   private readonly localPoint = new Vector3();
   private readonly fading = new Map<AnimationAction, number>();
   private asleep = false;
+  private poseOnly = false;
+  private reactionPose: ReactionPose = 'stand';
+  private authoredReaction?: {
+    name: string;
+    loop: boolean;
+    fullBody?: boolean;
+  };
+  readonly canHoldBottle: boolean;
+  private useRestLegs?: boolean;
   private petClip = 'pet';
   private action: AnimationAction | null = null;
   private clipState: AnimState | null = null;
@@ -96,10 +127,16 @@ export class BabyController {
     now: number,
     private readonly rng = Math.random,
     private readonly pose = 'pose_bouncer',
+    private readonly meshy?: MeshyClips,
   ) {
-    this.clips = new Map(asset.animations.map((clip) => [clip.name, clip]));
+    this.clips = new Map(
+      asset.animations.map((clip) => [clip.name, prepareBassinetClip(clip)]),
+    );
+    const isTripo = !!asset.scene.getObjectByName(tripoRig.hips);
+    this.isTripo = isTripo;
+    this.canHoldBottle = !!asset.scene.getObjectByName('bottle_grip');
     const graspClip = this.clips.get('grasp');
-    if (graspClip) {
+    if (graspClip && !isTripo) {
       for (const side of sides) {
         const opposite = side === 'L' ? 'R' : 'L';
         const oppositeArm = new RegExp(
@@ -122,13 +159,21 @@ export class BabyController {
     }
     const pet = this.clips.get('pet');
     if (pet) this.clips.set('pet_right', mirrorPet(pet));
+    const roles = new Map(
+      Object.entries(tripoRig).map(([role, name]) => [name, role]),
+    );
     asset.scene.traverse((node) => {
       if (node instanceof Bone)
-        this.bones.set(node.name, {
+        this.bones.set((isTripo && roles.get(node.name)) || node.name, {
           bone: node,
           rotation: node.quaternion.clone(),
           scale: node.scale.clone(),
         });
+      if (node instanceof Mesh && node.visible)
+        this.triangleCount +=
+          (node.geometry.index?.count ??
+            node.geometry.attributes.position?.count ??
+            0) / 3;
       if (node instanceof Mesh && node.morphTargetInfluences) {
         for (const [name, index] of Object.entries(
           node.morphTargetDictionary ?? {},
@@ -139,9 +184,31 @@ export class BabyController {
         }
       }
     });
-    const head = this.bones.get('head')?.bone;
+    const head = this.bones.get('head');
     if (!head) throw new Error('Baby requires a head bone');
-    this.head = head;
+    this.headPose = head;
+    this.head = head.bone;
+    if (isTripo) {
+      for (const side of sides)
+        for (const role of ['thigh', 'shin', 'foot']) {
+          const joint = this.bones.get(role + '_' + side)!.bone;
+          this.legRest.set(joint, joint.quaternion.clone());
+        }
+      attachTripoFingers(asset.scene);
+      if (
+        ['wave_arms', 'grasp', 'idle_bounce'].some(
+          (key) => !this.clips.has(key),
+        )
+      )
+        this.tripo = prepareTripoPose((role) => this.bones.get(role)!.bone);
+    }
+    if (isTripo && asset.animations.length)
+      this.tripoClips = new TripoClips(
+        asset.scene,
+        this.clips,
+        this.rng,
+        (name) => this.meshy?.get(name),
+      );
     this.configureGaze(asset.scene);
     const poseClip = this.clips.get(pose);
     if (poseClip) {
@@ -150,14 +217,12 @@ export class BabyController {
       poseMixer.update(0);
     }
 
-    for (const { bone, rotation, scale } of this.bones.values()) {
-      rotation.copy(bone.quaternion);
-      scale.copy(bone.scale);
-    }
+    this.capturePose();
     this.mixer = new AnimationMixer(asset.scene);
     this.blinkAt = nextBlinkAt(now, rng);
     this.idleAt = nextIdleAt(now, rng);
     this.updateClip(0);
+    if (this.tripoClips) this.capturePose();
     this.morph('smile', 0.22);
     this.applyMorphs();
   }
@@ -170,24 +235,114 @@ export class BabyController {
     return this.state?.key ?? null;
   }
 
+  get faceReaction(): Readonly<AnimState> | null {
+    return this.state;
+  }
+
+  get reactionClip(): string | null {
+    if (!this.state) return null;
+    if (this.authoredReaction) return this.authoredReaction.name;
+    const { key, zone } = this.state;
+    if (!this.isTripo) return this.clips.has(key) ? key : null;
+    if (key === 'grasp' && this.clips.has(key))
+      return zone === 'hand_L' ? 'grasp_L' : 'grasp_R';
+    return key === 'wave_arms' && this.clips.has(key) ? key : null;
+  }
+
   get reactionPath(): ReactionPath | null {
-    return this.state
-      ? this.clips.has(this.state.key)
-        ? 'clip'
-        : 'procedural'
-      : null;
+    if (!this.state) return null;
+    if (this.reactionClip) return 'clip';
+    return this.isTripo && reactionClips.keys[this.state.key]
+      ? 'particles'
+      : 'procedural';
+  }
+
+  get idleClip() {
+    return this.tripoClips?.idleClip ?? null;
+  }
+
+  get clipTime() {
+    return this.tripoClips?.clipTime ?? null;
+  }
+
+  playIdle(name: string | null) {
+    this.tripoClips?.playIdle(name);
+  }
+
+  setScreenClip(
+    name: string,
+    asleep: boolean,
+    now: number,
+    restLegs: boolean,
+    reactionPose = this.reactionPose,
+  ) {
+    this.reactionPose = reactionPose;
+    this.poseOnly =
+      !!this.tripoClips &&
+      [
+        screens.kitchen.clip,
+        screens.bathroom.clip,
+        changingView.clip,
+        screens.sleep.clip,
+        screens.sleep.asleepClip,
+      ].some((pose) => pose === name);
+    this.useRestLegs = restLegs;
+    const pool = this.meshy?.idlePool(name);
+    this.resetPose(asleep, now, this.baseClip(name, pool), pool);
+  }
+
+  private baseClip(name: string, pool?: readonly string[]) {
+    const external = pool?.[0];
+    return (
+      (external ? this.meshy?.get(external) : undefined) ?? this.clips.get(name)
+    );
+  }
+
+  setLampClip(name: string, asleep: boolean, now: number, animate = true) {
+    const pool = this.meshy?.idlePool(name);
+    const clip = this.baseClip(name, pool);
+    const role = asleep ? 'fall' : 'wake';
+    const transition =
+      this.meshy?.bassinet(role) ?? this.clips.get(bassinetClips[role]);
+    if (clip && this.tripoClips && this.poseOnly && animate && transition) {
+      this.asleep = asleep;
+      this.state = null;
+      this.authoredReaction = undefined;
+      if (asleep) this.react('sleep', now);
+      this.tripoClips.playTransition(transition, clip, now, pool);
+      return transition.duration / secondsPerMs;
+    }
+    if (clip && this.tripoClips) this.setScreenClip(name, asleep, now, false);
+    else this.setAsleep(asleep, now);
+    return null;
+  }
+
+  drinkBottle(now: number, durationMs: number) {
+    this.react('eat', now, undefined, reactions.cry.priority, durationMs);
   }
 
   setAsleep(asleep: boolean, now: number) {
-    if (this.asleep === asleep) return;
+    if (this.asleep !== asleep) this.resetPose(asleep, now);
+  }
+
+  private resetPose(
+    asleep: boolean,
+    now: number,
+    clip?: AnimationClip,
+    pool?: readonly string[],
+  ) {
     this.asleep = asleep;
     for (const { bone, rotation, scale } of this.bones.values()) {
       bone.quaternion.copy(rotation);
       bone.scale.copy(scale);
     }
+    // Let the old action restore its bindings before sampling the new clip.
+    if (clip && this.tripoClips) this.tripoClips.setBase(clip, pool);
+    else this.tripoClips?.stop();
     this.mixer.uncacheRoot(this.mixer.getRoot());
     this.fading.clear();
     this.action = this.clipState = this.state = null;
+    this.authoredReaction = undefined;
     this.gaze = { yaw: 0, pitch: 0 };
     this.squash =
       this.jiggle =
@@ -201,10 +356,7 @@ export class BabyController {
     this.idleAt = nextIdleAt(now, this.rng);
     if (asleep) this.react('sleep', now);
     this.updateClip(0, true);
-    for (const { bone, rotation, scale } of this.bones.values()) {
-      rotation.copy(bone.quaternion);
-      scale.copy(bone.scale);
-    }
+    this.capturePose();
     this.morphs.clear();
     if (asleep) this.morph('eyes_closed', 1, 'blink');
     else this.morph('smile', 0.22);
@@ -236,6 +388,7 @@ export class BabyController {
     now: number,
     contact?: Contact,
     priority?: number,
+    bottleMs?: number,
   ): boolean {
     const next = startReaction(this.state, key, now, contact?.zone, priority);
     if (next === this.state) return false;
@@ -253,10 +406,23 @@ export class BabyController {
       this.petClip =
         rightSide && this.clips.has('pet_right') ? 'pet_right' : 'pet';
     }
-    const clip = this.clips.get(key);
+    this.authoredReaction = this.tripoClips
+      ? (this.meshy?.reaction(key, this.reactionPose, bottleMs !== undefined) ??
+        resolveReactionClip(
+          key,
+          this.reactionPose,
+          this.clips,
+          bottleMs !== undefined,
+        ))
+      : undefined;
+    const clip = this.authoredReaction?.fullBody
+      ? this.meshy?.get(this.authoredReaction.name)
+      : this.clips.get(this.authoredReaction?.name ?? key);
     if (next && clip) {
       next.authored = true;
-      if (!isLoop(key)) next.endsAt = now + clip.duration / secondsPerMs;
+      if (this.authoredReaction && bottleMs !== undefined)
+        next.endsAt = now + bottleMs;
+      else if (!isLoop(key)) next.endsAt = now + clip.duration / secondsPerMs;
     }
     const point = contact?.point;
     const path = this.reactionPath;
@@ -268,12 +434,6 @@ export class BabyController {
       point: point ? [point.x, point.y, point.z] : null,
       time: now,
     });
-    if (
-      contact &&
-      (key === 'laugh' || key === 'giggle' || key === 'kick') &&
-      CHARACTER.hapticMs > 0
-    )
-      globalThis.navigator?.vibrate?.(CHARACTER.hapticMs);
     return true;
   }
 
@@ -292,7 +452,14 @@ export class BabyController {
   }
 
   gazeOrigin(out: Vector3): Vector3 {
-    return this.headPoint(out.set(0, look.headCenter, 0));
+    // Use the mixer pose so last frame's gaze doesn't move the pointer plane.
+    out
+      .set(0, look.headCenter, 0)
+      .applyQuaternion(this.basis)
+      .multiply(this.headPose.scale)
+      .applyQuaternion(this.headPose.rotation)
+      .add(this.head.position);
+    return this.head.parent?.localToWorld(out) ?? out;
   }
 
   update(
@@ -301,11 +468,26 @@ export class BabyController {
     stats: BabyState,
     gazePoint: Vector3,
     followingFinger: boolean,
+    asleep = stats.asleep,
   ): void {
-    this.setAsleep(stats.asleep, now);
+    if (this.poseOnly) {
+      this.state = activeReaction(this.state, now);
+      if (this.asleep && !this.state) this.react('sleep', now);
+      for (const { bone, rotation } of this.bones.values())
+        bone.quaternion.copy(rotation);
+      this.updateClip(deltaMs, false, now);
+      this.capturePose();
+      this.morphs.clear();
+      const layers = sampleReaction(this.state, now);
+      for (const layer of layers) this.applyLayer(layer);
+      this.applyGaze(gazePoint, deltaMs, followingFinger, layers);
+      this.applyMorphs();
+      return;
+    }
+    this.setAsleep(asleep, now);
     this.state = activeReaction(this.state, now);
     const needs = derive(stats);
-    const need = stats.asleep
+    const need = asleep
       ? 'sleep'
       : needs.sick
         ? 'sick'
@@ -331,55 +513,14 @@ export class BabyController {
       bone.quaternion.copy(rotation);
       bone.scale.copy(scale);
     }
-    this.updateClip(deltaMs);
-    for (const { bone, rotation, scale } of this.bones.values()) {
-      rotation.copy(bone.quaternion);
-      scale.copy(bone.scale);
-    }
+    this.updateClip(deltaMs, false, now);
+    this.capturePose();
 
     const layers = sampleReaction(this.state, now);
-    const seconds = deltaMs * secondsPerMs;
-    const elapsed = now - (this.state?.startedAt ?? now);
-    const impulse =
-      this.state && elapsed < spring.anticipationMs
-        ? -reactions[this.state.key].squash
-        : 0;
-    this.squash = stepSpring(this.squash, impulse, seconds, spring);
-    this.jiggle = stepSpring(
-      this.jiggle,
-      this.squash.value * spring.headRecoil,
-      seconds,
-      spring,
-    );
-    this.hair = stepSpring(
-      this.hair,
-      this.jiggle.value * spring.hairRecoil,
-      seconds,
-      spring,
-    );
-    this.tilt = stepSpring(
-      this.tilt,
-      this.reaction === 'pet' ? this.tiltTarget : 0,
-      seconds,
-      spring,
-    );
-
-    const period = stats.asleep ? breath.sleepPeriodMs : breath.periodMs;
-    const breathing = breath.depth * Math.sin((2 * Math.PI * now) / period);
-    this.scale('head', this.squash.value * spring.headShare);
-    const torso = this.bones.has('chest') ? 'chest' : 'spine';
-    this.scale(torso, this.squash.value * spring.chestShare - breathing);
-    this.bones.get(torso)?.bone.rotateX(this.jiggle.value * spring.chestRecoil);
-    this.bones.get('hair_tuft')?.bone.rotateX(this.hair.value);
-
-    this.rotateInBasis(
-      this.head,
-      this.basis,
-      this.jiggle.value,
-      0,
-      this.tilt.value,
-    );
+    if (!this.isTripo) this.applySprings(deltaMs, now, stats);
     this.morphs.clear();
+    if (this.useRestLegs ?? this.asleep)
+      for (const [joint, rest] of this.legRest) joint.quaternion.copy(rest);
     for (const layer of layers) this.applyLayer(layer);
 
     if (this.asleep) this.morph('eyes_closed', 1, 'blink');
@@ -404,6 +545,106 @@ export class BabyController {
     this.applyMorphs();
   }
 
+  private applySprings(deltaMs: number, now: number, stats: BabyState) {
+    const seconds = deltaMs * secondsPerMs;
+    const elapsed = now - (this.state?.startedAt ?? now);
+    const impulse =
+      this.state && elapsed < spring.anticipationMs
+        ? -reactions[this.state.key].squash
+        : 0;
+    const period = stats.asleep ? breath.sleepPeriodMs : breath.periodMs;
+    const breathing = breath.depth * Math.sin((2 * Math.PI * now) / period);
+    this.squash = stepSpring(this.squash, impulse, seconds, spring);
+    this.jiggle = stepSpring(
+      this.jiggle,
+      this.squash.value * spring.headRecoil,
+      seconds,
+      spring,
+    );
+    this.hair = stepSpring(
+      this.hair,
+      this.jiggle.value * spring.hairRecoil,
+      seconds,
+      spring,
+    );
+    this.tilt = stepSpring(
+      this.tilt,
+      this.reaction === 'pet' ? this.tiltTarget : 0,
+      seconds,
+      spring,
+    );
+
+    this.scale('head', this.squash.value * spring.headShare);
+    const torso = this.bones.has('chest') ? 'chest' : 'spine';
+    this.scale(torso, this.squash.value * spring.chestShare - breathing);
+    this.bones.get(torso)?.bone.rotateX(this.jiggle.value * spring.chestRecoil);
+    this.bones.get('hair_tuft')?.bone.rotateX(this.hair.value);
+
+    this.rotateInBasis(
+      this.head,
+      this.basis,
+      this.jiggle.value,
+      0,
+      this.tilt.value,
+    );
+  }
+
+  // Absolute sampling for repeatable review captures, including out-of-order seeks.
+  reviewPose({
+    now,
+    wave,
+    grip,
+    lookPhase,
+    sway,
+    key,
+    clipTime,
+    weight,
+  }: {
+    now: number;
+    wave: number;
+    grip: number;
+    lookPhase: number;
+    sway: number;
+    key?: TripoGesture;
+    clipTime: number;
+    weight: number;
+  }) {
+    for (const { bone, rotation, scale } of this.bones.values()) {
+      bone.quaternion.copy(rotation);
+      bone.scale.copy(scale);
+    }
+    const applied = this.tripoClips?.seek(now / 1000, key, clipTime, weight);
+    if (this.tripoClips) this.capturePose();
+    if (!applied && (!this.tripoClips?.hasIdle || wave || grip))
+      this.tripo?.(wave, grip, undefined, sway);
+
+    const breathing =
+      (this.tripoClips?.hasIdle ? 0 : breath.depth) *
+      Math.sin((2 * Math.PI * now) / breath.periodMs);
+    // Sample the spring with a fixed interval so a seek has no frame history.
+    const bounce = stepSpring(
+      { value: 0, velocity: 0 },
+      breathing,
+      spring.maxSeconds,
+      spring,
+    ).value;
+    this.scale('head', bounce * spring.headShare);
+    this.scale('chest', bounce * spring.chestShare - breathing);
+    this.rotateInBasis(
+      this.head,
+      this.basis,
+      Math.abs(lookPhase) * MathUtils.degToRad(CHARACTER.tripo.nod),
+      lookPhase * MathUtils.degToRad(CHARACTER.tripo.yaw),
+    );
+  }
+
+  private capturePose() {
+    for (const { bone, rotation, scale } of this.bones.values()) {
+      rotation.copy(bone.quaternion);
+      scale.copy(bone.scale);
+    }
+  }
+
   private applyMorphs() {
     for (const name of this.previousMorphs) {
       for (const { weights, index } of this.morphTargets.get(name) ?? [])
@@ -421,7 +662,25 @@ export class BabyController {
     }
   }
 
-  private updateClip(deltaMs: number, immediate = false) {
+  private updateClip(deltaMs: number, immediate = false, now = 0) {
+    if (this.tripoClips) {
+      const state = this.state;
+      const name = this.reactionClip;
+      this.tripoClips.update(
+        deltaMs * secondsPerMs,
+        now,
+        state && name
+          ? {
+              name,
+              startedAt: state.startedAt,
+              endsAt: state.endsAt,
+              loop: this.authoredReaction?.loop,
+              fullBody: this.authoredReaction?.fullBody,
+            }
+          : undefined,
+      );
+      return;
+    }
     this.mixer.update(deltaMs * secondsPerMs);
     for (const [action, end] of this.fading) {
       if (this.mixer.time < end) continue;
@@ -499,6 +758,10 @@ export class BabyController {
     const rootRotation = root.getWorldQuaternion(new Quaternion());
     const inverseHead = this.head.getWorldQuaternion(new Quaternion()).invert();
     const headFrame = inverseHead.multiply(rootRotation);
+    if (this.tripo || this.tripoClips) {
+      this.basis.copy(headFrame);
+      return;
+    }
     const right = new Vector3(1, 0, 0).applyQuaternion(headFrame);
     const up = new Vector3(0, 0, -1).applyQuaternion(headFrame);
     const forward = new Vector3(0, 1, 0).applyQuaternion(headFrame);
@@ -525,34 +788,41 @@ export class BabyController {
     finger: boolean,
     layers: AnimationLayer[],
   ) {
-    this.head
-      .getWorldQuaternion(this.worldRotation)
-      .multiply(this.basis)
-      .invert();
-    this.gazeOrigin(this.localPoint);
-    this.localPoint.sub(point).negate().applyQuaternion(this.worldRotation);
-    const { x, y, z } = this.localPoint;
-    const glance = finger
-      ? 0
-      : (layers.find(({ key }) => key === 'look_around')?.motion ?? 0);
-    const desired = targetLook([
-      x + glance * look.glanceYaw * Math.abs(z),
-      y + glance * look.glancePitch * Math.abs(z),
-      z,
-    ]);
     const resting =
       this.asleep ||
-      this.petting ||
+      (this.isTripo ? !finger : this.petting) ||
       (this.reaction !== 'pet' &&
         (this.morphs.get('eyes_closed') ?? 0) > 0.4) ||
       (!finger &&
         this.reaction === 'look_around' &&
         this.reactionPath === 'clip');
-    this.gaze = smoothLook(
-      this.gaze,
-      resting ? { yaw: 0, pitch: 0 } : desired,
-      deltaMs,
-    );
+    let desired = { yaw: 0, pitch: 0 };
+    if (!resting) {
+      // Convert through the animated head frame. Its crown and face axes
+      // follow the rig when the baby lies down.
+      this.head
+        .getWorldQuaternion(this.worldRotation)
+        .multiply(this.basis)
+        .invert();
+      this.gazeOrigin(this.localPoint);
+      this.localPoint.sub(point).negate().applyQuaternion(this.worldRotation);
+      const { x, y, z } = this.localPoint;
+      if (finger) {
+        desired = targetLook(
+          [x * look.pointerGain, y * look.pointerGain, 1],
+          this.isTripo ? look.tripo : look,
+        );
+      } else {
+        const glance =
+          layers.find(({ key }) => key === 'look_around')?.motion ?? 0;
+        desired = targetLook([
+          x + glance * look.glanceYaw * Math.abs(z),
+          y + glance * look.glancePitch * Math.abs(z),
+          z,
+        ]);
+      }
+    }
+    this.gaze = smoothLook(this.gaze, desired, deltaMs, finger && !resting);
     const share = this.eyeBases.size ? look.headShare : 1;
     this.rotateInBasis(
       this.head,
@@ -607,20 +877,13 @@ export class BabyController {
       this.morphs.set(key, (this.morphs.get(key) ?? 0) + value);
   }
 
-  private applyLayer({ key, zone, strength, motion }: AnimationLayer) {
+  private applyLayer(layer: AnimationLayer) {
+    const { key, zone, strength } = layer;
     const clip = this.clips.has(key);
+    if (!this.isTripo) this.applyBlockoutMotion(layer, clip);
     const faceWeight =
       clip && reactions[key].morph ? strength / reactions[key].morph : strength;
-    const move = clip ? 0 : motion;
-    const angle = clip ? 0 : reactions[key].angle * strength;
     const side = zone?.endsWith('_L') ? 'L' : 'R';
-    const sign = side === 'L' ? 1 : -1;
-    const pitch = (value: number) =>
-      this.rotateInBasis(this.head, this.basis, value, 0);
-    const yaw = (value: number) =>
-      this.rotateInBasis(this.head, this.basis, 0, value);
-    const bend = (name: string, value: number) =>
-      this.bones.get(name)?.bone.rotateX(value);
     switch (key) {
       case 'laugh':
       case 'giggle':
@@ -635,12 +898,6 @@ export class BabyController {
           'blink',
           strength * fallback.happyBlink,
         );
-        pitch(move);
-        if (key === 'giggle' && (zone === 'chest' || zone === 'belly')) {
-          const curl = reactions[key].angle * strength + motion;
-          bend('spine', curl);
-          for (const leg of sides) bend('thigh_' + leg, -curl);
-        }
         if (zone === 'cheek_L' || zone === 'cheek_R') {
           const squish = Math.min(
             1,
@@ -649,6 +906,103 @@ export class BabyController {
           this.morph(
             'cheek_squish_' + side,
             Math.max(strength * strength, squish),
+          );
+        }
+        break;
+      case 'grasp': {
+        this.morph('smile', strength);
+        break;
+      }
+      case 'kick':
+        this.morph(
+          clip ? 'smile_open' : 'smile',
+          clip ? faceWeight * 0.65 : strength,
+          'smile',
+        );
+        break;
+      case 'wave_arms':
+        this.morph('smile', strength);
+        break;
+      case 'refuse':
+        this.morph(
+          'pout',
+          clip ? faceWeight * 0.8 : strength,
+          'cry',
+          strength * fallback.poutCry,
+        );
+        this.morph('brows_sad', clip ? faceWeight * 0.3 : strength / 3);
+        break;
+      case 'cry':
+        this.morph('cry', strength);
+        this.morph('brows_sad', clip ? strength * 0.85 : strength);
+        break;
+      case 'pet':
+        this.morph('eyes_closed', strength / reactions.pet.morph, 'blink');
+        this.morph('smile', strength);
+        break;
+      case 'soothe':
+        this.morph(
+          'eyes_sleepy',
+          strength,
+          'blink',
+          strength * fallback.sleepyBlink,
+        );
+        break;
+      case 'sleep':
+      case 'yawn':
+      case 'sleep_stir':
+        this.morph(
+          'eyes_closed',
+          clip && key === 'yawn' ? faceWeight * 0.9 : strength,
+          'blink',
+        );
+        if (key === 'yawn') {
+          this.morph('mouth_open', clip ? faceWeight * 0.95 : strength);
+        }
+        break;
+      case 'look_around':
+        break;
+      case 'hungry':
+      case 'eat':
+        this.morph('mouth_suck', strength);
+        break;
+      case 'sick':
+        this.morph('brows_sad', strength, 'cry', strength * fallback.poutCry);
+        break;
+      case 'bath':
+        this.morph('smile', strength);
+        break;
+    }
+  }
+
+  private applyBlockoutMotion(
+    { key, zone, strength, motion }: AnimationLayer,
+    clip: boolean,
+  ) {
+    const move = clip ? 0 : motion;
+    const angle = clip ? 0 : reactions[key].angle * strength;
+    const side = zone?.endsWith('_L') ? 'L' : 'R';
+    const sign = side === 'L' ? 1 : -1;
+    const pitch = (value: number) =>
+      this.rotateInBasis(this.head, this.basis, value, 0);
+    const yaw = (value: number) =>
+      this.rotateInBasis(this.head, this.basis, 0, value);
+    const bend = (name: string, value: number) =>
+      this.bones.get(name)?.bone.rotateX(value);
+    switch (key) {
+      case 'laugh':
+      case 'giggle':
+        pitch(move);
+        if (key === 'giggle' && (zone === 'chest' || zone === 'belly')) {
+          const curl = reactions[key].angle * strength + motion;
+          bend('spine', curl);
+          for (const leg of sides) bend('thigh_' + leg, -curl);
+        }
+        if (zone === 'cheek_L' || zone === 'cheek_R') {
+          const squish = MathUtils.clamp(
+            -this.squash.value * spring.cheekGain,
+            0,
+            1,
           );
           this.rotateInBasis(
             this.head,
@@ -660,7 +1014,6 @@ export class BabyController {
         }
         break;
       case 'grasp': {
-        this.morph('smile', strength);
         const finger = 'finger_' + side;
         bend(
           'hand_' + side,
@@ -673,81 +1026,42 @@ export class BabyController {
         break;
       }
       case 'kick':
-        this.morph(
-          clip ? 'smile_open' : 'smile',
-          clip ? faceWeight * 0.65 : strength,
-          'smile',
-        );
         for (const leg of zone ? [side] : sides) {
           bend('thigh_' + leg, -angle + move);
           bend('shin_' + leg, angle - move);
         }
         break;
       case 'wave_arms':
-        this.morph('smile', strength);
         for (const arm of sides) {
           bend('upperarm_' + arm, arm === 'L' ? move : -move);
           bend('forearm_' + arm, angle);
         }
         break;
       case 'refuse':
-        this.morph(
-          'pout',
-          clip ? faceWeight * 0.8 : strength,
-          'cry',
-          strength * fallback.poutCry,
-        );
-        this.morph('brows_sad', clip ? faceWeight * 0.3 : strength / 3);
+      case 'soothe':
         yaw(move);
         break;
       case 'cry':
-        this.morph('cry', strength);
-        this.morph('brows_sad', clip ? strength * 0.85 : strength);
         bend('chest', move);
         pitch(move);
         break;
-      case 'pet':
-        this.morph('eyes_closed', strength / reactions.pet.morph, 'blink');
-        this.morph('smile', strength);
-        pitch(move);
-        break;
-      case 'soothe':
-        this.morph(
-          'eyes_sleepy',
-          strength,
-          'blink',
-          strength * fallback.sleepyBlink,
-        );
-        yaw(move);
-        break;
-      case 'sleep':
       case 'yawn':
-      case 'sleep_stir':
-        this.morph(
-          'eyes_closed',
-          clip && key === 'yawn' ? faceWeight * 0.9 : strength,
-          'blink',
-        );
-        if (key === 'yawn') {
-          this.morph('mouth_open', clip ? faceWeight * 0.95 : strength);
-          if (!this.morphTargets.has('mouth_open'))
-            bend('jaw', strength * fallback.mouth);
-        }
+        if (!this.morphTargets.has('mouth_open'))
+          bend('jaw', strength * fallback.mouth);
         pitch(move);
         break;
-      case 'look_around':
+      case 'pet':
+      case 'sleep':
+      case 'sleep_stir':
+      case 'sick':
+        pitch(move);
         break;
       case 'hungry':
       case 'eat':
-        this.morph('mouth_suck', strength);
-        bend('jaw', move);
-        break;
-      case 'sick':
-        this.morph('brows_sad', strength, 'cry', strength * fallback.poutCry);
-        pitch(move);
+        if (this.bones.has('jaw')) bend('jaw', move);
+        else pitch(move);
         break;
       case 'bath':
-        this.morph('smile', strength);
         bend('upperarm_L', move);
         bend('upperarm_R', -move);
         break;

@@ -8,6 +8,8 @@ export default tseslint.config(
       'node_modules/**',
       'playwright-report/**',
       'test-results/**',
+      'assets/previews/**',
+      'docs/team/**',
     ],
   },
   js.configs.recommended,

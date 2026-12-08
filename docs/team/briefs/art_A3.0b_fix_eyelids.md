@@ -1,0 +1,6 @@
+You are ART (Blender) on Baby Love. Work ONLY in /home/max/Documents/babylove-wt/newborn-soft (branch art/newborn-soft; your previous commit 3499460 is the soft newborn v2). Don't touch src/ or tests/ (Codex integrates on another branch). Fix these defects in assets/3d/scripts/build_char_baby_boy_newborn.py, re-run the build headless (ART_3D §13.1), run npm run assets:3d and npx vitest run tests/assets, re-render previews (morph contact sheets + in-room 390x844), then commit (Conventional Commit, end with "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>") and report:
+1. Closed eyelids (blink, blink_L/R, eyes_closed, eyes_happy, cry) look smeared/streaky with blobby lash texture. Make closed lids clean: smooth skin-coloured lid surface fully covering the eyeball (no eyeball/texture poking through), a single crisp dark lash curve (thin, curved down for closed/sleep, curved up ^ for eyes_happy), no streak shading. Check at 512 px and phone size.
+2. A few dark specks at the top of the right eyeball — fix the eye texture/UVs.
+3. Ragged sleeve edges in pose_bassinet — fix weights/hem geometry.
+4. Keep the optimised baby GLB ≤ 1.4 MB if you can (e.g. drop morph normals where not needed, quantize, or reduce morph vertex ranges) — report size.
+Keep all names unchanged.

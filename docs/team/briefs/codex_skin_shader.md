@@ -1,0 +1,7 @@
+You are DEV (Codex) on Baby Love. Work ONLY in /home/max/Documents/babylove-wt/skin-shader (branch feat/skin-shader). Don't commit, no deps, no dev server.
+Improve character skin rendering and night readability (quality bar: top mobile virtual-pet games; original art):
+1. src/game/materials.ts character profile: add a fake subsurface warmth — a warm reddish tint on the light/shadow terminator (wrap band) and slightly in shadowed areas (colour + strength in config/render.ts); make the fresnel rim visibly present but soft on the baby's silhouette by day (config); keep eyes glossy. Must stay cheap (no extra passes).
+2. Night (lamp off) + sleep camera: the baby currently turns grey-purple and loses skin colour. Keep the blue night mood on the room, but keep the baby readable: separate night multipliers for character vs room (character keeps ~60–70% saturation and brightness), warm lamp-side tint. Values in config.
+3. Day room: slightly increase room contrast/clarity so the background doesn't look washed out (room profile values in config) while the baby remains the most contrasty element.
+4. Any pure helpers in src/core with tests; coverage ≥ 90%.
+Verify npm run build, npm test, npm run lint, npm run coverage; report tails + files.

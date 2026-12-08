@@ -323,7 +323,7 @@ describe('newborn character with the bedroom camera', () => {
       const { x, y } = screen(name);
       pointer('down', x, y);
       expect(
-        router.pointerWorldPoint(new Vector3(), 0.13, new Vector3()),
+        router.pointerWorldPoint(new Vector3(), new Vector3()),
       ).not.toBeNull();
       pointer('up', x, y);
       expect(
@@ -353,16 +353,10 @@ describe('newborn character with the bedroom camera', () => {
       gesture: { type: 'stroke-move' },
     });
     expect(
-      router.pointerWorldPoint(
-        baby.gazeOrigin(new Vector3()),
-        0.13,
-        new Vector3(),
-      ),
+      router.pointerWorldPoint(baby.gazeOrigin(new Vector3()), new Vector3()),
     ).not.toBeNull();
     pointer('cancel', x - 125, y);
     expect(routed.at(-1)?.gesture.type).toBe('stroke-end');
-    expect(
-      router.pointerWorldPoint(new Vector3(), 0.13, new Vector3()),
-    ).toBeNull();
+    expect(router.pointerWorldPoint(new Vector3(), new Vector3())).toBeNull();
   });
 });

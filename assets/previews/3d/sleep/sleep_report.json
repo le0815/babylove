@@ -1,0 +1,2244 @@
+{
+ "bassinet_idle": {
+  "frames": 151,
+  "seconds": 5.0,
+  "over_1_5x_worst": 162,
+  "max_ratio": 2.56,
+  "overlap_max_tris": {
+   "armL/torso": 13,
+   "armR/torso": 6
+  },
+  "loop_err_deg": 0.0,
+  "zmin_mm": [
+   -0.25,
+   0.6
+  ],
+  "arms_zmin_mm": [
+   53.55,
+   55.64
+  ],
+  "legs_zmin_mm": [
+   18.86,
+   19.32
+  ],
+  "handL_body_mm": [
+   9.45,
+   15.02
+  ],
+  "handR_body_mm": [
+   6.78,
+   13.18
+  ],
+  "wrist_speed_max_ms": {
+   "L": 0.014,
+   "R": 0.064
+  },
+  "wrist_speed_at_f": {
+   "L": 66,
+   "R": 96
+  },
+  "wrist_speed_top": {
+   "L": [
+    [
+     0.01,
+     72
+    ],
+    [
+     0.01,
+     71
+    ],
+    [
+     0.01,
+     70
+    ],
+    [
+     0.01,
+     69
+    ]
+   ],
+   "R": [
+    [
+     0.06,
+     110
+    ],
+    [
+     0.06,
+     96
+    ],
+    [
+     0.01,
+     122
+    ],
+    [
+     0.01,
+     121
+    ]
+   ]
+  },
+  "wrist_travel_mm": {
+   "L": 14.0,
+   "R": 16.0
+  },
+  "stretch_add_max": 5,
+  "zmin_mm_min": -0.3,
+  "new_overlap_frames": {
+   "4": {
+    "armL/torso": 1
+   },
+   "40": {
+    "armL/torso": 4
+   },
+   "72": {
+    "armL/torso": 2
+   },
+   "74": {
+    "armL/torso": 1
+   },
+   "96": {
+    "armR/torso": 2
+   },
+   "104": {
+    "armR/torso": 6
+   },
+   "106": {
+    "armR/torso": 6
+   },
+   "112": {
+    "armR/torso": 2
+   },
+   "116": {
+    "armL/torso": 1
+   },
+   "118": {
+    "armL/torso": 1
+   },
+   "144": {
+    "armL/torso": 1
+   },
+   "146": {
+    "armL/torso": 1
+   },
+   "148": {
+    "armL/torso": 1
+   }
+  }
+ },
+ "bassinet_idle_b": {
+  "frames": 151,
+  "seconds": 5.0,
+  "base": "bassinet_idle",
+  "over_1_5x_worst": 228,
+  "worst_frame": 59,
+  "stretch_where": [
+   [
+    "L_Upperarm",
+    63
+   ],
+   [
+    "R_Upperarm",
+    31
+   ],
+   [
+    "L_Forearm",
+    26
+   ],
+   [
+    "R_Forearm",
+    16
+   ]
+  ],
+  "overlap_max_tris": {
+   "armL/torso": 11,
+   "shoulder/head": 24,
+   "armR/torso": 6
+  },
+  "overlap_frames": [
+   0,
+   2,
+   4,
+   6,
+   8,
+   10,
+   12,
+   14,
+   16,
+   18,
+   20,
+   22,
+   24,
+   26,
+   28,
+   40,
+   42,
+   44,
+   46,
+   48,
+   50,
+   52,
+   54,
+   56,
+   58,
+   60,
+   72,
+   96,
+   104,
+   106,
+   112,
+   124,
+   126,
+   128,
+   130,
+   132,
+   134,
+   136,
+   138,
+   140
+  ],
+  "seam_start_vs_base_f0_deg": 0.0,
+  "seam_end_vs_base_f0_deg": 0.0,
+  "seam_bones": [
+   [
+    0.0,
+    "Waist"
+   ],
+   [
+    0.0,
+    "Spine02"
+   ],
+   [
+    0.0,
+    "Spine01"
+   ],
+   [
+    0.0,
+    "R_Upperarm"
+   ]
+  ],
+  "reach_short_mm": {},
+  "anchor_clearance_min_mm": {
+   "L": 2.42,
+   "R": 15.71
+  },
+  "guard_moves_mm": {},
+  "arms_zmin_mm": [
+   53.55,
+   55.64
+  ],
+  "legs_zmin_mm": [
+   18.55,
+   19.58
+  ],
+  "head_zmin_mm": [
+   0.05,
+   14.72
+  ],
+  "back_zmin_mm": [
+   -0.17,
+   0.75
+  ],
+  "handL_torso_mm": [
+   0.73,
+   10.59
+  ],
+  "handR_torso_mm": [
+   6.89,
+   13.29
+  ],
+  "handL_head_mm": [
+   2.42,
+   29.1
+  ],
+  "handR_head_mm": [
+   15.78,
+   22.72
+  ],
+  "wrist_speed_max_ms": {
+   "L": 0.089,
+   "R": 0.064
+  },
+  "wrist_speed_at_f": {
+   "L": 46,
+   "R": 96
+  },
+  "wrist_speed_top": {
+   "L": [
+    [
+     0.09,
+     46
+    ],
+    [
+     0.05,
+     126
+    ],
+    [
+     0.05,
+     125
+    ],
+    [
+     0.05,
+     124
+    ]
+   ],
+   "R": [
+    [
+     0.06,
+     110
+    ],
+    [
+     0.06,
+     96
+    ],
+    [
+     0.01,
+     122
+    ],
+    [
+     0.01,
+     121
+    ]
+   ]
+  },
+  "wrist_travel_mm": {
+   "L": 87.6,
+   "R": 16.0
+  },
+  "stretch_add_max": 70,
+  "zmin_mm_min": -0.2,
+  "new_overlap_frames": {
+   "4": {
+    "armL/torso": 1
+   },
+   "40": {
+    "shoulder/head": 11
+   },
+   "42": {
+    "shoulder/head": 15
+   },
+   "44": {
+    "shoulder/head": 21
+   },
+   "46": {
+    "shoulder/head": 24
+   },
+   "48": {
+    "shoulder/head": 24
+   },
+   "50": {
+    "shoulder/head": 21
+   },
+   "52": {
+    "shoulder/head": 21
+   },
+   "54": {
+    "shoulder/head": 17
+   },
+   "56": {
+    "shoulder/head": 15
+   },
+   "58": {
+    "shoulder/head": 15
+   },
+   "60": {
+    "shoulder/head": 11
+   },
+   "96": {
+    "armR/torso": 2
+   },
+   "104": {
+    "armR/torso": 6
+   },
+   "106": {
+    "armR/torso": 6
+   },
+   "112": {
+    "armR/torso": 2
+   },
+   "132": {
+    "armL/torso": 2
+   },
+   "144": {
+    "armL/torso": 1
+   },
+   "146": {
+    "armL/torso": 1
+   },
+   "148": {
+    "armL/torso": 1
+   }
+  }
+ },
+ "bassinet_idle_c": {
+  "frames": 151,
+  "seconds": 5.0,
+  "base": "bassinet_idle",
+  "over_1_5x_worst": 224,
+  "worst_frame": 105,
+  "stretch_where": [
+   [
+    "R_Upperarm",
+    32
+   ],
+   [
+    "L_Upperarm",
+    32
+   ],
+   [
+    "R_Forearm",
+    31
+   ],
+   [
+    "L_Forearm",
+    16
+   ]
+  ],
+  "overlap_max_tris": {
+   "armL/torso": 12,
+   "armR/torso": 6
+  },
+  "overlap_frames": [
+   0,
+   2,
+   4,
+   6,
+   8,
+   10,
+   12,
+   14,
+   16,
+   18,
+   20,
+   22,
+   24,
+   26,
+   28,
+   30,
+   32,
+   34,
+   36,
+   72,
+   74,
+   76,
+   112,
+   114,
+   116,
+   118,
+   120,
+   122,
+   124,
+   126,
+   128,
+   130,
+   132,
+   134,
+   136,
+   138,
+   140,
+   142,
+   144,
+   146
+  ],
+  "seam_start_vs_base_f0_deg": 0.0,
+  "seam_end_vs_base_f0_deg": 0.0,
+  "seam_bones": [
+   [
+    0.0,
+    "Waist"
+   ],
+   [
+    0.0,
+    "Spine02"
+   ],
+   [
+    0.0,
+    "Spine01"
+   ],
+   [
+    0.0,
+    "R_Upperarm"
+   ]
+  ],
+  "reach_short_mm": {},
+  "anchor_clearance_min_mm": {
+   "L": 2.37,
+   "R": 2.2
+  },
+  "guard_moves_mm": {},
+  "arms_zmin_mm": [
+   54.4,
+   59.66
+  ],
+  "legs_zmin_mm": [
+   18.09,
+   19.3
+  ],
+  "head_zmin_mm": [
+   -0.22,
+   14.07
+  ],
+  "back_zmin_mm": [
+   -0.09,
+   0.55
+  ],
+  "handL_torso_mm": [
+   8.56,
+   17.28
+  ],
+  "handR_torso_mm": [
+   2.97,
+   13.98
+  ],
+  "handL_head_mm": [
+   2.94,
+   31.44
+  ],
+  "handR_head_mm": [
+   2.2,
+   27.17
+  ],
+  "wrist_speed_max_ms": {
+   "L": 0.059,
+   "R": 0.084
+  },
+  "wrist_speed_at_f": {
+   "L": 51,
+   "R": 96
+  },
+  "wrist_speed_top": {
+   "L": [
+    [
+     0.06,
+     51
+    ],
+    [
+     0.04,
+     48
+    ],
+    [
+     0.04,
+     31
+    ],
+    [
+     0.04,
+     30
+    ]
+   ],
+   "R": [
+    [
+     0.08,
+     96
+    ],
+    [
+     0.07,
+     110
+    ],
+    [
+     0.05,
+     131
+    ],
+    [
+     0.05,
+     130
+    ]
+   ]
+  },
+  "wrist_travel_mm": {
+   "L": 66.9,
+   "R": 72.4
+  },
+  "stretch_add_max": 66,
+  "zmin_mm_min": -0.2,
+  "new_overlap_frames": {
+   "4": {
+    "armL/torso": 1
+   },
+   "6": {
+    "armL/torso": 1
+   },
+   "18": {
+    "armL/torso": 3
+   },
+   "20": {
+    "armL/torso": 2
+   },
+   "128": {
+    "armL/torso": 1
+   },
+   "136": {
+    "armR/torso": 6
+   },
+   "144": {
+    "armL/torso": 1
+   },
+   "146": {
+    "armL/torso": 1
+   },
+   "148": {
+    "armL/torso": 1
+   }
+  }
+ },
+ "fall_asleep": {
+  "frames": 97,
+  "seconds": 3.2,
+  "base": "_x_fall",
+  "over_1_5x_worst": 421,
+  "worst_frame": 51,
+  "stretch_where": [
+   [
+    "L_Upperarm",
+    112
+   ],
+   [
+    "R_Upperarm",
+    81
+   ],
+   [
+    "Waist",
+    74
+   ],
+   [
+    "L_Clavicle",
+    35
+   ]
+  ],
+  "overlap_max_tris": {
+   "armL/torso": 50,
+   "armR/torso": 77,
+   "armL/head": 78,
+   "shoulder/head": 9
+  },
+  "overlap_frames": [
+   0,
+   2,
+   4,
+   6,
+   8,
+   10,
+   12,
+   14,
+   16,
+   18,
+   20,
+   22,
+   24,
+   26,
+   28,
+   30,
+   32,
+   34,
+   36,
+   38,
+   40,
+   42,
+   44,
+   46,
+   48,
+   50,
+   52,
+   54,
+   56,
+   58,
+   60,
+   62,
+   64,
+   66,
+   68,
+   70,
+   78,
+   80,
+   82,
+   84
+  ],
+  "seam_start_vs_base_f0_deg": 0.0,
+  "seam_end_vs_base_f0_deg": 30.4435,
+  "seam_bones": [
+   [
+    0.0,
+    "Waist"
+   ],
+   [
+    0.0,
+    "Spine02"
+   ],
+   [
+    0.0,
+    "Spine01"
+   ],
+   [
+    0.0,
+    "R_Upperarm"
+   ]
+  ],
+  "reach_short_mm": {
+   "L": 1.0,
+   "R": 1.3
+  },
+  "anchor_clearance_min_mm": {
+   "L": 2.12,
+   "R": 2.03
+  },
+  "guard_moves_mm": {},
+  "arms_zmin_mm": [
+   52.78,
+   61.14
+  ],
+  "legs_zmin_mm": [
+   18.86,
+   19.24
+  ],
+  "head_zmin_mm": [
+   0.0,
+   4.7
+  ],
+  "back_zmin_mm": [
+   0.01,
+   0.67
+  ],
+  "handL_torso_mm": [
+   0.57,
+   73.58
+  ],
+  "handR_torso_mm": [
+   0.08,
+   53.28
+  ],
+  "handL_head_mm": [
+   2.62,
+   40.47
+  ],
+  "handR_head_mm": [
+   2.04,
+   44.55
+  ],
+  "wrist_speed_max_ms": {
+   "L": 0.194,
+   "R": 0.106
+  },
+  "wrist_speed_at_f": {
+   "L": 25,
+   "R": 15
+  },
+  "wrist_speed_top": {
+   "L": [
+    [
+     0.19,
+     25
+    ],
+    [
+     0.17,
+     21
+    ],
+    [
+     0.17,
+     20
+    ],
+    [
+     0.17,
+     19
+    ]
+   ],
+   "R": [
+    [
+     0.11,
+     16
+    ],
+    [
+     0.11,
+     15
+    ],
+    [
+     0.11,
+     14
+    ],
+    [
+     0.1,
+     18
+    ]
+   ]
+  },
+  "wrist_travel_mm": {
+   "L": 198.9,
+   "R": 118.0
+  },
+  "stretch_add_max": 262,
+  "zmin_mm_min": 0.0,
+  "new_overlap_frames": {
+   "4": {
+    "armL/torso": 1
+   },
+   "6": {
+    "armL/torso": 1
+   },
+   "12": {
+    "armL/torso": 24,
+    "armR/torso": 2
+   },
+   "14": {
+    "armL/torso": 27,
+    "armR/torso": 64
+   },
+   "16": {
+    "armL/torso": 35,
+    "armR/torso": 60
+   },
+   "18": {
+    "armL/torso": 32,
+    "armR/torso": 70
+   },
+   "20": {
+    "armL/torso": 14,
+    "armR/torso": 77
+   },
+   "22": {
+    "armL/torso": 20,
+    "armR/torso": 61
+   },
+   "24": {
+    "armR/torso": 47
+   },
+   "26": {
+    "armR/torso": 45,
+    "armL/head": 27
+   },
+   "28": {
+    "armR/torso": 45,
+    "armL/head": 62,
+    "shoulder/head": 5
+   },
+   "30": {
+    "armR/torso": 41,
+    "armL/head": 70,
+    "shoulder/head": 8
+   },
+   "32": {
+    "armR/torso": 44,
+    "armL/head": 70,
+    "shoulder/head": 8
+   },
+   "34": {
+    "armR/torso": 43,
+    "armL/head": 74,
+    "shoulder/head": 8
+   },
+   "36": {
+    "armR/torso": 41,
+    "armL/head": 74,
+    "shoulder/head": 8
+   },
+   "38": {
+    "armR/torso": 43,
+    "armL/head": 78,
+    "shoulder/head": 8
+   },
+   "40": {
+    "armR/torso": 48,
+    "armL/head": 78,
+    "shoulder/head": 9
+   },
+   "42": {
+    "armR/torso": 48,
+    "armL/head": 70,
+    "shoulder/head": 7
+   },
+   "44": {
+    "armR/torso": 47,
+    "armL/head": 61,
+    "shoulder/head": 5
+   },
+   "46": {
+    "armR/torso": 48,
+    "armL/head": 63,
+    "shoulder/head": 5
+   },
+   "48": {
+    "armR/torso": 41,
+    "armL/head": 44
+   },
+   "50": {
+    "armR/torso": 41
+   },
+   "52": {
+    "armR/torso": 50
+   },
+   "54": {
+    "armR/torso": 52
+   },
+   "56": {
+    "armL/torso": 27,
+    "armR/torso": 71
+   },
+   "58": {
+    "armL/torso": 31,
+    "armR/torso": 71
+   },
+   "60": {
+    "armL/torso": 16,
+    "armR/torso": 69
+   },
+   "62": {
+    "armL/torso": 25,
+    "armR/torso": 70
+   },
+   "64": {
+    "armL/torso": 26,
+    "armR/torso": 64
+   },
+   "66": {
+    "armL/torso": 40,
+    "armR/torso": 59
+   },
+   "68": {
+    "armL/torso": 41,
+    "armR/torso": 58
+   },
+   "70": {
+    "armL/torso": 40,
+    "armR/torso": 69
+   }
+  }
+ },
+ "wake_up": {
+  "frames": 85,
+  "seconds": 2.8,
+  "base": "_x_wake",
+  "over_1_5x_worst": 583,
+  "worst_frame": 19,
+  "stretch_where": [
+   [
+    "Waist",
+    138
+   ],
+   [
+    "L_Upperarm",
+    122
+   ],
+   [
+    "R_Upperarm",
+    79
+   ],
+   [
+    "L_Clavicle",
+    57
+   ]
+  ],
+  "overlap_max_tris": {
+   "armL/torso": 50,
+   "armR/torso": 72,
+   "armL/head": 64,
+   "shoulder/head": 13
+  },
+  "overlap_frames": [
+   0,
+   2,
+   4,
+   8,
+   10,
+   12,
+   14,
+   16,
+   18,
+   20,
+   22,
+   24,
+   26,
+   28,
+   30,
+   32,
+   34,
+   36,
+   38,
+   40,
+   42,
+   44,
+   46,
+   48,
+   50,
+   52,
+   54,
+   56,
+   58,
+   60,
+   62,
+   64,
+   66,
+   68,
+   70,
+   72,
+   74,
+   76,
+   78,
+   80
+  ],
+  "seam_start_vs_base_f0_deg": 0.0,
+  "seam_end_vs_base_f0_deg": 30.4435,
+  "seam_bones": [
+   [
+    0.0,
+    "Waist"
+   ],
+   [
+    0.0,
+    "Spine02"
+   ],
+   [
+    0.0,
+    "Spine01"
+   ],
+   [
+    0.0,
+    "R_Upperarm"
+   ]
+  ],
+  "reach_short_mm": {
+   "L": 1.1,
+   "R": 0.9
+  },
+  "anchor_clearance_min_mm": {
+   "L": 2.15,
+   "R": 2.11
+  },
+  "guard_moves_mm": {},
+  "arms_zmin_mm": [
+   52.05,
+   66.42
+  ],
+  "legs_zmin_mm": [
+   18.8,
+   19.32
+  ],
+  "head_zmin_mm": [
+   -1.55,
+   1.09
+  ],
+  "back_zmin_mm": [
+   0.01,
+   0.74
+  ],
+  "handL_torso_mm": [
+   0.64,
+   60.29
+  ],
+  "handR_torso_mm": [
+   0.47,
+   57.2
+  ],
+  "handL_head_mm": [
+   2.15,
+   40.48
+  ],
+  "handR_head_mm": [
+   3.29,
+   44.55
+  ],
+  "wrist_speed_max_ms": {
+   "L": 0.374,
+   "R": 0.179
+  },
+  "wrist_speed_at_f": {
+   "L": 14,
+   "R": 39
+  },
+  "wrist_speed_top": {
+   "L": [
+    [
+     0.37,
+     14
+    ],
+    [
+     0.26,
+     13
+    ],
+    [
+     0.25,
+     15
+    ],
+    [
+     0.25,
+     7
+    ]
+   ],
+   "R": [
+    [
+     0.18,
+     58
+    ],
+    [
+     0.18,
+     39
+    ],
+    [
+     0.17,
+     62
+    ],
+    [
+     0.16,
+     52
+    ]
+   ]
+  },
+  "wrist_travel_mm": {
+   "L": 221.9,
+   "R": 250.5
+  },
+  "stretch_add_max": 410,
+  "zmin_mm_min": -1.6,
+  "new_overlap_frames": {
+   "4": {
+    "armL/torso": 1
+   },
+   "8": {
+    "armL/torso": 47
+   },
+   "10": {
+    "armL/torso": 47,
+    "armR/torso": 60
+   },
+   "12": {
+    "armL/torso": 45,
+    "armR/torso": 57
+   },
+   "14": {
+    "armL/torso": 18,
+    "armR/torso": 54
+   },
+   "16": {
+    "armR/torso": 58
+   },
+   "18": {
+    "armR/torso": 63
+   },
+   "20": {
+    "armR/torso": 50,
+    "armL/head": 56,
+    "shoulder/head": 10
+   },
+   "22": {
+    "armR/torso": 50,
+    "armL/head": 64,
+    "shoulder/head": 11
+   },
+   "24": {
+    "armR/torso": 51,
+    "armL/head": 46,
+    "shoulder/head": 6
+   },
+   "26": {
+    "armR/torso": 55,
+    "armL/head": 14
+   },
+   "28": {
+    "armR/torso": 48
+   },
+   "30": {
+    "armL/torso": 1,
+    "armR/torso": 44
+   },
+   "32": {
+    "armL/torso": 8,
+    "armR/torso": 44
+   },
+   "34": {
+    "armL/torso": 28,
+    "armR/torso": 36
+   },
+   "36": {
+    "armL/torso": 24,
+    "armR/torso": 31
+   },
+   "38": {
+    "armL/torso": 18,
+    "armR/torso": 53
+   },
+   "40": {
+    "armL/torso": 21,
+    "armR/torso": 41
+   },
+   "42": {
+    "armL/torso": 30,
+    "armR/torso": 30
+   },
+   "44": {
+    "armL/torso": 25,
+    "armR/torso": 27,
+    "shoulder/head": 11
+   },
+   "46": {
+    "armL/torso": 17,
+    "armR/torso": 26,
+    "shoulder/head": 13
+   },
+   "48": {
+    "armL/torso": 12,
+    "armR/torso": 27,
+    "shoulder/head": 13
+   },
+   "50": {
+    "armL/torso": 6,
+    "armR/torso": 31,
+    "shoulder/head": 13
+   },
+   "52": {
+    "armL/torso": 7,
+    "armR/torso": 35,
+    "shoulder/head": 4
+   },
+   "54": {
+    "armL/torso": 3,
+    "armR/torso": 29
+   },
+   "56": {
+    "armR/torso": 40
+   },
+   "58": {
+    "armR/torso": 39
+   },
+   "60": {
+    "armR/torso": 33
+   },
+   "62": {
+    "armR/torso": 38
+   },
+   "64": {
+    "armR/torso": 45
+   },
+   "66": {
+    "armR/torso": 39
+   },
+   "68": {
+    "armR/torso": 41
+   },
+   "70": {
+    "armR/torso": 47
+   },
+   "72": {
+    "armR/torso": 52
+   },
+   "74": {
+    "armR/torso": 56
+   },
+   "76": {
+    "armL/torso": 1,
+    "armR/torso": 67
+   },
+   "78": {
+    "armL/torso": 7,
+    "armR/torso": 72
+   },
+   "80": {
+    "armL/torso": 7,
+    "armR/torso": 8
+   },
+   "82": {
+    "armL/torso": 7
+   },
+   "84": {
+    "armL/torso": 6
+   }
+  }
+ },
+ "sleep_idle": {
+  "frames": 151,
+  "seconds": 5.0,
+  "over_1_5x_worst": 176,
+  "max_ratio": 2.57,
+  "overlap_max_tris": {
+   "armL/torso": 20,
+   "armR/torso": 17
+  },
+  "loop_err_deg": 0.0,
+  "zmin_mm": [
+   -0.0,
+   0.82
+  ],
+  "arms_zmin_mm": [
+   54.65,
+   56.19
+  ],
+  "legs_zmin_mm": [
+   18.91,
+   19.03
+  ],
+  "handL_body_mm": [
+   -0.37,
+   0.75
+  ],
+  "handR_body_mm": [
+   -0.51,
+   1.08
+  ],
+  "wrist_speed_max_ms": {
+   "L": 0.007,
+   "R": 0.007
+  },
+  "wrist_speed_at_f": {
+   "L": 82,
+   "R": 37
+  },
+  "wrist_speed_top": {
+   "L": [
+    [
+     0.01,
+     100
+    ],
+    [
+     0.01,
+     99
+    ],
+    [
+     0.01,
+     98
+    ],
+    [
+     0.01,
+     97
+    ]
+   ],
+   "R": [
+    [
+     0.01,
+     55
+    ],
+    [
+     0.01,
+     54
+    ],
+    [
+     0.01,
+     53
+    ],
+    [
+     0.01,
+     52
+    ]
+   ]
+  },
+  "wrist_travel_mm": {
+   "L": 6.4,
+   "R": 6.5
+  },
+  "stretch_add_max": 8,
+  "zmin_mm_min": 0.0,
+  "new_overlap_frames": {
+   "12": {
+    "armR/torso": 7
+   },
+   "14": {
+    "armR/torso": 13
+   },
+   "16": {
+    "armL/torso": 7,
+    "armR/torso": 13
+   },
+   "18": {
+    "armL/torso": 11,
+    "armR/torso": 15
+   },
+   "20": {
+    "armL/torso": 17,
+    "armR/torso": 15
+   },
+   "22": {
+    "armL/torso": 17,
+    "armR/torso": 15
+   },
+   "24": {
+    "armL/torso": 17,
+    "armR/torso": 17
+   },
+   "26": {
+    "armL/torso": 17,
+    "armR/torso": 17
+   },
+   "28": {
+    "armL/torso": 17,
+    "armR/torso": 15
+   },
+   "30": {
+    "armL/torso": 15,
+    "armR/torso": 15
+   },
+   "32": {
+    "armL/torso": 9,
+    "armR/torso": 13
+   },
+   "34": {
+    "armL/torso": 7,
+    "armR/torso": 7
+   },
+   "62": {
+    "armR/torso": 13
+   },
+   "64": {
+    "armR/torso": 13
+   },
+   "66": {
+    "armR/torso": 13
+   },
+   "68": {
+    "armL/torso": 7,
+    "armR/torso": 15
+   },
+   "70": {
+    "armL/torso": 13,
+    "armR/torso": 15
+   },
+   "72": {
+    "armL/torso": 13,
+    "armR/torso": 15
+   },
+   "74": {
+    "armL/torso": 15,
+    "armR/torso": 15
+   },
+   "76": {
+    "armL/torso": 15,
+    "armR/torso": 15
+   },
+   "78": {
+    "armL/torso": 9,
+    "armR/torso": 15
+   },
+   "80": {
+    "armL/torso": 7,
+    "armR/torso": 15
+   },
+   "82": {
+    "armR/torso": 15
+   },
+   "84": {
+    "armR/torso": 13
+   },
+   "86": {
+    "armL/torso": 1,
+    "armR/torso": 13
+   },
+   "88": {
+    "armR/torso": 5
+   },
+   "94": {
+    "armL/torso": 2
+   },
+   "96": {
+    "armL/torso": 1
+   },
+   "112": {
+    "armR/torso": 5
+   },
+   "114": {
+    "armR/torso": 13
+   },
+   "116": {
+    "armR/torso": 13
+   },
+   "118": {
+    "armL/torso": 7,
+    "armR/torso": 15
+   },
+   "120": {
+    "armL/torso": 9,
+    "armR/torso": 15
+   },
+   "122": {
+    "armL/torso": 13,
+    "armR/torso": 15
+   },
+   "124": {
+    "armL/torso": 13,
+    "armR/torso": 15
+   },
+   "126": {
+    "armL/torso": 13,
+    "armR/torso": 15
+   },
+   "128": {
+    "armL/torso": 11,
+    "armR/torso": 15
+   },
+   "130": {
+    "armL/torso": 7,
+    "armR/torso": 15
+   },
+   "132": {
+    "armR/torso": 15
+   },
+   "134": {
+    "armR/torso": 13
+   },
+   "136": {
+    "armR/torso": 13
+   },
+   "138": {
+    "armR/torso": 13
+   }
+  }
+ },
+ "sleep_idle_b": {
+  "frames": 241,
+  "seconds": 8.0,
+  "base": "sleep_idle",
+  "over_1_5x_worst": 214,
+  "worst_frame": 107,
+  "stretch_where": [
+   [
+    "R_Upperarm",
+    70
+   ],
+   [
+    "L_Upperarm",
+    37
+   ],
+   [
+    "R_Forearm",
+    23
+   ],
+   [
+    "L_Clavicle",
+    19
+   ]
+  ],
+  "overlap_max_tris": {
+   "armL/torso": 20,
+   "armR/torso": 15
+  },
+  "overlap_frames": [
+   0,
+   2,
+   4,
+   6,
+   8,
+   10,
+   12,
+   14,
+   16,
+   18,
+   20,
+   22,
+   24,
+   26,
+   28,
+   30,
+   32,
+   34,
+   36,
+   38,
+   40,
+   42,
+   44,
+   46,
+   48,
+   50,
+   52,
+   54,
+   56,
+   58,
+   60,
+   62,
+   64,
+   66,
+   68,
+   70,
+   72,
+   74,
+   76,
+   78
+  ],
+  "seam_start_vs_base_f0_deg": 0.0,
+  "seam_end_vs_base_f0_deg": 0.0,
+  "seam_bones": [
+   [
+    0.0,
+    "Waist"
+   ],
+   [
+    0.0,
+    "Spine02"
+   ],
+   [
+    0.0,
+    "Spine01"
+   ],
+   [
+    0.0,
+    "R_Upperarm"
+   ]
+  ],
+  "reach_short_mm": {},
+  "anchor_clearance_min_mm": {},
+  "guard_moves_mm": {},
+  "arms_zmin_mm": [
+   0.21,
+   55.96
+  ],
+  "legs_zmin_mm": [
+   18.91,
+   19.03
+  ],
+  "head_zmin_mm": [
+   -0.0,
+   2.16
+  ],
+  "back_zmin_mm": [
+   0.19,
+   0.83
+  ],
+  "handL_torso_mm": [
+   0.0,
+   0.76
+  ],
+  "handR_torso_mm": [
+   0.02,
+   39.71
+  ],
+  "handL_head_mm": [
+   37.79,
+   40.91
+  ],
+  "handR_head_mm": [
+   44.55,
+   104.37
+  ],
+  "wrist_speed_max_ms": {
+   "L": 0.004,
+   "R": 0.116
+  },
+  "wrist_speed_at_f": {
+   "L": 132,
+   "R": 196
+  },
+  "wrist_speed_top": {
+   "L": [
+    [
+     0.0,
+     239
+    ],
+    [
+     0.0,
+     238
+    ],
+    [
+     0.0,
+     237
+    ],
+    [
+     0.0,
+     236
+    ]
+   ],
+   "R": [
+    [
+     0.12,
+     199
+    ],
+    [
+     0.12,
+     198
+    ],
+    [
+     0.12,
+     197
+    ],
+    [
+     0.12,
+     196
+    ]
+   ]
+  },
+  "wrist_travel_mm": {
+   "L": 6.5,
+   "R": 249.6
+  },
+  "stretch_add_max": 46,
+  "zmin_mm_min": 0.0,
+  "new_overlap_frames": {
+   "18": {
+    "armR/torso": 5
+   },
+   "20": {
+    "armR/torso": 7
+   },
+   "22": {
+    "armL/torso": 7,
+    "armR/torso": 13
+   },
+   "24": {
+    "armL/torso": 7,
+    "armR/torso": 13
+   },
+   "26": {
+    "armL/torso": 9,
+    "armR/torso": 13
+   },
+   "28": {
+    "armL/torso": 13,
+    "armR/torso": 15
+   },
+   "30": {
+    "armL/torso": 17,
+    "armR/torso": 13
+   },
+   "32": {
+    "armL/torso": 17
+   },
+   "34": {
+    "armL/torso": 17
+   },
+   "36": {
+    "armL/torso": 17
+   },
+   "38": {
+    "armL/torso": 17
+   },
+   "40": {
+    "armL/torso": 17
+   },
+   "42": {
+    "armL/torso": 17
+   },
+   "44": {
+    "armL/torso": 17
+   },
+   "46": {
+    "armL/torso": 17
+   },
+   "48": {
+    "armL/torso": 17
+   },
+   "50": {
+    "armL/torso": 13
+   },
+   "52": {
+    "armL/torso": 11
+   },
+   "54": {
+    "armL/torso": 7
+   },
+   "56": {
+    "armL/torso": 7
+   },
+   "112": {
+    "armL/torso": 4
+   },
+   "114": {
+    "armL/torso": 11
+   },
+   "116": {
+    "armL/torso": 11
+   },
+   "118": {
+    "armL/torso": 11
+   },
+   "120": {
+    "armL/torso": 13
+   },
+   "122": {
+    "armL/torso": 13
+   },
+   "124": {
+    "armL/torso": 7
+   },
+   "126": {
+    "armL/torso": 5
+   },
+   "138": {
+    "armL/torso": 1
+   },
+   "140": {
+    "armL/torso": 3
+   },
+   "150": {
+    "armL/torso": 2
+   },
+   "152": {
+    "armL/torso": 1
+   },
+   "154": {
+    "armL/torso": 1
+   },
+   "184": {
+    "armL/torso": 7
+   },
+   "186": {
+    "armL/torso": 9
+   },
+   "188": {
+    "armL/torso": 9
+   },
+   "190": {
+    "armL/torso": 9
+   },
+   "192": {
+    "armL/torso": 11
+   },
+   "194": {
+    "armL/torso": 15
+   },
+   "196": {
+    "armL/torso": 17
+   },
+   "198": {
+    "armL/torso": 17
+   },
+   "200": {
+    "armL/torso": 17
+   },
+   "202": {
+    "armL/torso": 17
+   },
+   "204": {
+    "armL/torso": 15
+   },
+   "206": {
+    "armL/torso": 13
+   },
+   "208": {
+    "armL/torso": 9
+   },
+   "210": {
+    "armL/torso": 9
+   },
+   "212": {
+    "armL/torso": 7
+   },
+   "220": {
+    "armR/torso": 5
+   }
+  }
+ },
+ "sleep_idle_c": {
+  "frames": 241,
+  "seconds": 8.0,
+  "base": "sleep_idle",
+  "over_1_5x_worst": 274,
+  "worst_frame": 76,
+  "stretch_where": [
+   [
+    "R_Upperarm",
+    80
+   ],
+   [
+    "R_Forearm",
+    46
+   ],
+   [
+    "L_Upperarm",
+    37
+   ],
+   [
+    "L_Clavicle",
+    19
+   ]
+  ],
+  "overlap_max_tris": {
+   "armL/torso": 20,
+   "armR/torso": 13
+  },
+  "overlap_frames": [
+   0,
+   2,
+   4,
+   6,
+   8,
+   10,
+   12,
+   14,
+   16,
+   18,
+   20,
+   22,
+   24,
+   26,
+   28,
+   30,
+   32,
+   34,
+   36,
+   38,
+   40,
+   42,
+   44,
+   46,
+   48,
+   50,
+   52,
+   54,
+   56,
+   58,
+   60,
+   62,
+   64,
+   66,
+   68,
+   70,
+   72,
+   74,
+   76,
+   78
+  ],
+  "seam_start_vs_base_f0_deg": 0.0,
+  "seam_end_vs_base_f0_deg": 0.0,
+  "seam_bones": [
+   [
+    0.0,
+    "Waist"
+   ],
+   [
+    0.0,
+    "Spine02"
+   ],
+   [
+    0.0,
+    "Spine01"
+   ],
+   [
+    0.0,
+    "R_Upperarm"
+   ]
+  ],
+  "reach_short_mm": {},
+  "anchor_clearance_min_mm": {},
+  "guard_moves_mm": {},
+  "arms_zmin_mm": [
+   3.87,
+   60.03
+  ],
+  "legs_zmin_mm": [
+   18.91,
+   19.03
+  ],
+  "head_zmin_mm": [
+   -0.0,
+   3.0
+  ],
+  "back_zmin_mm": [
+   0.19,
+   0.83
+  ],
+  "handL_torso_mm": [
+   0.0,
+   0.76
+  ],
+  "handR_torso_mm": [
+   0.02,
+   82.9
+  ],
+  "handL_head_mm": [
+   35.73,
+   40.64
+  ],
+  "handR_head_mm": [
+   11.95,
+   58.9
+  ],
+  "wrist_speed_max_ms": {
+   "L": 0.004,
+   "R": 0.164
+  },
+  "wrist_speed_at_f": {
+   "L": 132,
+   "R": 48
+  },
+  "wrist_speed_top": {
+   "L": [
+    [
+     0.0,
+     239
+    ],
+    [
+     0.0,
+     238
+    ],
+    [
+     0.0,
+     237
+    ],
+    [
+     0.0,
+     236
+    ]
+   ],
+   "R": [
+    [
+     0.16,
+     206
+    ],
+    [
+     0.16,
+     205
+    ],
+    [
+     0.16,
+     204
+    ],
+    [
+     0.16,
+     203
+    ]
+   ]
+  },
+  "wrist_travel_mm": {
+   "L": 6.5,
+   "R": 350.7
+  },
+  "stretch_add_max": 106,
+  "zmin_mm_min": 0.0,
+  "new_overlap_frames": {
+   "18": {
+    "armR/torso": 5
+   },
+   "20": {
+    "armR/torso": 7
+   },
+   "22": {
+    "armL/torso": 7,
+    "armR/torso": 13
+   },
+   "24": {
+    "armL/torso": 7,
+    "armR/torso": 13
+   },
+   "26": {
+    "armL/torso": 9
+   },
+   "28": {
+    "armL/torso": 13
+   },
+   "30": {
+    "armL/torso": 17
+   },
+   "32": {
+    "armL/torso": 17
+   },
+   "34": {
+    "armL/torso": 17
+   },
+   "36": {
+    "armL/torso": 17
+   },
+   "38": {
+    "armL/torso": 17
+   },
+   "40": {
+    "armL/torso": 17
+   },
+   "42": {
+    "armL/torso": 17
+   },
+   "44": {
+    "armL/torso": 17
+   },
+   "46": {
+    "armL/torso": 17
+   },
+   "48": {
+    "armL/torso": 17
+   },
+   "50": {
+    "armL/torso": 13
+   },
+   "52": {
+    "armL/torso": 11
+   },
+   "54": {
+    "armL/torso": 7
+   },
+   "56": {
+    "armL/torso": 7
+   },
+   "112": {
+    "armL/torso": 4
+   },
+   "114": {
+    "armL/torso": 11
+   },
+   "116": {
+    "armL/torso": 11
+   },
+   "118": {
+    "armL/torso": 11
+   },
+   "120": {
+    "armL/torso": 13
+   },
+   "122": {
+    "armL/torso": 13
+   },
+   "124": {
+    "armL/torso": 7
+   },
+   "126": {
+    "armL/torso": 5
+   },
+   "138": {
+    "armL/torso": 1
+   },
+   "140": {
+    "armL/torso": 3
+   },
+   "150": {
+    "armL/torso": 2
+   },
+   "152": {
+    "armL/torso": 1
+   },
+   "154": {
+    "armL/torso": 1
+   },
+   "184": {
+    "armL/torso": 7
+   },
+   "186": {
+    "armL/torso": 9
+   },
+   "188": {
+    "armL/torso": 9
+   },
+   "190": {
+    "armL/torso": 9
+   },
+   "192": {
+    "armL/torso": 11
+   },
+   "194": {
+    "armL/torso": 15
+   },
+   "196": {
+    "armL/torso": 17
+   },
+   "198": {
+    "armL/torso": 17
+   },
+   "200": {
+    "armL/torso": 17
+   },
+   "202": {
+    "armL/torso": 17
+   },
+   "204": {
+    "armL/torso": 15
+   },
+   "206": {
+    "armL/torso": 13
+   },
+   "208": {
+    "armL/torso": 9
+   },
+   "210": {
+    "armL/torso": 9
+   },
+   "212": {
+    "armL/torso": 7
+   }
+  }
+ },
+ "seam_fall_asleep": {
+  "start_vs_bassinet_f0": [
+   0.0,
+   0.0
+  ],
+  "end_vs_sleep_f0": [
+   0.0,
+   0.0
+  ]
+ },
+ "seam_wake_up": {
+  "start_vs_sleep_f0": [
+   0.0,
+   0.0
+  ],
+  "end_vs_bassinet_f0": [
+   0.0,
+   0.0
+  ]
+ },
+ "seam_bassinet_idle_b": {
+  "start": [
+   0.0,
+   0.0
+  ],
+  "end": [
+   0.0,
+   0.0
+  ]
+ },
+ "seam_bassinet_idle_c": {
+  "start": [
+   0.0,
+   0.0
+  ],
+  "end": [
+   0.0,
+   0.0
+  ]
+ },
+ "seam_bassinet_idle": {
+  "start": [
+   0.0,
+   0.0
+  ],
+  "end": [
+   0.0,
+   0.0
+  ]
+ },
+ "chain_tiles": [
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "fall_asleep",
+  "sleep_idle",
+  "sleep_idle",
+  "sleep_idle",
+  "sleep_idle",
+  "sleep_idle",
+  "sleep_idle",
+  "sleep_idle",
+  "sleep_idle",
+  "sleep_idle",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "wake_up",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle",
+  "bassinet_idle"
+ ]
+}

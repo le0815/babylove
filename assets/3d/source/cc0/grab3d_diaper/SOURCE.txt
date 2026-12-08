@@ -1,0 +1,11 @@
+Asset: Diaper
+Tác giả: Grab3D
+Trang nguồn: https://grab3d.com/models/props/diaper/
+Giấy phép: CC0 1.0 Universal (Public Domain) — https://creativecommons.org/publicdomain/zero/1.0/
+Ngày tải: 2026-12-03
+URL tải: https://grab3d.com/dl/diaper/diaper.glb
+
+File → key:
+- diaper.glb → diaper_s
+
+Trang giấy phép của nhà phát hành: https://grab3d.com/license/

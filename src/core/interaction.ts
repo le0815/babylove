@@ -1,3 +1,5 @@
+import type { SaveData } from './save';
+import { grantCare } from './progression';
 import { CHARACTER } from '../config/character';
 import { LAYOUT } from '../config/ui';
 import { STATS } from '../config/stats';
@@ -32,10 +34,11 @@ export function classifyTouch(input: {
 // The ledger belongs to the runtime session and shares a rolling cap across
 // all positive touch reactions.
 export function rewardTouch(
-  state: BabyState,
+  save: SaveData,
   recent: readonly number[],
   now: number,
 ) {
+  const state = save.baby;
   const touches = recent.filter(
     (time) => now - time < STATS.millisecondsPerHour,
   );
@@ -43,9 +46,11 @@ export function rewardTouch(
     touches.length >= CHARACTER.mood.maxTouchesPerHour ||
     state.mood >= STATS.max
   )
-    return { state, touches };
+    return { save, touches, reward: null };
+  const reward = grantCare(save.progress, 'pet', state.mood, now);
   return {
-    state: interaction(state, 'gain'),
+    save: { ...save, baby: interaction(state, 'gain'), progress: reward.state },
+    reward,
     touches: [...touches, now],
   };
 }

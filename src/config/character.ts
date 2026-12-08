@@ -5,21 +5,67 @@ const idle = 0;
 const need = 1;
 
 export const CHARACTER = {
+  tripo: {
+    hip: -80,
+    knee: 75,
+    ankle: -10,
+    wave: 40,
+    waveSwing: 5,
+    yaw: 30,
+    nod: 20,
+    // Metres from Head in the standing bind frame (+Y crown, +Z face).
+    mouth: [0, 0.027, 0.115],
+    aboveHead: [0, 0.23, 0.045],
+    curl: [65, 80, 65],
+    thumb: [42, 35, 40],
+    crossfadeMs: 150,
+    fps: 30,
+    holdFrame: 15,
+    closedFrame: 9,
+    releaseFrame: 22,
+    lastFrame: 30,
+    playerFinger: {
+      diameter: 0.016,
+      tipReach: 0.032, // Model metres from the grip towards the pinky (-Y).
+      wristReach: 0.14, // +Y from the grip towards the player's wrist.
+      capSegments: 4,
+      radialSegments: 16,
+      color: 0xf3cbb5,
+    },
+    seatOffset: -0.0322,
+    seatPitch: -10,
+    seatDepth: -0.05,
+    seatScale: 0.86,
+    sleepScale: 0.81,
+    sleepLift: 0.122,
+    sleepCenter: 0.2,
+    sleepPitch: -90,
+    reviewMs: {
+      idle: 3200,
+      look_around: 2200,
+      wave_arms: 2000,
+      grasp: 300,
+      hold: 1300,
+      release: 8000 / 30,
+    },
+  },
   blendMs: 150,
   look: {
     yawDegrees: 35,
     pitchDegrees: 20,
-    smoothingMs: 150,
+    tripo: { yawDegrees: 20, pitchDegrees: 13 },
+    followMs: 55,
+    returnMs: 180,
     headShare: 0.62,
     headCenter: 0.08,
-    pointerPlaneOffset: 0.13,
+    pointerGain: 6,
     glanceYaw: 1.3,
     glancePitch: 0.6,
   },
   blink: {
     minIntervalMs: 2000,
     maxIntervalMs: 6000,
-    durationMs: 160,
+    durationMs: 120,
     doubleChance: 0.14,
     doubleGapMs: 95,
   },
@@ -48,7 +94,6 @@ export const CHARACTER = {
   grasp: { thumbShare: 0.4, wristShare: 0.24 },
   fallback: { mouth: 0.18, sleepyBlink: 0.5, happyBlink: 0.25, poutCry: 0.28 },
   mood: { touchGain: 1, maxTouchesPerHour: 10 },
-  hapticMs: 18,
   maxActiveMorphs: 8,
   reactions: {
     laugh: {
@@ -148,6 +193,14 @@ export const CHARACTER = {
       angle: 0.12,
       cycles: 1,
       squash: 0.046,
+    },
+    wake: {
+      priority: 4,
+      durationMs: 1600,
+      morph: 0,
+      angle: 0,
+      cycles: 1,
+      squash: 0,
     },
     sleep: {
       priority: need,

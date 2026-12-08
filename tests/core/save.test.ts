@@ -5,6 +5,7 @@ import { SAVE } from '../../src/config/save';
 import { STATS } from '../../src/config/stats';
 import { createBaby, isGameOver, tick } from '../../src/core/babyState';
 import {
+  clearSave,
   comeBackBefore,
   hasSave,
   load,
@@ -17,7 +18,10 @@ import {
 import { startAutosave } from '../../src/core/autosave';
 
 const data: SaveData = {
-  version: 4,
+  version: 5,
+  tutorial: 'done',
+  dailyGift: null,
+  sleepRewardPending: false,
   inventory: initialInventory(),
   progress: initialProgress(),
   savedAt: 0,
@@ -43,7 +47,7 @@ describe('save', () => {
       null,
       '{',
       '{}',
-      JSON.stringify({ ...data, version: 5 }),
+      JSON.stringify({ ...data, version: 6 }),
       JSON.stringify({ ...data, baby: {} }),
       JSON.stringify({ ...data, profile: {} }),
       JSON.stringify({ ...data, savedAt: null }),
@@ -61,6 +65,51 @@ describe('save', () => {
     migrations[0] = () => ({});
     expect(parse('{"version":0}')).toBeNull();
     delete migrations[0];
+  });
+  it('migrates v4 without repeating the tutorial and validates the v5 fields', () => {
+    const old = {
+      ...data,
+      version: 4,
+      tutorial: undefined,
+      dailyGift: undefined,
+      sleepRewardPending: undefined,
+      baby: { ...data.baby, asleep: true },
+    };
+    expect(parse(JSON.stringify(old))).toEqual({ ...data, baby: old.baby });
+    const current: SaveData = {
+      ...data,
+      tutorial: 'sleep',
+      dailyGift: { day: 20800, streak: 7 },
+      sleepRewardPending: true,
+    };
+    expect(parse(serialize(current))).toEqual(current);
+    for (const invalid of [
+      { tutorial: 'unknown' },
+      { sleepRewardPending: null },
+      { dailyGift: undefined },
+      { dailyGift: { day: 3.1, streak: 1 } },
+      { dailyGift: { day: 10, streak: 1.1 } },
+      { dailyGift: { day: 10, streak: 0 } },
+      { dailyGift: { day: 10, streak: 8 } },
+    ]) {
+      expect(parse(JSON.stringify({ ...current, ...invalid }))).toBeNull();
+    }
+  });
+  it('clears the current save while preserving the backup', () => {
+    const s = storage();
+    save(s, data, 0);
+    s.setItem(SAVE.backupKey, 'backup');
+    clearSave(s);
+    expect(hasSave(s)).toBe(false);
+    expect(s.getItem(SAVE.backupKey)).toBe('backup');
+    expect(() =>
+      clearSave({
+        ...s,
+        removeItem: () => {
+          throw Error();
+        },
+      }),
+    ).not.toThrow();
   });
   it('backs up corrupt data and handles storage errors', () => {
     const s = storage();
@@ -162,9 +211,10 @@ it('autosaves on interval, hidden and pagehide, and stops', () => {
   vi.advanceTimersByTime(SAVE.autosaveMs);
   doc.dispatchEvent(new Event('visibilitychange'));
   page.dispatchEvent(new Event('pagehide'));
-  expect(callback).toHaveBeenCalledTimes(3);
+  expect(callback).toHaveBeenCalledTimes(2);
   Object.defineProperty(doc, 'hidden', { value: false });
   doc.dispatchEvent(new Event('visibilitychange'));
+  vi.advanceTimersByTime(SAVE.autosaveMs);
   expect(callback).toHaveBeenCalledTimes(3);
   stop();
   vi.advanceTimersByTime(SAVE.autosaveMs);

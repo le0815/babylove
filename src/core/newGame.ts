@@ -1,10 +1,14 @@
+import { lifecycle } from '../config/lifecycle';
+import { SAVE } from '../config/save';
 import { createBaby } from './babyState';
 import { initialInventory } from './inventory';
 import { initialProgress } from './progression';
 import type { SaveData } from './save';
 export const validName = (name: string): boolean => {
   const n = name.trim();
-  return n.length >= 1 && n.length <= 12;
+  return (
+    n.length >= lifecycle.minNameLength && n.length <= lifecycle.maxNameLength
+  );
 };
 export function newGame(
   gender: 'boy' | 'girl',
@@ -12,7 +16,10 @@ export function newGame(
   now: number,
 ): SaveData {
   return {
-    version: 4,
+    version: SAVE.version,
+    tutorial: 'touch',
+    dailyGift: null,
+    sleepRewardPending: false,
     savedAt: now,
     profile: { gender, name: name.trim(), createdAt: now },
     baby: createBaby(now),

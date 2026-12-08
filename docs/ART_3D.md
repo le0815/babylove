@@ -25,14 +25,14 @@
 ## 3. Ngân sách mô hình
 | Loại | Tam giác | Vật liệu | Texture (base color) | Ghi chú |
 |---|---|---|---|---|
-| Bé (mỗi giai đoạn, gồm tóc + trang phục) | ≤ 14 000 | ≤ 3 | 1 × 1024² (atlas) | 1 skinned mesh nếu được; tóc/trang phục trai-gái là mesh riêng bật/tắt |
+| Bé (mỗi giai đoạn, gồm tóc + trang phục) | ≤ 30 000 | ≤ 3 | 1 × 2048² (texture Tripo) | 1 skinned mesh nếu được; tóc/trang phục trai-gái là mesh riêng bật/tắt |
 | Tay người lớn cách điệu | ≤ 2 000 | 1 | dùng chung atlas đạo cụ | skinned, 6 xương |
 | Phòng (toàn bộ, tĩnh) | ≤ 40 000 | ≤ 4 | 1–2 × 1024² + lightmap 1024² (ngày) + 1024² (đêm, chỉ Phòng ngủ) | gộp mesh theo vật liệu |
 | Đạo cụ tương tác (đèn, vòi sen, chậu…) | ≤ 3 000 mỗi cái | dùng chung | atlas đạo cụ 1024² | collider `hit_*` riêng |
 | Vật phẩm (bình sữa, bỉm…) | ≤ 1 500 mỗi cái | 1 (chung) | atlas vật phẩm 1024² cho cả bộ | đọc được ở 64 px trên màn |
 | Hạt (bọt, nước, Zzz, sao) | quad | 1 | atlas hạt 512² | |
 
-- Ngân sách 14 000 tam giác cho bé do chủ dự án/LEAD chốt ngày 2026-12-01.
+- Ngân sách bé: 14 000 tam giác (chốt 2026-12-01), **nâng lên 30 000 ngày 2026-12-02** (chủ dự án duyệt) để giảm lưới Tripo 45k mà không gãy mảng thân áo và vẫn giữ ngón tay. Mỗi khung hình chỉ có một bé; tổng khung hình vẫn ≤ 80k.
 - Mỗi `.glb` sau tối ưu: bé ≤ 1,5 MB, phòng ≤ 1,5 MB, bộ vật phẩm một giai đoạn ≤ 1 MB.
 - Không quá 65 535 đỉnh mỗi mesh. Tránh tam giác dài mảnh và chi tiết nhỏ hơn ~4 px trên màn 360 px.
 

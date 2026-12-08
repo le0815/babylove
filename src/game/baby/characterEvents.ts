@@ -1,7 +1,7 @@
 import type { Reaction, Zone } from '../../core/animState';
 import type { Vec3 } from '../../core/spring';
 
-export type ReactionPath = 'clip' | 'procedural';
+export type ReactionPath = 'clip' | 'procedural' | 'particles';
 export type CharacterEvents = {
   reactionStarted: {
     key: Reaction;

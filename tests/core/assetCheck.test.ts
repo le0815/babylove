@@ -4,6 +4,8 @@ import {
   babyBones,
   babyClips,
   babyMorphs,
+  tripoContract,
+  tripoAnimationContract,
 } from '../../src/config/assets';
 import { checkAsset, type AssetSummary } from '../../src/core/assetCheck';
 
@@ -52,6 +54,47 @@ test('validates newborn names and budgets, including individual hit zones', () =
   ]);
 });
 
+test.each(['hand_L_grip', 'hand_R_grip'])(
+  'requires the Tripo empty %s',
+  (missing) => {
+    const issues = checkAsset(tripoContract.key + '.glb', {
+      ...empty,
+      bones: tripoContract.bones,
+      clips: tripoContract.clips,
+      nodes: Object.values(tripoContract.grips).filter(
+        (name) => name !== missing,
+      ),
+    });
+    expect(issues).toEqual(['Missing nodes: ' + missing]);
+  },
+);
+
+test('checks animation-only assets with a subset of the rig and no mesh data', () => {
+  const { sleepKey, allKey, sleepClips, bytes } = tripoAnimationContract;
+  const summary = { ...empty, bones: ['Head', 'Pelvis'], bytes };
+  expect(
+    checkAsset(sleepKey + '.glb', { ...summary, clips: sleepClips }),
+  ).toEqual([]);
+  expect(
+    checkAsset(sleepKey + '.glb', { ...summary, clips: sleepClips.slice(1) }),
+  ).toEqual(['Missing clips: ' + sleepClips[0]]);
+  expect(
+    checkAsset(allKey + '.glb', { ...summary, clips: ['meshy_future_clip'] }),
+  ).toEqual([]);
+  expect(
+    checkAsset(allKey + '.glb', {
+      ...summary,
+      bones: ['unmapped'],
+      clips: ['stand_idle'],
+      bytes: bytes + 1,
+    }),
+  ).toEqual([
+    'Unknown bones: unmapped',
+    'Invalid clip names: stand_idle',
+    'GLB bytes: 1500001 exceeds 1500000',
+  ]);
+});
+
 test('checks room-specific nodes', () => {
   expect(
     checkAsset('room_bedroom.glb', {
@@ -59,7 +102,7 @@ test('checks room-specific nodes', () => {
       nodes: ['cam_main', 'anchor_baby'],
     }),
   ).toEqual([
-    'Missing room nodes: hit_lamp, anchor_bassinet, cam_sleep, lamp_shade',
+    'Missing room nodes: hit_lamp, anchor_bassinet, cam_sleep, lamp_shade, cam_stand, anchor_stand',
   ]);
   expect(
     checkAsset('room_bedroom.glb', {
@@ -71,6 +114,8 @@ test('checks room-specific nodes', () => {
         'anchor_bassinet',
         'cam_sleep',
         'lamp_shade',
+        'cam_stand',
+        'anchor_stand',
       ],
     }),
   ).toEqual([]);
