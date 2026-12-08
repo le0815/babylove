@@ -156,7 +156,7 @@ Hook dev trong `window.__babylove`: `go(screen)`, `bathMode('tub'|'changing')`, 
 - **Giá:** text-to-motion prime 10 credit, swift 3 credit (cho ra BVH, chất lượng kém hơn), áp chuyển động lên rig (animate) 3 credit.
 - **Retarget:** `assets/3d/scripts/meshy_retarget.py` (CLI `--clips name=raw.glb[:pose[:loop|:start>end]]`, các tùy chọn `trim=`, `neck=`, `blend=`) và `meshy_room_review.py`.
 - **Task ID và prompt:** `docs/team/meshy/*_ids.json`.
-- **File GLB thô của Meshy** (khoảng 400 MB ở `~/Documents/babylove-wt/_team/meshy/` máy cũ) **không đưa lên git**. Nếu cần retarget lại, chép thủ công thư mục đó sang máy mới, hoặc tải lại từ Meshy theo task ID.
+- **File GLB thô của Meshy** (khoảng 400 MB ở `~/Documents/babylove-wt/_team/meshy/` máy cũ) **không đưa lên git**. Bản sao đầy đủ nằm trên network drive `/home/max/cloudfly/work/Personal/babylove/assets/` (meshy/, tripo/, work/, game/; xem README.md trong đó). Có thể tải lại từ Meshy theo task ID.
 - **Tối ưu file:** pipeline chung là `npm run assets:3d` (meshopt). Khi chỉ cần tối ưu một file thì dùng `optimizeDocument` trong `scripts/assets3d.ts`.
 - **Kiểm tra asset:** `tests/assets` kiểm từng GLB trong manifest theo hợp đồng ở `src/config/assets.ts`. GLB chỉ chứa animation (`*_meshy*`) dùng hợp đồng riêng.
 
