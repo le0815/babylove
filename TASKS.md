@@ -56,6 +56,12 @@ Quyết định: 3D mềm (không viền), không micro, sơ sinh ngồi ghế r
 - [done] [DEV] T4.8 Tắm (bọt 8 vùng, vòi sen), khăn ướt, thay bỉm, bẩn 3 mức, chạm để cho ăn.
 - [done] [DEV] T4.9 Âm thanh CC0 + cài đặt (nhạc/âm/rung), nhu cầu (khóc, nút đỏ, banner), smoke Playwright (`npm run smoke`).
 - [done] [DEV/ART] T4.10–T4.13, A4.F1, A4.G2–G4: chạm mọi màn, nhìn theo ngón tay, biểu cảm texture, clip phản ứng, chuỗi ngủ ở nôi, tham số `?meshy=false|true|all` (xem HANDOVER.md).
-- [todo] [OWNER] Chọn bộ hoạt ảnh (Blender / Meshy nôi / toàn Meshy).
+- [done] [OWNER] Chọn bộ hoạt ảnh: chủ dự án báo hoạt ảnh sai hướng và giật → review lần 3 (`assets/previews/3d/motion-review-3/lead/REPORT.md`); 2026-12-09 duyệt hướng lấy bộ Blender làm nền và sửa tận gốc.
+
+## M3D-1c — Sửa hoạt ảnh (2026-12-09, theo review lần 3)
+- [doing] [ART] A5.M1 Sửa dữ liệu clip Blender: bake IK→FK + sửa flip tay, idle Bezier mẫu 30 fps, sửa highchair_idle, `react_*_sleep` cho nôi, đưa meshy_highchair_idle (đã lọc) vào GLB chính.
+- [doing] [DEV] T5.M1 Sửa runtime: envelope cho secondary motion khi khóc, trục bình sữa theo đầu, giữ pet khi clip hết, fade phản ứng toàn thân dài hơn, bỏ blend lieBase ở nôi, chạm chân trái/phải khác nhau.
+- [todo] [DEV] T5.M2 Sau A5.M1: sanitizer chỉ báo lỗi (bỏ kẹp 360°/s và head clamp), test asset tốc độ góc (tay ≤400°/s, đầu ≤250°/s, idle/sleep ≤120°/s, seam ≤1°), cấu hình clip set mới.
+- [todo] [LEAD] Review lần 4 bằng góc 3D (dùng lại harness `playwright-report/review3/` và script ART) trước khi gửi chủ dự án.
 - [todo] [LEAD] Test trên Android thật (cần bật lại wireless adb) và so với game tham khảo.
 - [todo] [DEV] Sự kiện thời tiết + Tủ thuốc/bệnh (M2).

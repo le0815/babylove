@@ -1,0 +1,15 @@
+tripo_base stand stand_idle:stand,stand_idle_b:stand,stand_idle_c:stand,stand_idle_d:stand
+tripo_base seat highchair_idle:seat,highchair_idle_b:seat,highchair_idle_c:seat,highchair_idle_d:seat
+tripo_base tub tub_idle:tub,tub_idle_b:tub,tub_idle_c:tub
+tripo_base lie lie_idle:lie,lie_idle_b:lie,lie_idle_c:lie,lie_idle_d:lie
+tripo_base bed bassinet_idle:bed,bassinet_idle_b:bed,bassinet_idle_c:bed,fall_asleep:bed,wake_up:bed,sleep_idle:bed,sleep_idle_b:bed,sleep_idle_c:bed,chain_fall_asleep:bed,chain_wake_up:bed
+tripo_react stand react_laugh@stand_idle:stand,react_giggle@stand_idle:stand,react_kick_stand@stand_idle:stand,react_pet@stand_idle:stand,react_soothe@stand_idle:stand,react_refuse@stand_idle:stand,react_cry@stand_idle:stand,react_yawn@stand_idle:stand
+tripo_react seat react_laugh_seat@highchair_idle:seat,react_giggle_seat@highchair_idle:seat,react_kick_seat@highchair_idle:seat,react_refuse_seat@highchair_idle:seat,react_cry_seat@highchair_idle:seat,react_bottle@highchair_idle:seat
+tripo_react tub react_laugh_tub@tub_idle:tub,react_giggle_tub@tub_idle:tub,react_kick_seat@tub_idle:tub,react_cry_tub@tub_idle:tub
+tripo_react lie react_laugh_lie@lie_idle:lie,react_giggle_lie@lie_idle:lie,react_kick@lie_idle:lie,react_pet_lie@lie_idle:lie,react_soothe_lie@lie_idle:lie,react_refuse_lie@lie_idle:lie,react_cry_lie@lie_idle:lie,react_yawn_lie@lie_idle:lie
+tripo_react bed react_laugh_lie@bassinet_idle:bed,react_giggle_lie@bassinet_idle:bed,react_pet_lie@bassinet_idle:bed,react_soothe_lie@bassinet_idle:bed,react_refuse_lie@bassinet_idle:bed,react_cry_lie@bassinet_idle:bed,react_yawn_lie@bassinet_idle:bed,react_wake@bassinet_idle:bed,react_yawn_sleep@sleep_idle:bed
+meshy bed meshy_bassinet_idle:bed,meshy_sleep_idle:bed,chain_meshy_fall_asleep:bed,chain_meshy_wake_up:bed
+all stand meshy_stand_idle:stand,meshy_stand_look:stand,meshy_stand_wave:stand,meshy_laugh_stand@meshy_stand_idle:stand,meshy_giggle_stand@meshy_stand_idle:stand,meshy_kick_stand@meshy_stand_idle:stand,meshy_pet_stand@meshy_stand_idle:stand,meshy_soothe_stand@meshy_stand_idle:stand,meshy_refuse_stand@meshy_stand_idle:stand,meshy_cry_stand@meshy_stand_idle:stand,meshy_yawn_stand@meshy_stand_idle:stand
+all seat meshy_highchair_idle:seat,meshy_highchair_var:seat,meshy_laugh_highchair@meshy_highchair_idle:seat,meshy_cry_highchair@meshy_highchair_idle:seat,meshy_refuse_highchair@meshy_highchair_idle:seat,meshy_bottle_highchair@meshy_highchair_idle:seat,meshy_kick_seat@meshy_highchair_idle:seat
+all tub meshy_tub_idle:tub,meshy_laugh_tub@meshy_tub_idle:tub,meshy_cry_tub@meshy_tub_idle:tub
+all lie meshy_lie_idle:lie,meshy_lie_var:lie,meshy_laugh_lie@meshy_lie_idle:lie,meshy_giggle_lie@meshy_lie_idle:lie,meshy_kick_lie@meshy_lie_idle:lie,meshy_cry_lie@meshy_lie_idle:lie,meshy_pet_lie@meshy_lie_idle:lie,meshy_soothe_lie@meshy_lie_idle:lie

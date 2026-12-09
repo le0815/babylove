@@ -1,0 +1,1087 @@
+[
+ {
+  "set": "false",
+  "clip": "idle_bounce",
+  "pose": "stand",
+  "score": 4,
+  "issue": "Fallback, biên độ nhỏ, mượt; không dùng ở 4 màn chính.",
+  "rootCause": "—",
+  "limbPeakGameRaw": "L_Calf 8°/s@0.4 / L_Calf 8",
+  "head": "2.8°/s dW1.1 rng1.4 cam8.4/11.3",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "grasp",
+  "pose": "stand",
+  "score": 3,
+  "issue": "Overlay tay cử chỉ, đòn bẩy nhanh 254°/s ở xương đòn (chủ ý).",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Clavicle 254°/s@0.867 / L_Clavicle 254",
+  "head": "0°/s dW0 rng0 cam8.4/8.4",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "wave_arms",
+  "pose": "stand",
+  "score": 3,
+  "issue": "Overlay vẫy, cánh tay 321°/s; chưa render (overlay cục bộ).",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 321°/s@0.16699999999999998 / L_Upperarm 321",
+  "head": "0°/s dW0 rng0 cam8.4/8.4",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "stand_idle",
+  "pose": "stand",
+  "score": 3,
+  "issue": "Không có gai, nhưng đầu chỉ ~3.7 key/s LINEAR → vận tốc dạng bậc thang (đồ thị), cảm giác “máy móc”.",
+  "rootCause": "dữ liệu (khoá thưa)",
+  "limbPeakGameRaw": "Spine01 5°/s@4.883 / Spine01 5",
+  "head": "21.8°/s dW14.4 rng11.9 cam10.5/16.2",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "highchair_idle",
+  "pose": "seat",
+  "score": 2,
+  "issue": "Cẳng tay T búng 671°/s (raw) → 340°/s (game) 5 lần/vòng (0.47, 2.47, 2.8, 3.13, 4.67s); sanitizer sửa 5.6°.",
+  "rootCause": "dữ liệu (IK flip)",
+  "limbPeakGameRaw": "L_Forearm 340°/s@4.667 / L_Forearm 671",
+  "head": "21.8°/s dW14.7 rng12.2 cam17/20.2",
+  "spikes": [
+   "[spike 4.5s](strips/spike_tripo_base__highchair_idle_4.5.png)"
+  ]
+ },
+ {
+  "set": "false",
+  "clip": "tub_idle",
+  "pose": "tub",
+  "score": 3,
+  "issue": "Cánh tay xoắn (twist) 150–180°/s, ít thấy.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 180°/s@1.433 / L_Upperarm 180",
+  "head": "18.6°/s dW14.6 rng8.1 cam10.5/14.4",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "lie_idle",
+  "pose": "lie",
+  "score": 4,
+  "issue": "Êm nhất bộ Blender (≤35°/s).",
+  "rootCause": "—",
+  "limbPeakGameRaw": "L_Upperarm 35°/s@1.95 / L_Upperarm 35",
+  "head": "29.7°/s dW18.3 rng14.1 cam14.3/18.8",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "stand_idle_b",
+  "pose": "stand",
+  "score": 3,
+  "issue": "Khoá thưa, vai/tay 86°/s; ổn.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 86°/s@1.7169999999999999 / L_Upperarm 86",
+  "head": "28°/s dW13.6 rng17.4 cam12/21",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "stand_idle_c",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Cẳng tay P giật 350°/s @3.17s khi đưa tay lên miệng.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Forearm 350°/s@3.167 / R_Forearm 350",
+  "head": "30.2°/s dW15.3 rng27.4 cam16.5/30.8",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "stand_idle_d",
+  "pose": "stand",
+  "score": 3,
+  "issue": "Ổn, khoá thưa.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Forearm 68°/s@1.35 / R_Forearm 68",
+  "head": "24.5°/s dW14.3 rng14.4 cam7.5/13.7",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "highchair_idle_b",
+  "pose": "seat",
+  "score": 2,
+  "issue": "Như highchair_idle + cẳng tay P 288°/s @1.05s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Forearm 340°/s@4.667 / L_Forearm 671",
+  "head": "31.7°/s dW21.4 rng13.1 cam15.9/20",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "highchair_idle_c",
+  "pose": "seat",
+  "score": 2,
+  "issue": "Cẳng tay T 667°/s raw @5.6s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Forearm 337°/s@5.6 / L_Forearm 667",
+  "head": "29°/s dW13.6 rng21.2 cam22.8/29.1",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "highchair_idle_d",
+  "pose": "seat",
+  "score": 2,
+  "issue": "Cẳng tay T 665°/s raw @6.53s; cánh tay T xoắn 175°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Forearm 336°/s@6.5329999999999995 / L_Forearm 665",
+  "head": "23.5°/s dW13.8 rng21 cam26/30.2",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "tub_idle_b",
+  "pose": "tub",
+  "score": 2,
+  "issue": "Cánh tay P 248°/s, cẳng tay 217–232°/s @1.0s; đầu dW 41.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Upperarm 248°/s@4.283 / R_Upperarm 248",
+  "head": "38.5°/s dW41.5 rng10.7 cam12.3/18.9",
+  "spikes": [
+   "[spike 0.85s](strips/spike_tripo_base__tub_idle_b_0.85.png)"
+  ]
+ },
+ {
+  "set": "false",
+  "clip": "tub_idle_c",
+  "pose": "tub",
+  "score": 2,
+  "issue": "Đầu 8.5 key/s, gia tốc đầu dW 54 °/s/khung; cánh tay xoắn 171°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 194°/s@1.067 / L_Upperarm 194",
+  "head": "60°/s dW54.4 rng13.2 cam15.8/20.7",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "lie_idle_b",
+  "pose": "lie",
+  "score": 2,
+  "issue": "Cẳng tay 230–278°/s @1.2/2.3s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Forearm 278°/s@2.267 / R_Forearm 278",
+  "head": "31.4°/s dW15.8 rng22.1 cam14.2/25.2",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "lie_idle_c",
+  "pose": "lie",
+  "score": 2,
+  "issue": "Cánh tay P raw 951°/s (twist) → sanitizer đổi 26°.",
+  "rootCause": "dữ liệu (IK flip)",
+  "limbPeakGameRaw": "R_Upperarm 340°/s@2.733 / R_Upperarm 951",
+  "head": "14.4°/s dW12.9 rng14.2 cam13.6/15.5",
+  "spikes": [
+   "[spike 2.6s](strips/spike_tripo_base__lie_idle_c_2.6.png)"
+  ]
+ },
+ {
+  "set": "false",
+  "clip": "lie_idle_d",
+  "pose": "lie",
+  "score": 1,
+  "issue": "Cánh tay T lật IK: raw 3217°/s (twist 2764°/s) @0.93s & 4.6–5.1s; sanitizer đổi tới 130°; bàn tay nháy hình (spike strip).",
+  "rootCause": "dữ liệu (IK flip) + sanitizer",
+  "limbPeakGameRaw": "L_Upperarm 468°/s@0.9 / L_Upperarm 3217",
+  "head": "29.8°/s dW16.6 rng21.9 cam13.6/20",
+  "spikes": [
+   "[spike raw 0.75s](strips/spike_raw_tripo__lie_idle_d_0.75.png)",
+   "[spike 0.75s](strips/spike_tripo_base__lie_idle_d_0.75.png)",
+   "[spike 4.85s](strips/spike_tripo_base__lie_idle_d_4.85.png)"
+  ]
+ },
+ {
+  "set": "false",
+  "clip": "bassinet_idle",
+  "pose": "bed",
+  "score": 3,
+  "issue": "Cánh tay P xoắn 262°/s @3.22s (ít thấy), khoá thưa.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Upperarm 266°/s@3.217 / R_Upperarm 266",
+  "head": "26.2°/s dW22.1 rng12.1 cam7.1/12.6",
+  "spikes": [
+   "[spike 3.05s](strips/spike_tripo_base__bassinet_idle_3.05.png)"
+  ]
+ },
+ {
+  "set": "false",
+  "clip": "bassinet_idle_b",
+  "pose": "bed",
+  "score": 2,
+  "issue": "Cánh tay T 182°/s, cẳng tay 377°/s raw @1.55s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Upperarm 266°/s@3.217 / L_Forearm 377",
+  "head": "36°/s dW21.1 rng24.3 cam8.9/25.2",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "bassinet_idle_c",
+  "pose": "bed",
+  "score": 2,
+  "issue": "Cẳng tay T 267°/s @1.72s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Forearm 267°/s@1.7169999999999999 / L_Forearm 267",
+  "head": "24.4°/s dW19.9 rng15.8 cam9.9/16",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "fall_asleep",
+  "pose": "bed",
+  "score": 1,
+  "issue": "Cánh tay T raw 1694°/s (lật IK), sanitizer đổi 94°; tay vụt lên mặt.",
+  "rootCause": "dữ liệu (IK flip) + sanitizer",
+  "limbPeakGameRaw": "L_Upperarm 360°/s@0.35 / L_Upperarm 1694",
+  "head": "29.8°/s dW22.4 rng22.8 cam13.3/22.4",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "wake_up",
+  "pose": "bed",
+  "score": 1,
+  "issue": "Cánh tay T raw 3615°/s @0.25s, key nhảy 89° ở cẳng tay; sanitizer đổi 90°; tay đấm lên mặt trong 0.1s (spike strip).",
+  "rootCause": "dữ liệu (IK flip) + sanitizer",
+  "limbPeakGameRaw": "L_Upperarm 451°/s@0.233 / L_Upperarm 3615",
+  "head": "58.8°/s dW30.9 rng37.2 cam9.8/22.4",
+  "spikes": [
+   "[spike 0.1s](strips/spike_tripo_base__wake_up_0.1.png)"
+  ]
+ },
+ {
+  "set": "false",
+  "clip": "sleep_idle",
+  "pose": "bed",
+  "score": 4,
+  "issue": "Rất êm (≤24°/s).",
+  "rootCause": "—",
+  "limbPeakGameRaw": "R_Forearm 24°/s@1.75 / R_Forearm 24",
+  "head": "1.5°/s dW2.8 rng1.7 cam22.7/23.9",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "sleep_idle_b",
+  "pose": "bed",
+  "score": 4,
+  "issue": "Êm; cánh tay P 80°/s một lần.",
+  "rootCause": "—",
+  "limbPeakGameRaw": "R_Upperarm 80°/s@6.45 / R_Upperarm 80",
+  "head": "2°/s dW2.8 rng2.8 cam21.3/22.4",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "sleep_idle_c",
+  "pose": "bed",
+  "score": 3,
+  "issue": "Cánh tay P 130°/s, hai key nhảy 47–51° (@1.8s, 6.93s) khi đang ngủ.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Upperarm 130°/s@1.7830000000000001 / R_Upperarm 130",
+  "head": "4.2°/s dW4.1 rng7.3 cam26/29.7",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_laugh@stand_idle",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Cánh tay nhảy 98° trong 1 key (1/30s) ở khung đầu và cuối (raw 1680°/s); sanitizer đổi 87°; game còn 686°/s.",
+  "rootCause": "dữ liệu + sanitizer",
+  "limbPeakGameRaw": "L_Upperarm 686°/s@1.7830000000000001 / R_Upperarm 1680",
+  "head": "144.1°/s dW42.4 rng18.9 cam12.4/17.8",
+  "spikes": [
+   "[spike 0.5s](strips/spike_tripo_react__react_laugh_at_stand_idle_0.5.png)"
+  ]
+ },
+ {
+  "set": "false",
+  "clip": "react_laugh_seat@highchair_idle",
+  "pose": "seat",
+  "score": 2,
+  "issue": "Như laugh: key nhảy 64–68° đầu/cuối; game 583°/s.",
+  "rootCause": "dữ liệu + sanitizer",
+  "limbPeakGameRaw": "R_Upperarm 583°/s@1.7830000000000001 / -",
+  "head": "140.5°/s dW42.4 rng17.3 cam13.6/20.2",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_laugh_tub@tub_idle",
+  "pose": "tub",
+  "score": 2,
+  "issue": "Key nhảy 54–79° đầu/cuối; game 593°/s.",
+  "rootCause": "dữ liệu + sanitizer",
+  "limbPeakGameRaw": "L_Upperarm 593°/s@1.7830000000000001 / -",
+  "head": "134.3°/s dW42.5 rng21.3 cam10.6/14.4",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_laugh_lie@lie_idle",
+  "pose": "lie",
+  "score": 2,
+  "issue": "Key nhảy 92–135° đầu/cuối; game 1058°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 1058°/s@1.7830000000000001 / -",
+  "head": "52.2°/s dW27.6 rng21.3 cam15.2/20.3",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_laugh_lie@bassinet_idle",
+  "pose": "bed",
+  "score": 1,
+  "issue": "Trên nôi còn cộng thêm blend sang lie_idle@0 (tay dang) → 1417°/s; sanitizer đổi 110°.",
+  "rootCause": "dữ liệu + code runtime (lieBase)",
+  "limbPeakGameRaw": "R_Upperarm 1417°/s@1.8 / -",
+  "head": "108.3°/s dW40.5 rng21.5 cam5.6/12.6",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_giggle@stand_idle",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Đầu dW 78 °/s/khung, cánh tay 614°/s; key nhảy ~98°.",
+  "rootCause": "dữ liệu + sanitizer",
+  "limbPeakGameRaw": "L_Upperarm 614°/s@0.6 / -",
+  "head": "151.8°/s dW78 rng14.4 cam16/31.7",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_giggle_seat@highchair_idle",
+  "pose": "seat",
+  "score": 2,
+  "issue": "Cánh tay 451°/s, đầu 146°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 451°/s@1.7830000000000001 / -",
+  "head": "145.7°/s dW78.2 rng19.1 cam20.1/44.7",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_giggle_tub@tub_idle",
+  "pose": "tub",
+  "score": 2,
+  "issue": "Cánh tay 451°/s, đầu 160°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 451°/s@1.7830000000000001 / -",
+  "head": "160°/s dW78.1 rng23.5 cam14.5/34.6",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_giggle_lie@lie_idle",
+  "pose": "lie",
+  "score": 2,
+  "issue": "Key nhảy 105–115°; 753°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 753°/s@0.6 / -",
+  "head": "153.3°/s dW78 rng21.3 cam14.2/26.4",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_giggle_lie@bassinet_idle",
+  "pose": "bed",
+  "score": 1,
+  "issue": "1234°/s (lieBase blend + flip); sanitizer đổi 118°.",
+  "rootCause": "dữ liệu + code runtime",
+  "limbPeakGameRaw": "R_Upperarm 1234°/s@1.8 / -",
+  "head": "150.8°/s dW78.1 rng26 cam12.4/30.5",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_kick@lie_idle",
+  "pose": "lie",
+  "score": 3,
+  "issue": "Đùi 433°/s, dW 393 — đá nhanh, chấp nhận được nhưng hơi giật.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Thigh 433°/s@1.6 / -",
+  "head": "27.3°/s dW15.3 rng20.2 cam14.7/18.8",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_kick_seat@highchair_idle",
+  "pose": "seat",
+  "score": 3,
+  "issue": "Bắp chân 436°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Calf 436°/s@1.6 / -",
+  "head": "70.8°/s dW36.1 rng17.1 cam17.9/20.2",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_kick_seat@tub_idle",
+  "pose": "tub",
+  "score": 3,
+  "issue": "Như trên.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Calf 436°/s@1.6 / -",
+  "head": "58°/s dW36.1 rng14.5 cam11.2/14.4",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_kick_stand@stand_idle",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Bắp chân 624°/s, hông nảy 19 mm, đầu dW 83.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Calf 624°/s@1.5830000000000002 / -",
+  "head": "103°/s dW82.6 rng11 cam11.9/16.2",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_pet@stand_idle",
+  "pose": "stand",
+  "score": 4,
+  "issue": "Êm (đầu 87°/s, dW 24).",
+  "rootCause": "—",
+  "limbPeakGameRaw": "L_Clavicle 32°/s@0.617 / -",
+  "head": "87.3°/s dW24.1 rng17.7 cam13.9/18",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_pet_lie@lie_idle",
+  "pose": "lie",
+  "score": 4,
+  "issue": "Êm.",
+  "rootCause": "—",
+  "limbPeakGameRaw": "L_Upperarm 35°/s@0.95 / -",
+  "head": "86°/s dW24.6 rng22.1 cam17.1/25.9",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_pet_lie@bassinet_idle",
+  "pose": "bed",
+  "score": 2,
+  "issue": "Blend sang lie_idle@0 làm cánh tay quét 460°/s.",
+  "rootCause": "code runtime (lieBase)",
+  "limbPeakGameRaw": "R_Upperarm 460°/s@0.65 / -",
+  "head": "85.5°/s dW21.1 rng21.5 cam9.4/12.6",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_soothe@stand_idle",
+  "pose": "stand",
+  "score": 4,
+  "issue": "Êm.",
+  "rootCause": "—",
+  "limbPeakGameRaw": "L_Clavicle 53°/s@1.633 / -",
+  "head": "47.8°/s dW22 rng14.2 cam12.8/19.1",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_soothe_lie@lie_idle",
+  "pose": "lie",
+  "score": 4,
+  "issue": "Êm.",
+  "rootCause": "—",
+  "limbPeakGameRaw": "R_Clavicle 53°/s@1.617 / -",
+  "head": "57.8°/s dW30.8 rng22.1 cam15.5/18.8",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_soothe_lie@bassinet_idle",
+  "pose": "bed",
+  "score": 2,
+  "issue": "lieBase blend: cánh tay 919°/s khi vào/ra.",
+  "rootCause": "code runtime (lieBase)",
+  "limbPeakGameRaw": "R_Upperarm 919°/s@0.5670000000000001 / -",
+  "head": "117.3°/s dW40.5 rng21.5 cam8.3/13.3",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_refuse@stand_idle",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Lắc đầu 351°/s, dW 264 °/s/khung; key cánh tay nhảy 98°.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Upperarm 471°/s@1.5830000000000002 / -",
+  "head": "350.9°/s dW263.7 rng30.4 cam14.3/42.2",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_refuse_seat@highchair_idle",
+  "pose": "seat",
+  "score": 2,
+  "issue": "Đầu 371°/s, dW 264; quay đầu tới −50° yaw.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Hand 388°/s@1.483 / -",
+  "head": "370.6°/s dW263.6 rng31 cam19.6/49.8",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_refuse_lie@lie_idle",
+  "pose": "lie",
+  "score": 1,
+  "issue": "Cánh tay P lật liên tục: key nhảy 87–165° (raw 5193°/s); sanitizer biến thành vòng quay đều ~350°/s kéo 0.5s; đầu cúi gập rồi ngửa trong 2 khung.",
+  "rootCause": "dữ liệu (IK flip) + sanitizer",
+  "limbPeakGameRaw": "R_Upperarm 670°/s@1.5830000000000002 / R_Upperarm 5193",
+  "head": "361.3°/s dW241.2 rng31.3 cam17/41.2",
+  "spikes": [
+   "[spike raw 0.95s](strips/spike_raw_tripo__react_refuse_lie_at_lie_idle_0.95.png)",
+   "[spike 0.95s](strips/spike_tripo_react__react_refuse_lie_at_lie_idle_0.95.png)"
+  ]
+ },
+ {
+  "set": "false",
+  "clip": "react_refuse_lie@bassinet_idle",
+  "pose": "bed",
+  "score": 1,
+  "issue": "Như trên + lieBase: 1276°/s; sanitizer đổi 167°.",
+  "rootCause": "dữ liệu + sanitizer + runtime",
+  "limbPeakGameRaw": "R_Upperarm 1276°/s@1.6 / R_Upperarm 5194",
+  "head": "356.9°/s dW241.2 rng42 cam12.4/39.5",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_cry@stand_idle",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Held loop; cánh tay 450°/s, rất nhiều gai nhỏ (699 lần >8°/s/khung).",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 450°/s@0.65 / -",
+  "head": "73.6°/s dW36.1 rng21.6 cam8.4/16.3",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_cry_seat@highchair_idle",
+  "pose": "seat",
+  "score": 2,
+  "issue": "1125 gai; cộng thêm búng cẳng tay của highchair_idle.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Forearm 340°/s@3.667 / -",
+  "head": "70.2°/s dW37.2 rng24.2 cam13.1/20.2",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_cry_tub@tub_idle",
+  "pose": "tub",
+  "score": 2,
+  "issue": "Điểm lặp cẳng tay P nhảy vận tốc 234°/s (331→96).",
+  "rootCause": "dữ liệu (loop)",
+  "limbPeakGameRaw": "L_Forearm 352°/s@3.983 / -",
+  "head": "63.1°/s dW35.6 rng16.6 cam7.7/14.4",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_cry_lie@lie_idle",
+  "pose": "lie",
+  "score": 2,
+  "issue": "Cánh tay 728°/s, key cẳng tay nhảy 58°.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Upperarm 728°/s@4.317 / -",
+  "head": "55.3°/s dW27.5 rng25.7 cam13.6/19.9",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_cry_lie@bassinet_idle",
+  "pose": "bed",
+  "score": 1,
+  "issue": "973°/s + lieBase; sanitizer đổi 52°.",
+  "rootCause": "dữ liệu + runtime",
+  "limbPeakGameRaw": "R_Upperarm 973°/s@4.333 / -",
+  "head": "38.3°/s dW22.8 rng16.8 cam6.2/12.6",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_yawn@stand_idle",
+  "pose": "stand",
+  "score": 3,
+  "issue": "Cánh tay 359°/s đoạn duỗi; chấp nhận được.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Upperarm 359°/s@1.933 / -",
+  "head": "61.9°/s dW31.3 rng20.5 cam14/21.9",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_yawn_lie@lie_idle",
+  "pose": "lie",
+  "score": 2,
+  "issue": "Key nhảy 62–145° ở cánh tay.",
+  "rootCause": "dữ liệu (IK flip)",
+  "limbPeakGameRaw": "L_Upperarm 592°/s@2.1830000000000003 / -",
+  "head": "42.3°/s dW40.1 rng22 cam15.7/18.8",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_yawn_lie@bassinet_idle",
+  "pose": "bed",
+  "score": 1,
+  "issue": "1115°/s; sanitizer đổi 178°.",
+  "rootCause": "dữ liệu + sanitizer",
+  "limbPeakGameRaw": "L_Upperarm 1115°/s@2.2 / -",
+  "head": "117.3°/s dW40.5 rng21.5 cam5/12.6",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_wake@bassinet_idle",
+  "pose": "bed",
+  "score": 1,
+  "issue": "Cánh tay T key nhảy 147–148° (raw 4445°/s); sanitizer đổi 143°; đầu 200°/s.",
+  "rootCause": "dữ liệu (IK flip) + sanitizer",
+  "limbPeakGameRaw": "L_Upperarm 848°/s@0.6 / L_Upperarm 4445",
+  "head": "200.5°/s dW105.7 rng34.4 cam11.8/17.3",
+  "spikes": [
+   "[spike 0.55s](strips/spike_tripo_react__react_wake_at_bassinet_idle_0.55.png)"
+  ]
+ },
+ {
+  "set": "false",
+  "clip": "react_bottle@highchair_idle",
+  "pose": "seat",
+  "score": 3,
+  "issue": "Bình bú ổn; còn búng cẳng tay của idle khi fade-out (308°/s).",
+  "rootCause": "dữ liệu (idle)",
+  "limbPeakGameRaw": "L_Forearm 308°/s@4.45 / -",
+  "head": "80.1°/s dW29.6 rng15.7 cam30.7/36.3",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "react_yawn_sleep@sleep_idle",
+  "pose": "bed",
+  "score": 1,
+  "issue": "Đang ngủ mà cánh tay lật: key nhảy 78–152° (raw 4604°/s); sanitizer đổi 153°.",
+  "rootCause": "dữ liệu (IK flip) + sanitizer",
+  "limbPeakGameRaw": "L_Upperarm 438°/s@0.617 / R_Upperarm 4604",
+  "head": "40°/s dW40.1 rng6 cam23/24.8",
+  "spikes": [
+   "[spike 0.85s](strips/spike_tripo_react__react_yawn_sleep_at_sleep_idle_0.85.png)"
+  ]
+ },
+ {
+  "set": "false",
+  "clip": "chain_fall_asleep",
+  "pose": "bed",
+  "score": 1,
+  "issue": "Chuỗi bassinet_idle→fall_asleep→sleep_idle: khớp nối tốt (≤0.9°) nhưng cánh tay 360°/s trong fall_asleep.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 360°/s@1.35 / -",
+  "head": "53.7°/s dW22.4 rng17.3 cam13.5/22.8",
+  "spikes": []
+ },
+ {
+  "set": "false",
+  "clip": "chain_wake_up",
+  "pose": "bed",
+  "score": 1,
+  "issue": "643°/s lúc vào wake_up.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 643°/s@1.2 / -",
+  "head": "58.8°/s dW30.9 rng37.7 cam12.2/23.9",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_stand_idle",
+  "pose": "stand",
+  "score": 3,
+  "issue": "Đầu cúi nhìn sàn suốt (pitch −14…−24°, lệch camera 26–38°); cánh tay xoắn 298°/s.",
+  "rootCause": "dữ liệu (Meshy) + retarget",
+  "limbPeakGameRaw": "R_Upperarm 299°/s@2.767 / R_Upperarm 299",
+  "head": "18.2°/s dW3.7 rng9.1 cam27.6/37.7",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_stand_look",
+  "pose": "stand",
+  "score": 3,
+  "issue": "Cánh tay T 342°/s @0.93s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 342°/s@0.9329999999999999 / L_Upperarm 342",
+  "head": "17.1°/s dW3.3 rng8.8 cam6.4/8.6",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_stand_wave",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Cẳng tay chạm trần 359°/s (bị sanitizer cắt), 760 gai; vào pool cách idle 41°.",
+  "rootCause": "dữ liệu + sanitizer",
+  "limbPeakGameRaw": "L_Forearm 359°/s@1.733 / L_Forearm 479",
+  "head": "101.1°/s dW45.3 rng20 cam12.9/20.9",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_highchair_idle",
+  "pose": "seat",
+  "score": 4,
+  "issue": "Tốt nhất bộ Meshy: ≤108°/s, ít rung.",
+  "rootCause": "—",
+  "limbPeakGameRaw": "L_Upperarm 108°/s@3.0669999999999997 / L_Upperarm 108",
+  "head": "52.5°/s dW14.9 rng16.6 cam8.7/15.4",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_highchair_var",
+  "pose": "seat",
+  "score": 3,
+  "issue": "Một cú vung tay T 352°/s; vào pool lệch 38°.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 352°/s@0.983 / L_Upperarm 458",
+  "head": "36.7°/s dW5.9 rng20.9 cam17.2/25.2",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_tub_idle",
+  "pose": "tub",
+  "score": 2,
+  "issue": "Đầu quét ±28° yaw, 138°/s; head clamp đổi 38°; cánh tay 341°/s.",
+  "rootCause": "dữ liệu + sanitizer",
+  "limbPeakGameRaw": "R_Upperarm 341°/s@5.132999999999999 / R_Upperarm 341",
+  "head": "137.9°/s dW46.7 rng26 cam29.4/37.3",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_lie_idle",
+  "pose": "lie",
+  "score": 2,
+  "issue": "Cánh tay raw 569°/s, chạm trần 359°/s; 490 gai.",
+  "rootCause": "dữ liệu (jitter)",
+  "limbPeakGameRaw": "L_Upperarm 359°/s@6.1 / L_Upperarm 569",
+  "head": "84.9°/s dW28.2 rng23.3 cam21.7/26.2",
+  "spikes": [
+   "[spike 5.95s](strips/spike_all__meshy_lie_idle_5.95.png)"
+  ]
+ },
+ {
+  "set": "all",
+  "clip": "meshy_lie_var",
+  "pose": "lie",
+  "score": 3,
+  "issue": "Tự thân ổn, nhưng crossfade từ meshy_lie_idle lệch 98° (R_Forearm) trong 0.55 s.",
+  "rootCause": "dữ liệu + runtime (pool)",
+  "limbPeakGameRaw": "R_Upperarm 190°/s@1.4 / R_Upperarm 190",
+  "head": "87.2°/s dW23.4 rng26 cam30.4/34.5",
+  "spikes": []
+ },
+ {
+  "set": "true",
+  "clip": "meshy_bassinet_idle",
+  "pose": "bed",
+  "score": 3,
+  "issue": "Hướng mặt tốt (lệch camera 2°); cánh tay T 270°/s, 465 gai.",
+  "rootCause": "dữ liệu (jitter)",
+  "limbPeakGameRaw": "L_Upperarm 270°/s@2.217 / L_Upperarm 270",
+  "head": "24.6°/s dW10.1 rng7.7 cam2.1/7.5",
+  "spikes": []
+ },
+ {
+  "set": "true",
+  "clip": "meshy_sleep_idle",
+  "pose": "bed",
+  "score": 2,
+  "issue": "Đang ngủ mà cánh tay T run 100–340°/s liên tục (đồ thị, spike strip).",
+  "rootCause": "dữ liệu (jitter)",
+  "limbPeakGameRaw": "L_Upperarm 342°/s@4.283 / L_Upperarm 342",
+  "head": "11°/s dW4.7 rng3.3 cam10.8/11",
+  "spikes": [
+   "[spike 4.15s](strips/spike_meshy__meshy_sleep_idle_4.15.png)"
+  ]
+ },
+ {
+  "set": "all",
+  "clip": "meshy_laugh_stand@meshy_stand_idle",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Tư thế đầu clip lệch idle 38° (R_Upperarm), blend 220 ms; cánh tay 359°/s.",
+  "rootCause": "dữ liệu + runtime (fade ngắn)",
+  "limbPeakGameRaw": "R_Upperarm 359°/s@3 / -",
+  "head": "150.3°/s dW49.3 rng17.8 cam20/29",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_giggle_stand@meshy_stand_idle",
+  "pose": "stand",
+  "score": 1,
+  "issue": "Cả thân xoay đi ~45–60°, lưng gần quay về camera (sheet t=2.7–3.4s); đầu 304°/s, quay ~30° trong 1–2 khung (spike); head clamp đổi 50°.",
+  "rootCause": "dữ liệu + sanitizer (head clamp)",
+  "limbPeakGameRaw": "R_Forearm 358°/s@0.7 / -",
+  "head": "304°/s dW131.7 rng25.8 cam28.4/56.2",
+  "spikes": [
+   "[spike 0.55s](strips/spike_all__meshy_giggle_stand_at_meshy_stand_idle_0.55.png)"
+  ]
+ },
+ {
+  "set": "all",
+  "clip": "meshy_kick_stand@meshy_stand_idle",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Ngực xoay −51°, bé quay nghiêng khỏi camera khi đá; đầu 231°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Upperarm 340°/s@2.1 / -",
+  "head": "230.6°/s dW104.2 rng21.9 cam26.1/31.9",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_pet_stand@meshy_stand_idle",
+  "pose": "stand",
+  "score": 3,
+  "issue": "Khá ổn; đầu 155°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Upperarm 294°/s@0.483 / -",
+  "head": "155°/s dW50.7 rng18.7 cam8/28.9",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_soothe_stand@meshy_stand_idle",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Đầu 225°/s, dW 92.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 325°/s@2.267 / -",
+  "head": "225.3°/s dW91.6 rng19.1 cam12.1/37.7",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_refuse_stand@meshy_stand_idle",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Đầu quay đi 43° và giữ (lệch camera trung vị 28–38°).",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 366°/s@4.0169999999999995 / -",
+  "head": "192.2°/s dW86.2 rng26.8 cam28.5/42.3",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_cry_stand@meshy_stand_idle",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Cánh tay 358°/s, 1091 gai (rung).",
+  "rootCause": "dữ liệu (jitter)",
+  "limbPeakGameRaw": "R_Upperarm 358°/s@1.2830000000000001 / -",
+  "head": "180°/s dW73.3 rng19.6 cam18.7/37.7",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_yawn_stand@meshy_stand_idle",
+  "pose": "stand",
+  "score": 2,
+  "issue": "Cẳng tay 594°/s lúc blend ra.",
+  "rootCause": "dữ liệu + runtime",
+  "limbPeakGameRaw": "R_Forearm 594°/s@5.267 / -",
+  "head": "223.5°/s dW92.7 rng18.6 cam12.7/37.7",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_laugh_highchair@meshy_highchair_idle",
+  "pose": "seat",
+  "score": 2,
+  "issue": "Ngửa cổ nhìn trần 61°; đùi 402°/s; hông trôi 18 mm.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Thigh 402°/s@4.0169999999999995 / -",
+  "head": "62.3°/s dW24.1 rng23.9 cam12.8/43.9",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_cry_highchair@meshy_highchair_idle",
+  "pose": "seat",
+  "score": 3,
+  "issue": "Đầu 183°/s; chấp nhận.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Thigh 310°/s@0.65 / -",
+  "head": "183.2°/s dW48.7 rng27.9 cam29.9/42",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_refuse_highchair@meshy_highchair_idle",
+  "pose": "seat",
+  "score": 2,
+  "issue": "Đùi 560°/s (chân đá xuyên khay?), cánh tay 352°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Thigh 560°/s@4.0169999999999995 / -",
+  "head": "123.3°/s dW41.5 rng26.3 cam11.5/28.6",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_bottle_highchair@meshy_highchair_idle",
+  "pose": "seat",
+  "score": 3,
+  "issue": "Đầu 218°/s lúc vào.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Foot 304°/s@0.65 / -",
+  "head": "218.2°/s dW76.1 rng26.4 cam16.9/42.8",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_kick_seat@meshy_highchair_idle",
+  "pose": "seat",
+  "score": 2,
+  "issue": "Đầu 290°/s, dW 98.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Foot 395°/s@0.667 / -",
+  "head": "289.8°/s dW98.1 rng28.7 cam12.4/21.2",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_laugh_tub@meshy_tub_idle",
+  "pose": "tub",
+  "score": 1,
+  "issue": "Bé cúi gập đầu xuống chậu (pitch −70°, mặt úp xuống nước, sheet t≈2.7s); hông trôi 22 mm.",
+  "rootCause": "dữ liệu (retarget/tư thế)",
+  "limbPeakGameRaw": "R_Upperarm 360°/s@4.05 / -",
+  "head": "188.2°/s dW85.4 rng43.3 cam28.4/86.8",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_cry_tub@meshy_tub_idle",
+  "pose": "tub",
+  "score": 3,
+  "issue": "Cẳng tay 391°/s lúc blend ra.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Forearm 391°/s@5.25 / -",
+  "head": "156.2°/s dW41.4 rng38.6 cam17.1/38.8",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_laugh_lie@meshy_lie_idle",
+  "pose": "lie",
+  "score": 2,
+  "issue": "Ngực lăn −30…+52°; 478°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Forearm 478°/s@0.65 / -",
+  "head": "269.2°/s dW91.7 rng36.7 cam14.4/24.3",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_giggle_lie@meshy_lie_idle",
+  "pose": "lie",
+  "score": 2,
+  "issue": "Đầu 321°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Forearm 559°/s@4.0169999999999995 / -",
+  "head": "321.2°/s dW127.1 rng39.2 cam21.3/30.2",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_kick_lie@meshy_lie_idle",
+  "pose": "lie",
+  "score": 1,
+  "issue": "Thân lăn mạnh, hông nảy 34 mm, đầu 283–322°/s, dW 222.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Forearm 561°/s@4.0169999999999995 / -",
+  "head": "282.9°/s dW77.9 rng30.6 cam28/33.4",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_cry_lie@meshy_lie_idle",
+  "pose": "lie",
+  "score": 2,
+  "issue": "Đầu 287°/s, cánh tay 476°/s khi vào.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Upperarm 476°/s@0.65 / -",
+  "head": "286.5°/s dW116.8 rng33.9 cam12.5/24.3",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_pet_lie@meshy_lie_idle",
+  "pose": "lie",
+  "score": 2,
+  "issue": "Đầu 365°/s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Forearm 529°/s@2.8169999999999997 / -",
+  "head": "364.7°/s dW117.8 rng39.9 cam22.5/25.1",
+  "spikes": []
+ },
+ {
+  "set": "all",
+  "clip": "meshy_soothe_lie@meshy_lie_idle",
+  "pose": "lie",
+  "score": 1,
+  "issue": "Bé lăn nghiêng sang một bên trên bàn thay tã (sheet t=1.7–3.4s), hông trôi 16 mm; cánh tay 687°/s lúc blend ra.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "L_Upperarm 687°/s@5.2829999999999995 / -",
+  "head": "307°/s dW90.7 rng40.5 cam21.2/30.7",
+  "spikes": []
+ },
+ {
+  "set": "true",
+  "clip": "chain_meshy_fall_asleep",
+  "pose": "bed",
+  "score": 2,
+  "issue": "Thân lăn ~30–80°, 1316 gai; cuối clip lệch sleep_idle 6.4° (Head), che bằng fade 0.25 s.",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Calf 475°/s@1.083 / -",
+  "head": "101.6°/s dW33 rng27.4 cam6.9/15",
+  "spikes": []
+ },
+ {
+  "set": "true",
+  "clip": "chain_meshy_wake_up",
+  "pose": "bed",
+  "score": 3,
+  "issue": "Ổn hơn; cánh tay 360°/s (trần sanitizer).",
+  "rootCause": "dữ liệu",
+  "limbPeakGameRaw": "R_Upperarm 360°/s@3.3 / -",
+  "head": "42.3°/s dW16.9 rng33.1 cam2.8/18.6",
+  "spikes": []
+ }
+]

@@ -56,7 +56,7 @@ node ~/.claude/plugins/cache/openai-codex/codex/<ver>/scripts/codex-companion.mj
 
 **Cách giao việc cho ART:** gọi `Agent({subagent_type:'general-purpose', model:'opus', prompt:'Read and execute the brief at <path>'})`.
 - Nhiều agent dùng chung Blender thì luôn chạy qua khoá:
-  `flock /tmp/babylove-blender.lock flatpak run org.blender.Blender -b --factory-startup -P <script abs> -- ...`
+  `flock /tmp/babylove-blender.lock flatpak run --filesystem=/root/babylove org.blender.Blender -b --factory-startup -P <script abs> -- ...` (thiếu `--filesystem` thì sandbox flatpak không thấy `/root`)
 - Mỗi brief ART phải yêu cầu ART tự render sheet review và tự xem.
 
 **Quy tắc khác:**
