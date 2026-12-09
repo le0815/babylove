@@ -3,6 +3,7 @@ import {
   Euler,
   Group,
   MathUtils,
+  Matrix4,
   Quaternion,
   Vector3,
   type Object3D,
@@ -18,6 +19,7 @@ import {
 import { reactionClips } from '../config/reactionClips';
 import { hygieneFx } from '../config/hygiene';
 import { smoothstep } from '../core/renderCurves';
+import { bottleAxis } from '../core/bottlePose';
 import { StageSpace, type Point } from './StageSpace';
 
 const oralProps = {
@@ -83,10 +85,10 @@ export class CareProps {
   private readonly tilt = new Quaternion();
   private readonly angles = new Euler();
   private readonly bottleUp = new Vector3();
-  private readonly babyForward = new Vector3();
-  private readonly babyUp = new Vector3();
-  private readonly gripWorldQuat = new Quaternion();
+  private readonly frameRotation = new Quaternion();
   private readonly worldUp = new Vector3(0, 1, 0);
+  private readonly gripInverse = new Matrix4();
+  private readonly heldScale = new Vector3();
 
   constructor(
     private readonly models: Object3D,
@@ -222,18 +224,9 @@ export class CareProps {
     outPos: Vector3,
     outQuat: Quaternion,
   ) {
-    this.baby.updateMatrixWorld(true);
     mouth.getWorldPosition(outPos);
-    const babyQuat = this.baby.getWorldQuaternion(this.gripWorldQuat);
-    this.babyForward.set(0, 0, 1).applyQuaternion(babyQuat).normalize();
-    this.babyUp.set(0, 1, 0).applyQuaternion(babyQuat).normalize();
-    const tiltRad = MathUtils.degToRad(feedConfig.heldMilkTiltDeg) + bobRad;
-    // +Y of the bottle points from bottom to nipple tip: backward into mouth and slightly up.
-    this.bottleUp
-      .copy(this.babyForward)
-      .multiplyScalar(-Math.sin(tiltRad))
-      .addScaledVector(this.babyUp, Math.cos(tiltRad))
-      .normalize();
+    const mouthFrame = mouth.getWorldQuaternion(this.frameRotation);
+    this.bottleUp.fromArray(bottleAxis(bobRad)).applyQuaternion(mouthFrame);
     outPos.addScaledVector(this.bottleUp, feedConfig.heldMilkLipDepth);
     outQuat.setFromUnitVectors(this.worldUp, this.bottleUp);
   }
@@ -244,7 +237,7 @@ export class CareProps {
     mouth: Object3D,
     elapsed: number,
     holdMs: number,
-    pullOut = 0,
+    exit = 0,
   ) {
     const bob =
       elapsed < holdMs
@@ -252,14 +245,14 @@ export class CareProps {
           Math.sin((2 * Math.PI * elapsed) / feedConfig.heldMilkBobMs)
         : 0;
     this.heldBottleWorldPose(mouth, bob, this.end, this.tilt);
-    if (pullOut > 0) {
-      // Pull the bottle outward along its own axis (-bottleUp) away from the mouth.
-      this.end.addScaledVector(this.bottleUp, -pullOut);
-    }
-    grip.worldToLocal(this.end);
-    prop.position.copy(this.end);
-    grip.getWorldQuaternion(this.gripWorldQuat).invert();
-    prop.quaternion.copy(this.gripWorldQuat).multiply(this.tilt);
+    this.end.addScaledVector(this.bottleUp, -exit * feedConfig.heldMilkPullOut);
+    this.baby.getWorldScale(this.heldScale).multiplyScalar(1 - exit);
+    grip.updateWorldMatrix(true, false);
+    // Invert the whole grip transform to preserve the mouth pose through shear.
+    prop.matrix
+      .compose(this.end, this.tilt, this.heldScale)
+      .premultiply(this.gripInverse.copy(grip.matrixWorld).invert());
+    prop.matrixWorldNeedsUpdate = true;
   }
 
   private moveFlight(now: number) {
@@ -280,15 +273,15 @@ export class CareProps {
         target,
         elapsed,
         flight.holdMs,
-        easedExit * feedConfig.heldMilkPullOut,
+        easedExit,
       );
-      prop.scale.setScalar(1 - easedExit);
       if (exit >= 1) this.cancelFlight();
       return;
     }
     const camera = this.space.camera;
     camera.updateWorldMatrix(true, false);
-    target.getWorldPosition(this.end);
+    if (grip) this.heldBottleWorldPose(target, 0, this.end, this.tilt);
+    else target.getWorldPosition(this.end);
     this.projected.copy(this.end).project(camera);
     const fraction = MathUtils.clamp(elapsed / trayConfig.flightMs, 0, 1);
     const contact =
@@ -307,12 +300,9 @@ export class CareProps {
       ((feedConfig.turnDegrees * Math.PI) / 180) * contact,
     );
     prop.quaternion.copy(
-      this.orientation.multiply(this.tilt.setFromEuler(this.angles)),
+      this.orientation.multiply(this.frameRotation.setFromEuler(this.angles)),
     );
-    if (grip) {
-      this.heldBottleWorldPose(target, 0, this.end, this.tilt);
-      prop.quaternion.slerp(this.tilt, contact);
-    }
+    if (grip) prop.quaternion.slerp(this.tilt, contact);
     if (phase === 'hold') {
       const exit = MathUtils.clamp(
         (elapsed - flight.holdMs) / feedConfig.shrinkMs,
@@ -342,8 +332,8 @@ export class CareProps {
       }
       if (grip && result === 'ok') {
         grip.add(prop);
+        prop.matrixAutoUpdate = false;
         this.placeHeldBottle(prop, grip, target, 0, flight.holdMs);
-        prop.scale.setScalar(1);
       }
       flight.phase = result === 'refused' ? 'return' : 'hold';
       flight.at = now;

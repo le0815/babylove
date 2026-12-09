@@ -20,7 +20,12 @@ export const meshyBassinetClips = {
   wake: 'meshy_wake_up',
 } as const satisfies Record<keyof typeof bassinetClips, string>;
 
-export const clipFades = { bassinetSeconds: 0.25, fullBodyReactionMs: 220 };
+export const clipFades = {
+  bassinetSeconds: 0.25,
+  fullBodyReactionMs: 380,
+  bassinetLieMs: 550,
+  heldCryMs: 750,
+};
 
 export const clipSanitizeConfig: ClipSanitizeConfig = {
   fps: 30,

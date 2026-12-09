@@ -9,6 +9,55 @@ import {
 const config = CHARACTER.secondary3d;
 
 describe('secondaryMotion', () => {
+  it('fades sobs and finger curl together through an interrupted cry', () => {
+    const frame = 1000 / 60;
+    let state = createSecondary3dState();
+    let previous = [0, 0, 0];
+    for (let i = 1; i <= 72; i++) {
+      const next = stepSecondary3d(
+        state,
+        frame,
+        i * frame,
+        { yaw: 0, pitch: 0 },
+        false,
+        i <= 36 ? 'cry' : 'soothe',
+        0,
+        config,
+      );
+      const { pose } = next;
+      const arm = [...pose.cryArmL];
+      const stepRad = Math.hypot(...arm.map((a, axis) => a - previous[axis]));
+      expect((stepRad * 180) / Math.PI).toBeLessThan(3);
+      expect(pose.fistCurl).toBeCloseTo(
+        next.state.cryArms * config.reaction3d.cryFistCurl,
+      );
+      expect(Math.abs(pose.cryForearmL)).toBeLessThanOrEqual(
+        next.state.cryArms * config.reaction3d.cryForearmCurlRad,
+      );
+      state = next.state;
+      previous = arm;
+    }
+    expect(state.cryArms).toBe(0);
+    expect(state.rhythm.cry).toBe(0);
+  });
+
+  it('keeps cry body rhythm while the authored clip owns the arms', () => {
+    const { state, pose } = stepSecondary3d(
+      createSecondary3dState(),
+      config.reaction3d.blendMs,
+      100,
+      { yaw: 0, pitch: 0 },
+      false,
+      'cry',
+      0,
+      config,
+      true,
+    );
+    expect(state.rhythm.cry).toBe(1);
+    expect(Math.hypot(...pose.cryArmL)).toBe(0);
+    expect(Math.abs(pose.cryForearmL)).toBe(0);
+    expect(pose.fistCurl).toBe(0);
+  });
   it('distributes 3D gaze down the spine -> chest -> head chain with head banking roll', () => {
     const { pose } = stepSecondary3d(
       createSecondary3dState(),

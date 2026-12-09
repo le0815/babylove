@@ -70,8 +70,8 @@ export const feedConfig = {
   milkSize: 0.118,
   // Model metres for mouth-anchored drinking bottle (+Y points into mouth).
   heldMilkSize: 0.165,
-  heldMilkTipY: 0.078,
-  heldMilkTiltDeg: 62,
+  heldMilkTiltDeg: 16,
+  heldMilkTiltLimitDeg: 22,
   heldMilkLipDepth: 0.008,
   heldMilkBobDeg: 2.8,
   heldMilkBobMs: 420,

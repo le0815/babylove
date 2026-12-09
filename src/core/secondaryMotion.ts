@@ -35,6 +35,13 @@ export interface Secondary3dConfig {
     readonly petNuzzlePitchRad: number;
   };
   readonly reaction3d: {
+    readonly blendMs: number;
+    readonly laughPeriodMs: number;
+    readonly sobPeriodMs: number;
+    readonly sobPhaseRad: number;
+    readonly cryArmRollRad: number;
+    readonly refusePeriodMs: number;
+    readonly yawnPeriodMs: number;
     readonly laughChestPitchRad: number;
     readonly laughShoulderRad: number;
     readonly cryChestPitchRad: number;
@@ -49,7 +56,12 @@ export interface Secondary3dConfig {
   };
 }
 
+type Rhythm = 'laugh' | 'cry' | 'refuse' | 'yawn';
+
 export interface Secondary3dState {
+  readonly rhythm: Readonly<Record<Rhythm, number>>;
+  readonly cryArms: number;
+  readonly sleep: number;
   readonly pitch: SpringState;
   readonly yaw: SpringState;
   readonly roll: SpringState;
@@ -78,6 +90,9 @@ const ZERO_SPRING: SpringState = { value: 0, velocity: 0 };
 
 export function createSecondary3dState(): Secondary3dState {
   return {
+    rhythm: { laugh: 0, cry: 0, refuse: 0, yawn: 0 },
+    cryArms: 0,
+    sleep: 0,
     pitch: ZERO_SPRING,
     yaw: ZERO_SPRING,
     roll: ZERO_SPRING,
@@ -148,6 +163,10 @@ export function triggerSecondaryImpulse(
   };
 }
 
+function stepWeight(from: number, active: boolean, step: number) {
+  return active ? Math.min(1, from + step) : Math.max(0, from - step);
+}
+
 export function stepSecondary3d(
   state: Secondary3dState,
   deltaMs: number,
@@ -157,6 +176,7 @@ export function stepSecondary3d(
   reaction: Reaction | null,
   petDirection: number,
   config: Secondary3dConfig,
+  authoredCryArms = false,
 ): { readonly state: Secondary3dState; readonly pose: Secondary3dPose } {
   const seconds = Math.max(0, deltaMs) * 0.001;
   const activeImpulse = now < state.impulseUntil;
@@ -196,96 +216,120 @@ export function stepSecondary3d(
     config.spring,
   );
 
-  // Multi-harmonic 3D breathing and subtle overlapping sway.
-  const b = config.breath;
-  const period = asleep ? b.sleepPeriodMs : b.awakePeriodMs;
-  const phase = (2 * Math.PI * now) / period;
-  const breathWave = Math.sin(phase);
-  // Delayed phase for overlapping action between spine and chest.
-  const breathLag = Math.sin(phase - 0.55);
-  const chestBreath =
-    (asleep ? b.sleepChestPitchRad : b.chestPitchRad) * breathWave;
-  const spineBreath = b.spinePitchRad * breathLag * (asleep ? 0.5 : 1);
-  const shoulderBreath = b.shoulderRollRad * breathWave * (asleep ? 0.45 : 1);
-
-  const swayPhase = (2 * Math.PI * now) / b.swayPeriodMs;
-  const swayRoll = asleep ? 0 : b.swayRollRad * Math.sin(swayPhase);
-  const swayYaw = asleep ? 0 : b.swayYawRad * Math.sin(swayPhase * 0.7 + 0.9);
-
-  // Subtle 3D depth rhythm layered onto active reactions.
-  let reactChestPitch = 0;
-  let reactSpineYaw = 0;
-  let reactShoulder = 0;
-  let cryArmL: [number, number, number] = [0, 0, 0];
-  let cryArmR: [number, number, number] = [0, 0, 0];
-  let cryForearmL = 0;
-  let cryForearmR = 0;
-  let fistCurl = 0;
   const r = config.reaction3d;
-  if (!asleep && reaction) {
-    if (reaction === 'laugh' || reaction === 'giggle') {
-      const pulse = Math.sin((2 * Math.PI * now) / 380);
-      reactChestPitch = r.laughChestPitchRad * pulse;
-      reactShoulder = r.laughShoulderRad * Math.abs(pulse);
-    } else if (reaction === 'cry') {
-      const sob = Math.sin((2 * Math.PI * now) / 460);
-      reactChestPitch = r.cryChestPitchRad * sob;
-      reactShoulder = r.cryShoulderRad * (0.5 + 0.5 * sob);
-      const sobL = Math.sin((2 * Math.PI * now) / 460);
-      const sobR = Math.sin((2 * Math.PI * now) / 460 + 1.35);
-      cryArmL = [
-        -r.cryArmForwardRad - r.cryArmSobRad * (0.5 + 0.5 * sobL),
-        -r.cryArmInwardRad,
-        0.08 * sobL,
-      ];
-      cryArmR = [
-        -r.cryArmForwardRad - r.cryArmSobRad * (0.5 + 0.5 * sobR),
-        r.cryArmInwardRad,
-        -0.08 * sobR,
-      ];
-      cryForearmL = -r.cryForearmCurlRad * (0.7 + 0.3 * sobL);
-      cryForearmR = -r.cryForearmCurlRad * (0.7 + 0.3 * sobR);
-      fistCurl = r.cryFistCurl;
-    } else if (reaction === 'refuse') {
-      reactSpineYaw = r.refuseSpineYawRad * Math.sin((2 * Math.PI * now) / 420);
-    } else if (reaction === 'yawn') {
-      reactChestPitch =
-        -r.yawnChestPitchRad * Math.sin((Math.PI * (now % 1800)) / 1800);
-    }
-  }
+  const step = Math.max(0, deltaMs) / r.blendMs;
+  const sleep = stepWeight(state.sleep, asleep, step);
+  const rhythm = {
+    laugh: stepWeight(
+      state.rhythm.laugh,
+      !asleep && (reaction === 'laugh' || reaction === 'giggle'),
+      step,
+    ),
+    cry: stepWeight(state.rhythm.cry, !asleep && reaction === 'cry', step),
+    refuse: stepWeight(
+      state.rhythm.refuse,
+      !asleep && reaction === 'refuse',
+      step,
+    ),
+    yawn: stepWeight(state.rhythm.yawn, !asleep && reaction === 'yawn', step),
+  };
+  const cryArms = stepWeight(
+    state.cryArms,
+    !asleep && reaction === 'cry' && !authoredCryArms,
+    step,
+  );
 
-  // Distribute 3D gaze down the kinetic chain (Spine -> Chest -> Head) with banking roll.
+  const b = config.breath;
+  const awake = 1 - sleep;
+  const phase = (2 * Math.PI * now) / b.awakePeriodMs;
+  const sleepPhase = (2 * Math.PI * now) / b.sleepPeriodMs;
+  const breathWave = Math.sin(phase) * awake;
+  const sleepWave = Math.sin(sleepPhase) * sleep;
+  const chestBreath =
+    b.chestPitchRad * breathWave + b.sleepChestPitchRad * sleepWave;
+  const spineBreath =
+    b.spinePitchRad *
+    (Math.sin(phase - 0.55) * awake +
+      Math.sin(sleepPhase - 0.55) * sleep * 0.5);
+  const shoulderBreath = b.shoulderRollRad * (breathWave + sleepWave * 0.45);
+  const swayPhase = (2 * Math.PI * now) / b.swayPeriodMs;
+  const swayRoll = awake * b.swayRollRad * Math.sin(swayPhase);
+  const swayYaw = awake * b.swayYawRad * Math.sin(swayPhase * 0.7 + 0.9);
+
+  const laugh = Math.sin((2 * Math.PI * now) / r.laughPeriodMs);
+  const sobPhase = (2 * Math.PI * now) / r.sobPeriodMs;
+  const sobL = Math.sin(sobPhase);
+  const sobR = Math.sin(sobPhase + r.sobPhaseRad);
+  const yawn = Math.sin((Math.PI * (now % r.yawnPeriodMs)) / r.yawnPeriodMs);
+  const reactChestPitch =
+    rhythm.laugh * r.laughChestPitchRad * laugh +
+    rhythm.cry * r.cryChestPitchRad * sobL -
+    rhythm.yawn * r.yawnChestPitchRad * yawn;
+  const reactSpineYaw =
+    rhythm.refuse *
+    r.refuseSpineYawRad *
+    Math.sin((2 * Math.PI * now) / r.refusePeriodMs);
+  const reactShoulder =
+    rhythm.laugh * r.laughShoulderRad * Math.abs(laugh) +
+    cryArms * r.cryShoulderRad * (0.5 + 0.5 * sobL);
+  const arm = (sob: number, side: number): Secondary3dPose['cryArmL'] => [
+    -cryArms * (r.cryArmForwardRad + r.cryArmSobRad * (0.5 + 0.5 * sob)),
+    side * cryArms * r.cryArmInwardRad,
+    -side * cryArms * r.cryArmRollRad * sob,
+  ];
+
   const g = config.gaze;
+  // Pet and recoil take part of the same axis budget as pointer tracking.
+  const gazePitch =
+    gaze.pitch *
+    Math.max(
+      0,
+      1 -
+        (Math.abs(pitch.value) + Math.abs(petPitch.value)) /
+          (config.impulse.bellyPitchRad + config.impulse.petNuzzlePitchRad),
+    );
+  const gazeYaw =
+    gaze.yaw *
+    Math.max(0, 1 - Math.abs(yaw.value) / config.impulse.cheekYawRad);
+  const gazeBank =
+    gazeYaw *
+    Math.max(
+      0,
+      1 -
+        (Math.abs(roll.value) + Math.abs(petRoll.value)) /
+          (config.impulse.cheekRollRad + config.impulse.petLeanRollRad),
+    );
   const spinePitch =
-    -gaze.pitch * g.spinePitchShare + spineBreath + pitch.value * 0.35;
+    -gazePitch * g.spinePitchShare + spineBreath + pitch.value * 0.35;
   const spineYaw =
-    gaze.yaw * g.spineYawShare + swayYaw + yaw.value * 0.3 + reactSpineYaw;
+    gazeYaw * g.spineYawShare + swayYaw + yaw.value * 0.3 + reactSpineYaw;
   const spineRoll = swayRoll + roll.value * 0.25 + petRoll.value * 0.25;
-
   const chestPitch =
-    -gaze.pitch * g.chestPitchShare +
+    -gazePitch * g.chestPitchShare +
     chestBreath +
     pitch.value * 0.55 +
     petPitch.value * 0.35 +
     reactChestPitch;
-  const chestYaw = gaze.yaw * g.chestYawShare + yaw.value * 0.45;
+  const chestYaw = gazeYaw * g.chestYawShare + yaw.value * 0.45;
   const chestRoll =
-    -gaze.yaw * g.chestRollRatio + roll.value * 0.45 + petRoll.value * 0.45;
-
+    -gazeBank * g.chestRollRatio + roll.value * 0.45 + petRoll.value * 0.45;
   const headPitch =
-    -gaze.pitch * g.headShare +
+    -gazePitch * g.headShare +
     pitch.value * 0.65 +
     petPitch.value * 0.65 -
     chestBreath * 0.35;
-  const headYaw = gaze.yaw * g.headShare + yaw.value * 0.6;
+  const headYaw = gazeYaw * g.headShare + yaw.value * 0.6;
   const headRoll =
-    -gaze.yaw * g.headTiltRatio + roll.value * 0.7 + petRoll.value * 0.85;
+    -gazeBank * g.headTiltRatio + roll.value * 0.7 + petRoll.value * 0.85;
 
   const shoulderDelta = shoulderBreath + reactShoulder;
 
   return {
     state: {
       ...state,
+      rhythm,
+      cryArms,
+      sleep,
       pitch,
       yaw,
       roll,
@@ -298,11 +342,11 @@ export function stepSecondary3d(
       head: [headPitch, headYaw, headRoll],
       shoulderL: shoulderDelta,
       shoulderR: -shoulderDelta,
-      cryArmL,
-      cryArmR,
-      cryForearmL,
-      cryForearmR,
-      fistCurl,
+      cryArmL: arm(sobL, -1),
+      cryArmR: arm(sobR, 1),
+      cryForearmL: -cryArms * r.cryForearmCurlRad * (0.7 + 0.3 * sobL),
+      cryForearmR: -cryArms * r.cryForearmCurlRad * (0.7 + 0.3 * sobR),
+      fistCurl: cryArms * r.cryFistCurl,
     },
   };
 }

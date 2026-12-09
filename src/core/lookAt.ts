@@ -27,9 +27,13 @@ export function smoothLook(
   followingFinger = false,
 ): LookAngles {
   const smoothingMs = followingFinger ? look.followMs : look.returnMs;
-  const weight = -Math.expm1(-Math.max(0, deltaMs) / smoothingMs);
+  const smooth = (angle: number, goal: number) => {
+    const ms =
+      followingFinger && angle * goal < 0 ? look.reverseMs : smoothingMs;
+    return angle + (goal - angle) * -Math.expm1(-Math.max(0, deltaMs) / ms);
+  };
   return {
-    yaw: from.yaw + (target.yaw - from.yaw) * weight,
-    pitch: from.pitch + (target.pitch - from.pitch) * weight,
+    yaw: smooth(from.yaw, target.yaw),
+    pitch: smooth(from.pitch, target.pitch),
   };
 }

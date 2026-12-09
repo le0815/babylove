@@ -708,6 +708,7 @@ export class BabyController {
               endsAt: state.endsAt,
               loop: this.authoredReaction?.loop,
               fullBody: this.authoredReaction?.fullBody,
+              hold: state.key === 'pet' && this.authoredReaction?.fullBody,
             }
           : undefined,
       );
@@ -894,11 +895,13 @@ export class BabyController {
         this.reactionPath === 'clip');
     let desired = { yaw: 0, pitch: 0 };
     if (!resting) {
-      // Convert through the animated head frame. Its crown and face axes
-      // follow the rig when the baby lies down.
-      this.head
+      // Follow the torso pose so pet/head turns can't move the gaze target axes.
+      const chest = this.bones.get('chest')?.bone;
+      const chestBasis = this.boneBases.get('chest');
+      const frame = chest && chestBasis ? chest : this.head;
+      frame
         .getWorldQuaternion(this.worldRotation)
-        .multiply(this.basis)
+        .multiply(chestBasis ?? this.basis)
         .invert();
       this.gazeOrigin(this.localPoint);
       this.localPoint.sub(point).negate().applyQuaternion(this.worldRotation);
@@ -929,6 +932,7 @@ export class BabyController {
         this.reaction,
         this.petDirection,
         CHARACTER.secondary3d,
+        this.tripoClips?.hasCryArms,
       );
       this.secondary3d = stepped.state;
       const {

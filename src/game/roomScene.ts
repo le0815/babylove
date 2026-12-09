@@ -59,6 +59,8 @@ export function addTripoColliders(root: Object3D) {
         head.getWorldPosition(new Vector3()).add(new Vector3(...offset)),
       ),
     );
+    // The bind-space mouth offset and its forward/up axes share the same frame.
+    if (name === 'mouth') head.getWorldQuaternion(anchor.quaternion).invert();
     head.add(anchor);
   }
   attach('head', 'head', 0.092, new Vector3(0, 0.1, 0.015));

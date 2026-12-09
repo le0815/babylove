@@ -34,3 +34,18 @@ it('follows a pressed finger faster and returns smoothly at any frame rate', () 
   expect(first.pitch).toBeCloseTo(split.pitch);
   expect(smoothLook(start, end, -5)).toEqual(start);
 });
+
+it('moves off the old side faster on a finger reversal and stays within the target', () => {
+  const start = { yaw: 0.2, pitch: -0.1 };
+  const end = { yaw: -0.2, pitch: 0.1 };
+  const opposite = smoothLook(start, end, 1000 / 60, true);
+  const sameSide = smoothLook(
+    { yaw: 0.6, pitch: -0.3 },
+    start,
+    1000 / 60,
+    true,
+  );
+  expect(start.yaw - opposite.yaw).toBeGreaterThan(0.6 - sameSide.yaw);
+  expect(opposite.yaw).toBeGreaterThan(end.yaw);
+  expect(opposite.pitch).toBeLessThan(end.pitch);
+});

@@ -33,9 +33,13 @@ type Overlay = {
   endsAt: number;
   loop?: boolean;
   fullBody?: boolean;
+  hold?: boolean;
 };
 const armTrack = /^[LR]_(Clavicle|Upperarm|Forearm|Hand)\.quaternion$/;
 const digitTrack = /^[LR]_(Thumb|Index|Mid|Ring|Pinky)[123]\.quaternion$/;
+const bassinetIdle = /^(?:meshy_)?(?:bassinet|sleep)_idle/;
+const lieReaction = /^react_.*_lie$/;
+const cryReaction = /^(?:react|meshy)_cry(?:_|$)/;
 
 export function sanitizeAnimationClip(source: AnimationClip): AnimationClip {
   const range = bassinetArmKeyRanges[source.name];
@@ -108,6 +112,7 @@ export class TripoClips {
   private idle?: AnimationAction;
   private bottleBase?: AnimationAction;
   private lieBase?: AnimationAction;
+  private lieReference?: AnimationClip;
   private base?: AnimationClip;
   private idleLocked = false;
   private transitionStartedAt?: number;
@@ -199,6 +204,14 @@ export class TripoClips {
   get clipTime() {
     return this.idle?.isScheduled() ? this.idle.time : null;
   }
+  get hasCryArms() {
+    return (
+      cryReaction.test(this.active?.spec.name ?? '') &&
+      !!this.active?.action
+        .getClip()
+        .tracks.some(({ name }) => armTrack.test(name))
+    );
+  }
   playIdle(name: string | null) {
     if (name === null) {
       if (!this.idleLocked) return;
@@ -251,11 +264,6 @@ export class TripoClips {
     action.paused = true;
     action.time = 0;
     this.transitionStartedAt = now;
-    if (this.active)
-      this.active.fadeMs = Math.min(
-        this.active.fadeMs,
-        clipFades.bassinetSeconds * 1000,
-      );
   }
   private findClip(name: string) {
     return this.clips.get(name) ?? this.externalClip?.(name);
@@ -331,6 +339,7 @@ export class TripoClips {
       overlay?.name !== this.active?.spec.name ||
       overlay?.startedAt !== this.active?.spec.startedAt
     ) {
+      const releasingCry = cryReaction.test(this.active?.spec.name ?? '');
       if (this.active) {
         const { action, fadeMs, spec } = this.active;
         this.outgoing.set(action, {
@@ -343,6 +352,12 @@ export class TripoClips {
       this.active = undefined;
       if (overlay) {
         const { name, loop, fullBody } = overlay;
+        const reference = this.idle?.getClip();
+        const onLieBase =
+          !!reference &&
+          bassinetIdle.test(reference.name) &&
+          lieReaction.test(name);
+        if (onLieBase) this.prepareLieBase(reference);
         let clip = fullBody
           ? this.externalClip?.(name)
           : this.overlays.get(name);
@@ -370,11 +385,13 @@ export class TripoClips {
           this.active = {
             spec: overlay,
             action,
-            fadeMs: fullBody
-              ? clipFades.fullBodyReactionMs
-              : loop
-                ? reactionClips.fadeMs
-                : CHARACTER.tripo.crossfadeMs,
+            fadeMs: this.reactionFade(
+              name,
+              fullBody,
+              onLieBase,
+              loop,
+              releasingCry,
+            ),
           };
         }
       }
@@ -398,13 +415,14 @@ export class TripoClips {
       }
     }
     if (overlay && this.active) {
-      const { name, startedAt, endsAt, loop, fullBody } = overlay;
+      const { name, startedAt, endsAt, loop, fullBody, hold } = overlay;
       const { action, fadeMs } = this.active;
       const elapsed = Math.max(0, now - startedAt);
       const duration = action.getClip().duration;
-      const end = fullBody
-        ? Math.min(endsAt, startedAt + duration * 1000)
-        : endsAt;
+      const end =
+        fullBody && !hold
+          ? Math.min(endsAt, startedAt + duration * 1000)
+          : endsAt;
       const seconds = elapsed / 1000;
       action.paused = true;
       action.time = loop
@@ -428,18 +446,57 @@ export class TripoClips {
             overlay?.name === (i === 0 ? 'grasp_L_lie' : 'grasp_R_lie'))),
     );
   }
+  private reactionFade(
+    name: string,
+    fullBody?: boolean,
+    onLieBase?: boolean,
+    loop?: boolean,
+    releasingCry?: boolean,
+  ) {
+    if (fullBody) return clipFades.fullBodyReactionMs;
+    if (onLieBase) return clipFades.bassinetLieMs;
+    if (cryReaction.test(name)) return clipFades.heldCryMs;
+    if (releasingCry && name.startsWith('react_soothe'))
+      return clipFades.fullBodyReactionMs;
+    return loop ? reactionClips.fadeMs : CHARACTER.tripo.crossfadeMs;
+  }
+
+  private prepareLieBase(reference: AnimationClip) {
+    if (this.lieReference !== reference) {
+      const lie = this.clips.get('lie_idle');
+      if (!lie) return;
+      if (this.lieBase) this.mixer.uncacheClip(this.lieBase.getClip());
+      const tracks = lie.tracks
+        .filter(
+          ({ name }) =>
+            (armTrack.test(name) || digitTrack.test(name)) &&
+            reference.tracks.some((track) => track.name === name),
+        )
+        .map((track) => track.clone());
+      const correction = new AnimationClip(
+        'lie_arm_reference',
+        lie.duration,
+        tracks,
+      );
+      AnimationUtils.makeClipAdditive(correction, 0, reference);
+      this.lieBase = this.mixer.clipAction(correction);
+      this.lieReference = reference;
+    }
+    if (this.lieBase && !this.lieBase.isScheduled()) {
+      this.lieBase.reset().setEffectiveWeight(0).play();
+      this.lieBase.paused = true;
+    }
+  }
+
   private updateMixer(delta: number) {
     let bottleWeight = 0;
     let lieRefWeight = 0;
-    const idleName = this.idle?.getClip().name ?? '';
-    const onBassinetBase =
-      idleName.startsWith('bassinet_idle') || idleName.startsWith('sleep_idle');
     const fullBody: AnimationAction[] = [];
     const collect = (action: AnimationAction, spec: Overlay) => {
       if (spec.fullBody) fullBody.push(action);
       else if (spec.name === 'react_bottle')
         bottleWeight += action.getEffectiveWeight();
-      else if (onBassinetBase && spec.name.endsWith('_lie'))
+      else if (lieReaction.test(spec.name))
         lieRefWeight += action.getEffectiveWeight();
     };
     if (this.active) collect(this.active.action, this.active.spec);
@@ -459,19 +516,12 @@ export class TripoClips {
       if (this.bottleBase?.isScheduled()) this.bottleBase.stop();
     }
 
-    // *_lie additive reactions are authored relative to lie_idle (arms out).
-    // Blending bassinet_idle -> lie_idle by reaction weight prevents double-folded
-    // arms from clipping into the chest and mattress.
-    if (lieRefWeight > 0 && !this.lieBase) {
-      const base = this.clips.get('lie_idle');
-      if (base) this.lieBase = this.mixer.clipAction(base.clone());
-    }
-    if (this.lieBase && lieRefWeight > 0) {
-      this.lieBase.paused = true;
-      this.lieBase.setEffectiveWeight(Math.min(1, lieRefWeight)).play();
-      fullBody.push(this.lieBase);
-    } else {
-      if (this.lieBase?.isScheduled()) this.lieBase.stop();
+    // shortcut: the arm correction uses the idle's first frame, remove when
+    // dedicated bassinet reactions are available.
+    if (this.lieBase?.isScheduled()) {
+      this.lieBase.setEffectiveWeight(Math.min(1, lieRefWeight));
+      if (lieRefWeight === 0 && !this.active?.spec.name.match(lieReaction))
+        this.lieBase.stop();
     }
     const weight = fullBody.reduce(
       (total, action) => total + action.getEffectiveWeight(),

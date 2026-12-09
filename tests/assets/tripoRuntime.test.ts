@@ -28,6 +28,7 @@ import { BabyController } from '../../src/game/baby/BabyController';
 import { AssetLoader } from '../../src/game/assets/AssetLoader';
 import { createRoomManager } from '../../src/game/RoomManager';
 import { screenConfig, screens } from '../../src/config/screens';
+import { clipFades } from '../../src/config/clipSets';
 import { Object3D, type WebGLRenderer } from 'three';
 import { createTripoReview } from '../../src/game/baby/TripoReview';
 
@@ -82,14 +83,21 @@ test('uses available all-mode roles and loads the sleep fallback only on demand'
   );
   mixer.setBase(base);
   const overlay = { ...reaction!, startedAt: 0, endsAt: Infinity };
-  mixer.update(0.11, 110, overlay);
-  expect(pelvis.position.y).toBeCloseTo(2.555);
-  mixer.update(0.39, 500, overlay);
+  const halfway = clipFades.fullBodyReactionMs / 2;
+  mixer.update(halfway / 1000, halfway, overlay);
+  expect(pelvis.position.y).toBeCloseTo(2.5 + halfway / 2000);
+  mixer.update((500 - halfway) / 1000, 500, overlay);
   expect(pelvis.position.y).toBeCloseTo(3.5);
-  mixer.update(0.39, 890, overlay);
-  expect(pelvis.position.y).toBeCloseTo(2.945);
-  mixer.update(0.61, 1500, overlay);
+  const release = 1000 - halfway;
+  mixer.update((release - 500) / 1000, release, overlay);
+  expect(pelvis.position.y).toBeCloseTo(2.5 + release / 2000);
+  mixer.update(0.6, 1500, overlay);
   expect(pelvis.position.y).toBeCloseTo(2);
+  const held = { ...overlay, hold: true, startedAt: 1500, endsAt: 5000 };
+  mixer.update(1.5, 3000, held);
+  expect(pelvis.position.y).toBeCloseTo(4);
+  mixer.update((2000 - halfway) / 1000, 5000 - halfway, held);
+  expect(pelvis.position.y).toBeCloseTo(3);
 
   await meshy.prepare(true);
   expect(load.mock.calls).toEqual([[allKey], [sleepKey]]);
@@ -192,19 +200,19 @@ test('reaction overlays keep translations and fade held deltas into and out of t
   const crying = {
     name: cry.name,
     startedAt: 1200,
-    endsAt: 2400,
+    endsAt: 2700,
     loop: true,
   };
   clips.update(0.05, 1200, crying);
   expect(pelvis.position.y).toBeCloseTo(2);
-  clips.update(0.15, 1350, crying);
-  expect(pelvis.position.y).toBeCloseTo(2 + 0.5 * 1.3);
-  clips.update(0.85, 2200, crying);
+  clips.update(0.375, 1575, crying);
+  expect(pelvis.position.y).toBeCloseTo(2 + 0.5 * 1.75);
+  clips.update(0.625, 2200, crying);
   // The clip has looped back to its authored nonzero initial delta (smoothstep(2/3) = 20/27).
   expect(pelvis.position.y).toBeCloseTo(2 + 20 / 27);
-  clips.update(0.2, 2400, crying);
+  clips.update(0.5, 2700, crying);
   expect(pelvis.position.y).toBeCloseTo(2);
-  clips.update(0.016, 2416);
+  clips.update(0.016, 2716);
   expect(pelvis.position.y).toBeCloseTo(2);
 });
 

@@ -6,3 +6,13 @@ plugin/
 worktrees/
 .DS_Store
 *.log
+__pycache__/
+# Bulky review media: full copies live on ~/cloudfly/work/Personal/babylove/assets/qa/
+assets/previews/3d/motion-review-3/art/sheets/
+assets/previews/3d/motion-review-3/art/videos/
+assets/previews/3d/motion-review-3/art/strips/*.jpg
+assets/previews/3d/motion-review-3/art/data/curves.json
+assets/previews/3d/motion-review-3/art/data/inv_*.json
+assets/previews/3d/motion-review-3/art/data/bake_index.json
+assets/previews/3d/motion-review-3/art/data/inventory_summary.json
+assets/previews/3d/motion-review-3/art/data/limbs_swing_twist.json
