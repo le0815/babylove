@@ -20,19 +20,19 @@ Baby Love là game nuôi em bé chạy trên trình duyệt, giao diện tiếng
 
 - **Remote:**
   - `github` là repo GitHub private, là remote chính.
-  - `origin` là thư mục cloudfly cũ, **không dùng**.
-- **Chỉ làm việc trong `~/Documents/babylove`** trên nhánh `main`. Chủ dự án yêu cầu **không tạo worktree, không tạo thư mục `babylove-wt` nữa**. Nếu cần tách việc thì tạo nhánh ngay trong thư mục này rồi merge lại.
+  - Không còn remote `origin` (thư mục cloudfly cũ đã bỏ).
+- **Chỉ làm việc trong `/root/babylove`** trên nhánh `main`. Chủ dự án yêu cầu **không tạo worktree, không tạo thư mục `babylove-wt` nữa**. Nếu cần tách việc thì tạo nhánh ngay trong thư mục này rồi merge lại.
   - `main` đã gồm toàn bộ `feat/four-screens` (merge ngày 2026-12-08).
   - Các nhánh cũ (`feat/four-screens`, `art/*`, `feat/tripo-scene`) chỉ còn để tham khảo lịch sử.
 - **Brief** cho DEV và ART viết vào `docs/team/briefs/`.
 - **Dựng lại ở máy mới:**
   ```sh
-  git clone <github-url> ~/Documents/babylove && cd ~/Documents/babylove
+  git clone <github-url> /root/babylove && cd /root/babylove
   git remote rename origin github        # để tên remote khớp tài liệu
   npm install
   npm run build && npm test && npm run lint && npm run coverage && npm run smoke
   ```
-- **Asset lớn ngoài git** (file Meshy thô, file làm việc, ảnh chụp QA cũ): `/home/max/cloudfly/work/Personal/babylove/assets/` (network drive, xem README.md trong đó).
+- **Asset lớn ngoài git** (file Meshy thô, file làm việc, ảnh chụp QA cũ): `~/cloudfly/work/Personal/babylove/assets/` (network drive, xem README.md trong đó).
 
 ## 3. Cấu trúc team (quy tắc bắt buộc)
 
@@ -46,17 +46,17 @@ Baby Love là game nuôi em bé chạy trên trình duyệt, giao diện tiếng
 **Cách giao việc cho DEV (Codex):**
 ```sh
 node ~/.claude/plugins/cache/openai-codex/codex/<ver>/scripts/codex-companion.mjs task --write --fresh \
-  --model gpt-6.2-sol --effort high --cwd ~/Documents/babylove --prompt-file <brief.md>
+  --model gpt-6.2-sol --effort high --cwd /root/babylove --prompt-file <brief.md>
 ```
 - **Model:** dùng `gpt-6.2-sol`. **Chỉ dùng `gpt-6.2-astra` khi chủ dự án yêu cầu rõ**, thường để review read-only.
-- **Hủy job:** chạy `codex-companion.mjs cancel --cwd ~/Documents/babylove`.
+- **Hủy job:** chạy `codex-companion.mjs cancel --cwd /root/babylove`.
 - **Chạy job:** trong REPL, chạy lệnh trên ở nền với timeout ngắn rồi đợi thông báo hoàn tất.
 - **Plugin openai-codex 1.0.6:** máy cũ đã sửa `codex-companion.mjs` (khoảng dòng 491): job write dùng sandbox `danger-full-access` thay cho `workspace-write`, vì chủ dự án cho Codex toàn quyền. Ở máy mới phải sửa lại, nếu không Codex không chạy được vite, Chrome hay assets.
 - **Brief:** viết vào `docs/team/briefs/` (đã có mọi brief cũ để làm mẫu).
 
 **Cách giao việc cho ART:** gọi `Agent({subagent_type:'general-purpose', model:'opus', prompt:'Read and execute the brief at <path>'})`.
 - Nhiều agent dùng chung Blender thì luôn chạy qua khoá:
-  `flock /tmp/claude-1000/blender.lock flatpak run org.blender.Blender -b --factory-startup -P <script abs> -- ...`
+  `flock /tmp/babylove-blender.lock flatpak run org.blender.Blender -b --factory-startup -P <script abs> -- ...`
 - Mỗi brief ART phải yêu cầu ART tự render sheet review và tự xem.
 
 **Quy tắc khác:**
@@ -68,12 +68,13 @@ node ~/.claude/plugins/cache/openai-codex/codex/<ver>/scripts/codex-companion.mj
 
 ## 4. Công cụ cần cài ở máy mới
 
+> **Máy hiện tại (từ 2026-12-09):** VPS headless, chạy bằng root, repo ở `/root/babylove`, ổ mạng ở `~/cloudfly`. Đã cài Blender 5.3.0 (flatpak), Chrome 159 + Playwright 1.65.2, plugin `openai-codex` 1.0.6 (đã sửa sandbox), MCP `meshy` và `tripo`. Không có GPU: Chrome render bằng SwiftShader trên CPU nên `npm run smoke` hay quá thời gian chờ 25 s và số fps đo ở đây vô nghĩa.
+
 - **Node:** máy cũ dùng v26 qua nvm, tối thiểu Node 20+.
 - **Chrome:** Playwright 1.65.2 với `channel:'chrome'` và SwiftShader (`--use-angle=swiftshader --enable-unsafe-swiftshader`). Không có ffmpeg của Playwright nên **không dùng recordVideo**; quay bằng CDP `Page.startScreencast` (xem `playwright-report/t413/capture.mjs` hoặc `docs/team/tools/`).
 - **Blender 5.3:** cài qua flatpak (`org.blender.Blender`), chạy headless. Script là nguồn gốc của asset: `assets/3d/scripts/`.
 - **Codex CLI và plugin Claude Code `openai-codex`:** cài vào `~/.local/bin/codex`, rồi sửa sandbox như mục 3.
-- **Meshy CLI:** `meshy` (cài bằng npm global) cùng skill `meshy-3d-generation`. Gói trả phí 1100 credit/tháng. Lúc bàn giao **còn khoảng 643 credit**.
-  - Cần API key của chủ dự án; **hỏi chủ dự án**, không tự tìm.
+- **Meshy:** dùng qua MCP `meshy` (tài khoản của chủ dự án), không dùng CLI hay API key. Gói trả phí 1100 credit/tháng. Lúc bàn giao **còn khoảng 643 credit**.
 - **Tripo:** dùng qua MCP `tripo` (tài khoản Studio của chủ dự án). ID và prompt của các model nằm trong `docs/team/tripo/results.json`.
 - **Android:** chủ dự án tự bật adb wireless khi cần. Trên máy có game tham khảo My Talking Tom (`com.outfit7.mytalkingtomfree`).
 
@@ -81,7 +82,7 @@ node ~/.claude/plugins/cache/openai-codex/codex/<ver>/scripts/codex-companion.mj
 
 Máy cũ lưu memory tự động ở `~/.claude/projects/-home-max-Documents-babylove/memory/`. Bản sao nằm trong `docs/team/claude-memory/`.
 
-Ở máy mới, chép các file đó vào thư mục memory của project. Tên thư mục là đường dẫn repo với `/` thay bằng `-`; nếu repo không còn ở `~/Documents/babylove` thì tên thư mục sẽ khác.
+Ở máy mới, chép các file đó vào thư mục memory của project. Tên thư mục là đường dẫn repo với `/` thay bằng `-`; nếu repo không còn ở `/root/babylove` thì tên thư mục sẽ khác.
 
 Các điểm quan trọng nhất trong memory:
 - **Ưu tiên:** boy-v1, gameplay và đồ hoạ trước. Chưa làm các kiểu bé khác.
@@ -150,7 +151,7 @@ Hook dev trong `window.__babylove`: `go(screen)`, `bathMode('tub'|'changing')`, 
 - **Giá:** text-to-motion prime 10 credit, swift 3 credit (cho ra BVH, chất lượng kém hơn), áp chuyển động lên rig (animate) 3 credit.
 - **Retarget:** `assets/3d/scripts/meshy_retarget.py` (CLI `--clips name=raw.glb[:pose[:loop|:start>end]]`, các tùy chọn `trim=`, `neck=`, `blend=`) và `meshy_room_review.py`.
 - **Task ID và prompt:** `docs/team/meshy/*_ids.json`.
-- **File GLB thô của Meshy** (khoảng 400 MB) **không đưa lên git**. Bản sao đầy đủ nằm trên network drive `/home/max/cloudfly/work/Personal/babylove/assets/` (meshy/, tripo/, work/, game/; xem README.md trong đó). Có thể tải lại từ Meshy theo task ID.
+- **File GLB thô của Meshy** (khoảng 400 MB) **không đưa lên git**. Bản sao đầy đủ nằm trên network drive `~/cloudfly/work/Personal/babylove/assets/` (meshy/, tripo/, work/, game/; xem README.md trong đó). Có thể tải lại từ Meshy theo task ID.
 - **Tối ưu file:** pipeline chung là `npm run assets:3d` (meshopt). Khi chỉ cần tối ưu một file thì dùng `optimizeDocument` trong `scripts/assets3d.ts`.
 - **Kiểm tra asset:** `tests/assets` kiểm từng GLB trong manifest theo hợp đồng ở `src/config/assets.ts`. GLB chỉ chứa animation (`*_meshy*`) dùng hợp đồng riêng.
 
