@@ -34,6 +34,7 @@ Run (Blender 5.3 flatpak, absolute paths):
 import json
 import math
 import os
+import re
 import sys
 
 sys.dont_write_bytecode = True
@@ -239,6 +240,211 @@ def room_refs(build_dir):
     return out
 
 
+# ------------------------------------------------------------------ A5.M1: smooth IK and flip repair
+REACH_KNEE, REACH_MAX = 0.93, 0.985
+
+
+def soft_reach(d0, ab):
+    """Shoulder-to-wrist distance the two-bone IK solves for: d0 up to REACH_KNEE of the arm length, then
+    eased (tanh) toward REACH_MAX. The old hard clamp at REACH_MAX made the elbow angle jump when a target
+    went in and out of reach (the baby's arm is 74 mm long: near full extension 1 mm of target moved the
+    elbow ~9 deg, highchair_idle flicked the left forearm 22 deg in one frame, 5 times a loop)."""
+    k, m = ab * REACH_KNEE, ab * REACH_MAX
+    if d0 <= k:
+        return d0
+    return k + (m - k) * math.tanh((d0 - k) / (m - k))
+
+
+def sph_lerp(S, P0, P1, w):
+    """Point between P0 and P1 seen from S: direction slerped, distance lerped (a target moved this way keeps
+    its distance from the shoulder instead of cutting past it)."""
+    v0, v1 = P0 - S, P1 - S
+    l0, l1 = v0.length, v1.length
+    if l0 < 1e-6 or l1 < 1e-6:
+        return P0.lerp(P1, w)
+    d = v0.normalized().slerp(v1.normalized(), w, v0.normalized().lerp(v1.normalized(), w))
+    if d.length < 1e-6:
+        return P0.lerp(P1, w)
+    return S + d.normalized() * (l0 + (l1 - l0) * w)
+
+
+def hinge_pole(S, E, W, dn):
+    """A5.M1 fixed pole of the two-bone arm IK: the side the elbow goes to (unit, normal to the shoulder ->
+    target line dn). The pole is the elbow side of the pose being solved, P = (wrist - shoulder) x h with
+    h = upper arm x forearm (its hinge axis), held fixed while the target moves and only projected normal
+    to dn. The old rule (the current elbow's offset from the target line) is near zero for the nearly straight
+    lying arms (20 deg bend): when the target crossed that line the elbow went to the other side and the upper
+    arm turned 165 deg in one frame (react_yawn_lie, react_refuse_lie, wake_up ...). A pole from the hinge alone
+    (dn x h) fails the other way, when the target lies along h (lying palms to the chest). Where the target
+    lies along P the hinge rule takes over. For a target on the wrist all rules give the same pole."""
+    h = (E - S).cross(W - E)
+    d0 = W - S
+    if h.length > 1e-9 and d0.length > 1e-6:
+        h = h.normalized()
+        P = d0.normalized().cross(h)
+        pf = P - dn * P.dot(dn)
+        ph = dn.cross(h)
+        ph = ph - dn * ph.dot(dn)
+        if ph.dot(P) < 0:
+            ph = -ph
+        k = max(0.0, 0.35 - pf.length) / 0.35
+        v = pf + ph * k
+        if v.length > 1e-6:
+            return v.normalized()
+    perp = (E - S) - dn * (E - S).dot(dn)
+    return perp.normalized() if perp.length > 1e-6 else V(0, 0, -1)
+
+
+FLIP_DEG = 25.0  # a bone turning more than this in one 1/30 s frame is a solver flip, not motion
+FLIP_GROUPS = {
+    "L_arm": ("L_Clavicle", "L_Upperarm", "L_Forearm", "L_Hand"),
+    "R_arm": ("R_Clavicle", "R_Upperarm", "R_Forearm", "R_Hand"),
+    "L_leg": ("L_Thigh", "L_Calf", "L_Foot", "L_ToeBase"),
+    "R_leg": ("R_Thigh", "R_Calf", "R_Foot", "R_ToeBase"),
+    "head": ("Head",),
+    "torso": ("Waist", "Spine01", "Spine02"),
+}
+
+
+def flip_repair(poses, thr=FLIP_DEG, span_max=15):
+    """Safety net run on every baked take (list of {bone: (q, loc)} per 30 fps frame) before export:
+    quaternions are kept in one hemisphere frame to frame, then any bone of a chain (FLIP_GROUPS) that turns
+    more than thr deg in one frame is re-solved from the adjacent good poses: a jump that comes back within
+    span_max frames (a flip and its return) has the frames between replaced by the slerp of the two good
+    poses around it; a lone jump is spread over the frames around it (smootherstep). The whole chain is
+    re-solved together so the hand path stays one motion. Returns the list of repairs (empty when the take
+    was clean; the IK fixes of A5.M1 aim at that)."""
+    n = len(poses)
+    if n < 3:
+        return []
+    bones = list(poses[0])
+    for b in bones:
+        for i in range(1, n):
+            q, loc = poses[i][b]
+            if q.dot(poses[i - 1][b][0]) < 0:
+                q = q.copy()
+                q.negate()
+                poses[i][b] = (q, loc)
+    ang = lambda b, i, j: math.degrees(poses[i][b][0].rotation_difference(poses[j][b][0]).angle)
+    fixes = []
+
+    def blend(chain, i0, i1, ease=False):
+        for i in range(i0 + 1, i1):
+            u = (i - i0) / (i1 - i0)
+            if ease:
+                u = u * u * u * (u * (6 * u - 15) + 10)
+            for b in chain:
+                qa, qb = poses[i0][b][0], poses[i1][b][0]
+                poses[i][b] = (qa.slerp(qb, u), poses[i][b][1])
+
+    for _ in range(4):
+        found = False
+        for g, chain in FLIP_GROUPS.items():
+            chain = [b for b in chain if b in poses[0]]
+            stp = [0.0] + [max(ang(b, i - 1, i) for b in chain) for i in range(1, n)]
+            # a flip is a step far larger than the motion next to it; fast but steady motion (a kick) is not one
+            jumps = [i for i in range(1, n) if stp[i] > thr and
+                     stp[i] > 2.5 * max(stp[i - 1] if i > 1 else 0.0, stp[i + 1] if i + 1 < n else 0.0)]
+            if not jumps:
+                continue
+            found = True
+            used = set()
+            for j in jumps:
+                if j in used:
+                    continue
+                pair = None
+                for j2 in jumps:
+                    if j < j2 <= j + span_max and j2 not in used and \
+                            max(ang(b, j - 1, j2) for b in chain) <= thr * (j2 - j + 1) * 0.5:
+                        pair = j2
+                        break
+                if pair is not None:
+                    blend(chain, j - 1, pair)
+                    used.update((j, pair))
+                    fixes.append((g, j - 1, pair, "pair"))
+                else:
+                    step = max(ang(b, j - 1, j) for b in chain)
+                    k = int(math.ceil(step / (thr * 0.5)))
+                    i0, i1 = max(0, j - 1 - k), min(n - 1, j + k)
+                    blend(chain, i0, i1, ease=True)
+                    used.add(j)
+                    fixes.append((g, i0, i1, "spread"))
+        if not found:
+            break
+    return fixes
+
+
+SPEED_CAPS = {"L_arm": 12.0, "R_arm": 12.0, "head": 7.0}  # deg per 1/30 s frame: 360 deg/s arms, 210 deg/s head
+CALM_CAP = 3.6  # deg per frame (108 deg/s), every chain: base idles and all their _b/_c/_d variants
+
+
+def speed_caps(name):
+    # A5.M1 acceptance: every idle loop (base and variants, the gestures in them included) under 120 deg/s
+    if name in CLIPS or re.search(r"_idle(_[a-z])?$", name):
+        return {g: CALM_CAP for g in FLIP_GROUPS}
+    return dict(SPEED_CAPS)
+
+
+def speed_limit(poses, caps, iters=None):
+    """A5.M1: after flip_repair, a chain still turning faster than its cap (deg per frame; SPEED_CAPS) is eased
+    where it does: the frames on both sides of a too-fast step are pulled half way toward the slerp of their
+    neighbours (local Laplacian smoothing of the whole chain), repeated until every step is under the cap.
+    Only the over-fast stretches move (the first / last frame never: they meet the base clip); returns per
+    chain the passes used and the largest pose change (deg) it made."""
+    n = len(poses)
+    rep = {}
+    if n < 3:
+        return rep
+    if iters is None:
+        # a calm cap spreads a whole gesture (a slap, a splash) over more frames: diffusion needs more passes
+        iters = 400 if caps and max(caps.values()) <= CALM_CAP else 80
+    orig = [{b: st[b][0].copy() for b in st} for st in poses]
+    ang = lambda b, i, j: math.degrees(poses[i][b][0].rotation_difference(poses[j][b][0]).angle)
+    for g, cap in caps.items():
+        chain = [b for b in FLIP_GROUPS[g] if b in poses[0]]
+        it = 0
+        for it in range(iters):
+            over = [i for i in range(1, n) if max(ang(b, i - 1, i) for b in chain) > cap]
+            if not over:
+                break
+            idx = sorted({k for i in over for k in (i - 1, i) if 0 < k < n - 1})
+            new = {}
+            for i in idx:
+                for b in chain:
+                    a_, c_ = poses[i - 1][b][0], poses[i + 1][b][0]
+                    mid = a_.slerp(c_, 0.5)
+                    q = poses[i][b][0]
+                    if q.dot(mid) < 0:
+                        mid = -mid
+                    new[(i, b)] = q.slerp(mid, 0.5)
+            for (i, b), q in new.items():
+                poses[i][b] = (q, poses[i][b][1])
+        dev = max((math.degrees(orig[i][b].rotation_difference(poses[i][b][0]).angle) for i in range(n) for b in chain), default=0.0)
+        if it or dev > 0.01:
+            rep[g] = {"passes": it + 1, "max_change_deg": round(dev, 1)}
+    return rep
+
+
+def smooth_track(rec, N, sigma=2.0):
+    """rec {frame: wrist target (Vector)} of one loop (frames 0..N-1) -> function f -> target: circular
+    Gaussian smoothing (sigma frames), evaluated with a periodic Catmull-Rom spline at fractional frames."""
+    fr = sorted(rec)
+    pts = [rec[f] for f in fr]
+    M = len(pts)
+    r = int(math.ceil(3 * sigma))
+    w = [math.exp(-0.5 * (k / sigma) ** 2) for k in range(-r, r + 1)]
+    sw = sum(w)
+    sm = [sum((pts[(i + k) % M] * w[k + r] for k in range(-r, r + 1)), Vector()) / sw for i in range(M)]
+
+    def at(f):
+        x = (f % N) * M / N
+        i = int(math.floor(x))
+        u = x - i
+        p0, p1, p2, p3 = sm[(i - 1) % M], sm[i % M], sm[(i + 1) % M], sm[(i + 2) % M]
+        return 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u)
+    return at
+
+
 # ------------------------------------------------------------------ arm contact solver (A5.PF)
 ARM = ("Upperarm", "Forearm", "Hand")
 
@@ -271,10 +477,9 @@ def ik_arm(arm, s, T, pole_add=None):
     a, b = (E - S).length, (W - E).length
     D = T - S
     d0 = D.length
-    d = min(max(d0, abs(a - b) + 0.002), (a + b) * 0.985)
+    d = soft_reach(max(d0, abs(a - b) + 0.002), a + b)
     dn = D.normalized()
-    perp = (E - S) - dn * (E - S).dot(dn)
-    pn = perp.normalized() if perp.length > 1e-6 else V(0, 0, -1)
+    pn = hinge_pole(S, E, W, dn)
     if pole_add is not None and pole_add.length > 1e-6:
         pn = pn + pole_add
         pn = (pn - dn * pn.dot(dn)).normalized()
@@ -467,6 +672,7 @@ def solve_arm(arm, s, A, cache, stamp=None, T_off=None):
             continue
         break
     cache.setdefault("solve", {})[s] = info
+    cache.setdefault("T_last", {})[s] = T.copy()
     return info
 
 
@@ -601,7 +807,40 @@ def stamp_of(cache, f, tag):
 def ride(arm, s, A, cache, f, tag, off=(0.0, 0.0, 0.0)):
     if A.get("stick") and s in cache.get("stick", {}):
         return ride_stick(arm, s, A, cache, f, off)
-    return solve_arm(arm, s, A, cache, stamp=stamp_of(cache, f, tag), T_off=off)
+    track = cache.get("T_track", {}).get((tag, s))
+    if track is not None:
+        return ride_track(arm, s, A, cache, track(f))
+    info = solve_arm(arm, s, A, cache, stamp=stamp_of(cache, f, tag), T_off=off)
+    if cache.get("T_rec") is not None:
+        cache["T_rec"].setdefault((tag, s), {})[float(f)] = cache["T_last"][s].copy()
+    return info
+
+
+# A5.M1: the surface solve of solve_arm (nudge loop, out-of-reach break) lands on a slightly different wrist
+# target from one frame to the next; near full reach that was a 22 deg forearm flick (highchair_idle, 5 per
+# loop). Seated clips (TRACK_CLIPS) now solve every frame once in setup_clip (T_rec), smooth the wrist
+# targets over the loop (smooth_track) and each frame only runs the IK + hand orientation to that target.
+TRACK_CLIPS = ("highchair_idle", "tub_idle")
+
+
+def ride_track(arm, s, A, cache, T):
+    G = cache.get("G") or Matrix.Identity(4)
+    Ri = G.to_3x3().inverted()
+    d = Ri @ mirror(A["d"], s) if A.get("d") else None
+    n = A.get("n")
+    if n is not None and n != "surf":
+        n = Ri @ mirror(n, s)
+    elif n == "surf":
+        n = None
+    pole = Ri @ mirror(A["pole"], s) if A.get("pole") else None
+    if A.get("pre"):
+        pre = A["pre"]
+        arm_chain(arm, s, None, pre.get("upper"), pre.get("fore"), pre.get("hand"))
+    short = ik_arm(arm, s, T, pole)
+    orient_hand(arm, s, d, n, A.get("split", 0.5), A.get("wmax", 45.0), A.get("roll", 1.0))
+    info = {"short_mm": round(short, 1), "track": True}
+    cache.setdefault("solve", {})[s] = info
+    return info
 
 
 # A4.G3: hands resting on the body ("stick" arms). The surface solve of solve_arm, run on every frame, lands
@@ -965,7 +1204,13 @@ def setup_clip(ctx, name, cache):
             cache["G"], cache["tilt"] = lie_G(ctx, X)
             if LIE_CFG.get(name, {}).get("arm", {}).get("stick"):
                 stick_setup(ctx, name, cache)
-
+    if name in TRACK_CLIPS:  # A5.M1: per-frame surface solve once, smoothed wrist targets (ride_track)
+        cache["T_rec"] = {}
+        for f in range(N):
+            fn(arm, f, cache)
+        rec = cache.pop("T_rec")
+        cache["T_track"] = {k: smooth_track(v, N) for k, v in rec.items()}
+        PT.clear(arm)
     return N, fn
 
 
@@ -986,6 +1231,8 @@ def measure_clip(ctx, name, frames_every=1):
         row.update(contact(ctx, name, X))
         rows.append(row)
         poses.append(capture(arm))
+    fixes = flip_repair(poses)
+    eased = speed_limit(poses, speed_caps(name))
     # loop check: last pose == first pose
     q0, qn = poses[0], poses[-1]
     loop_err = max(min(q0[b][0].rotation_difference(qn[b][0]).angle, 7) for b in q0)
@@ -997,7 +1244,8 @@ def measure_clip(ctx, name, frames_every=1):
     rep = {"frames": N + 1, "seconds": N / FPS, "worst_stretch_frame": worst["f"],
            "over_1_5x_worst": worst["over_1_5x"], "pct_over_1_5x_worst": round(100.0 * worst["over_1_5x"] / len(ctx.e), 3),
            "over_2x_worst": max(r["over_2x"] for r in rows), "max_ratio": max(r["max"] for r in rows),
-           "overlap_max_tris": ovsum, "loop_err_deg": round(math.degrees(loop_err), 4)}
+           "overlap_max_tris": ovsum, "loop_err_deg": round(math.degrees(loop_err), 4), "flip_repairs": fixes,
+           "speed_limit": eased}
     for k in rows[0]:
         if (k.endswith("_mm") or k.endswith("_deg")) and k != "zmin_mm":
             vals = [r[k] for r in rows if r.get(k) is not None]

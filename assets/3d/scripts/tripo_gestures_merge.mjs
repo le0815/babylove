@@ -22,6 +22,17 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 const TOL_DEG = Number(process.env.TOL_DEG ?? 0.3);
 const TOL_FINGER_DEG = Number(process.env.TOL_FINGER_DEG ?? 0.8);
 const TOL_M = 0.00005;
+// A5.M1: idle loops (name ending in _idle or _idle_<letter>) keep their body channels within TOL_IDLE_DEG of
+// the 30 fps bake (0.3 deg thinned a 2 deg breath into 3-4 straight segments: stepped velocity that read
+// as mechanical; 0.08 deg keeps ~8 keys per breath and is what fits the 1.7 MB budget with all A5.M1 clips:
+// 1.685 MB, 0.05 gave 1.715 MB); fingers keep TOL_FINGER_DEG.
+const TOL_IDLE_DEG = Number(process.env.TOL_IDLE_DEG ?? 0.08);
+const isIdle = (n) => /_idle(_[a-z])?$/.test(n);
+// A5.M1: FINGERS_FROM=<glb>:<clip> replaces the finger rotation channels of the merged clip(s) by those of
+// <clip> in <glb>, time-scaled to the merged clip's length (the Meshy rig has no fingers: highchair_idle
+// retargeted from Meshy keeps the finger fidget of the Blender highchair_idle).
+const FINGERS_FROM = process.env.FINGERS_FROM ?? '';
+const FINGER_RX = /_(Thumb|Index|Mid|Ring|Pinky)\d$/;
 // A4.G2: DELTA=1 stores the named clips as additive deltas (react_* overlays): per channel,
 // rotation q(0)^-1 * q(t) and translation t(t) - t(0) (glTF local; frame 0 is identity / zero), taken
 // from a take baked on a frozen base pose, so three.js gives base * delta once the clip is additive
@@ -46,6 +57,13 @@ const names = list.split(',');
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.read(targetPath);
 const baked = await io.read(bakedPath);
+let fingerSrc = null;
+if (FINGERS_FROM) {
+  const i = FINGERS_FROM.lastIndexOf(':');
+  const fdoc = await io.read(FINGERS_FROM.slice(0, i));
+  fingerSrc = fdoc.getRoot().listAnimations().find((a) => a.getName() === FINGERS_FROM.slice(i + 1));
+  if (!fingerSrc) throw new Error('FINGERS_FROM clip missing: ' + FINGERS_FROM);
+}
 const root = doc.getRoot();
 const buffer = root.listBuffers()[0];
 const nodes = new Map(root.listNodes().map((n) => [n.getName(), n]));
@@ -104,6 +122,21 @@ for (const name of names) {
     if (t.length > grid.length) grid = t;
     chans.push({ bone, path, k, t, v });
   }
+  if (fingerSrc) {
+    for (let i = chans.length - 1; i >= 0; i--) if (FINGER_RX.test(chans[i].bone)) chans.splice(i, 1);
+    let fdur = 0;
+    for (const ch of fingerSrc.listChannels()) fdur = Math.max(fdur, ch.getSampler().getInput().getMax([0])[0]);
+    const dur = grid[grid.length - 1];
+    for (const ch of fingerSrc.listChannels()) {
+      const bone = ch.getTargetNode().getName();
+      if (ch.getTargetPath() !== 'rotation' || !FINGER_RX.test(bone)) continue;
+      const smp = ch.getSampler(), acc = smp.getOutput(), arr = acc.getArray(), nrm = acc.getNormalized();
+      const ft = Array.from(smp.getInput().getArray());
+      const fv = ft.map((_, k) => Array.from(arr.slice(k * 4, k * 4 + 4)).map((x) => (nrm ? Math.max(-1, x / 32767) : x)));
+      const t = grid.slice(), v = grid.map((g) => sampleAt(ft, fv, (g * fdur) / dur, true));
+      chans.push({ bone, path: 'rotation', k: 4, t, v });
+    }
+  }
   for (const c of chans) {
     const rot = c.path === 'rotation';
     let prev = null;
@@ -144,7 +177,7 @@ for (const name of names) {
     const fits = (i0, j) =>
       cs.every(({ path, d }) => {
         const rot = path === 'rotation';
-        const tol = rot ? ((g.endsWith('fingers') ? TOL_FINGER_DEG : TOL_DEG) * Math.PI) / 180 : TOL_M;
+        const tol = rot ? ((g.endsWith('fingers') ? TOL_FINGER_DEG : isIdle(name) ? TOL_IDLE_DEG : TOL_DEG) * Math.PI) / 180 : TOL_M;
         for (let m = i0 + 1; m < j; m++) {
           const u = (grid[m] - grid[i0]) / (grid[j] - grid[i0]);
           const P = rot ? slerp(d[i0], d[j], u) : lerp(d[i0], d[j], u);

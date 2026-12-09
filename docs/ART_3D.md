@@ -117,6 +117,26 @@ Tên clip = key hoạt ảnh trong GDD §9 (`snake_case`), mỗi clip một NLA 
 - Hoạt ảnh nhấn mạnh **squash & stretch** và đường cong mềm (ease in/out); tránh chuyển động cứng tuyến tính.
 - Clip chỉ chứa track xương; nếu một clip cần morph (vd `cry`), ghi trong cột ghi chú và báo DEV.
 
+### 6.1 Clip của bé Tripo boy-v1 (`char_baby_boy_newborn_tripo_v1.glb`)
+
+Phản ứng chạm là clip **additive** `react_<key><hậu tố tư thế>`, khung 0 là identity (trừ vòng giữ `pet`/`cry`/`bottle`). Hậu tố: đứng không có, `_seat` (ghế ăn, chậu), `_tub`, `_lie` (bàn thay tã), `_sleep` (nôi).
+
+**Thêm ở A5.M1 (2026-12-09), DEV nối vào code ở T5.M2:**
+
+| Clip | Nền tham chiếu | Ghi chú |
+|---|---|---|
+| `react_laugh_sleep`, `react_giggle_sleep`, `react_pet_sleep`, `react_soothe_sleep`, `react_refuse_sleep`, `react_cry_sleep`, `react_kick_sleep` | `bassinet_idle` | Phản ứng trong nôi, cộng thẳng lên `bassinet_idle`. Không cần blend về khung 0 của `lie_idle` nữa. `pet`/`cry` là vòng giữ như bản `_lie`. |
+| `react_yawn_sleep` (giữ tên) | `bassinet_idle` | Trước đây làm trên `sleep_idle`, nay làm lại trên `bassinet_idle`. |
+| `react_kick_L`, `react_kick_R` | `lie_idle` | Đá một chân: chân được chạm đá 3 lần, chân kia chỉ cựa (20 %). |
+| `react_kick_L_seat`, `react_kick_R_seat` | `highchair_idle` | Ghế ăn và chậu (như `react_kick_seat`). |
+| `react_kick_L_sleep`, `react_kick_R_sleep` | `bassinet_idle` | Trong nôi. |
+
+Tên chân đá theo mẫu `react_kick_<L\|R><hậu tố kick>`, với hậu tố như `kickSuffixes` (nằm: không có, ghế/chậu: `_seat`, nôi: `_sleep`). Khi đứng chưa có bản một chân, dùng `react_kick_stand`.
+
+`highchair_idle` (cùng tên) nay là bản retarget từ Meshy `anim_highchair_idle` (lọc thông thấp 6 Hz, khoá hông ±10°, ngón tay lấy từ bản Blender). `highchair_idle_b/_c/_d` vẫn là bản Blender.
+
+Toàn bộ clip Blender dựng lại bằng `assets/3d/scripts/a5m1_rebuild.sh` (xem `assets/previews/3d/motion-fix-A5M1/REPORT.md`). Từ A5.M1: idle (cả `_b/_c/_d`) giới hạn 108 °/s mỗi chuỗi xương và lưu dày (sai số tỉa 0,08°); trọng số skin của bé lưu dạng byte chuẩn hoá, UV dạng short chuẩn hoá (`quantize_skin.mjs`) để vừa 1,7 MB.
+
 ## 7. Texture và hiệu ứng bề mặt
 - **Base color atlas** 1024² cho bé (mặt, thân, tóc, trang phục); vùng mặt chiếm ≥ 25% atlas.
 - **Lớp bẩn:** texture xám 512² (mask) cho 3 mức bẩn, shader trộn theo Vệ sinh (GDD §8.3.4).

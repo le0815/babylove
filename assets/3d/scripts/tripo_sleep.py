@@ -193,14 +193,14 @@ def measure(ctx, name):
     if name in TP.CLIPS and name not in TG.GEST and name not in TAKES:
         rep, poses = TP.measure_clip(ctx, name)
         return {k: rep[k] for k in ("frames", "seconds", "over_1_5x_worst", "max_ratio", "overlap_max_tris", "loop_err_deg",
-                                    "zmin_mm", "arms_zmin_mm", "legs_zmin_mm", "handL_body_mm", "handR_body_mm") if k in rep}, poses
+                                    "zmin_mm", "arms_zmin_mm", "legs_zmin_mm", "handL_body_mm", "handR_body_mm", "flip_repairs", "speed_limit") if k in rep}, poses
     if name in TAKES:
         TG.GEST[name] = TAKES[name]()
     rep, poses = TG.measure(ctx, name, 2)
     keep = ("frames", "seconds", "base", "over_1_5x_worst", "worst_frame", "stretch_where", "overlap_max_tris", "overlap_frames",
             "seam_start_vs_base_f0_deg", "seam_end_vs_base_f0_deg", "seam_bones", "reach_short_mm", "anchor_clearance_min_mm",
             "guard_moves_mm", "arms_zmin_mm", "legs_zmin_mm", "head_zmin_mm", "back_zmin_mm", "handL_torso_mm", "handR_torso_mm",
-            "handL_head_mm", "handR_head_mm")
+            "handL_head_mm", "handR_head_mm", "flip_repairs", "speed_limit")
     return {k: rep[k] for k in keep if k in rep}, poses
 
 

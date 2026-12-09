@@ -178,7 +178,7 @@ def surface_check(ctx, base, X):
     """mm below the support (negative = through it): mattress z=0 for lie / sleep (whole body),
     floor z=0 for stand (feet), tray top for the high chair (hands / forearms in front of the
     belly cut-out), water is not a collider."""
-    if base in ("lie_idle", "sleep_idle"):
+    if base in LIE:
         i = int(X[:, 2].argmin())
         SUPPORT_WHERE[base] = str(ctx.dom[i])
         return round(float(X[i, 2]) * 1000, 1)
@@ -231,9 +231,9 @@ def preview(ctx, name, base, D, every=3):
 
 
 GAME_VIEW = {"stand_idle": (0, -1, 0.3), "highchair_idle": (0, -1, 0.35), "tub_idle": (0, -1, 0.5),
-             "lie_idle": (0.0, -0.35, 1.0), "sleep_idle": (0.0, -0.35, 1.0)}
+             "lie_idle": (0.0, -0.35, 1.0), "sleep_idle": (0.0, -0.35, 1.0), "bassinet_idle": (0.0, -0.35, 1.0)}
 SIDE_VIEW = {"stand_idle": (1, -0.25, 0.08), "highchair_idle": (1, -0.25, 0.08), "tub_idle": (1, -0.25, 0.08),
-             "lie_idle": (1, -0.15, 0.08), "sleep_idle": (1, -0.15, 0.08)}
+             "lie_idle": (1, -0.15, 0.08), "sleep_idle": (1, -0.15, 0.08), "bassinet_idle": (1, -0.15, 0.08)}
 
 
 def render(ctx, name, base, poses, frames, out, cam, ground, tag):
@@ -332,7 +332,7 @@ MOUTH = (110, 0, 5)       # mouth centre, mm (f, l, u) from the Head bone's rest
 EYE = (96, 44, 62)        # left eye (lower lid), same frame (out of the 74 mm arm's reach)
 CHEEK = (72, 84, -6)      # left cheek below / outside the eye: the closest a knuckle gets
 SEAT = ("highchair_idle", "tub_idle")
-LIE = ("lie_idle", "sleep_idle")
+LIE = ("lie_idle", "sleep_idle", "bassinet_idle")
 
 
 def sym(bone, off, kind):
@@ -453,6 +453,21 @@ def spec_kick(base):
     else:  # seated: the thighs rest on the seat, the calves swing out
         s.update(Lhip=lambda t: 8 * kL(t), Rhip=lambda t: 8 * kR(t), Lknee=lambda t: -55 * kL(t), Rknee=lambda t: -55 * kR(t),
                  Lfoot=lambda t: 15 * kL(t), Rfoot=lambda t: 15 * kR(t))
+    return lie_safe(s)
+
+
+def spec_kick_side(base, side):
+    """A5.M1: react_kick_L / react_kick_R: the touched leg kicks (3 kicks), the other one only stirs (a fifth of
+    it, half a beat later), so a tap on one foot answers with that foot."""
+    s = spec_kick(base)
+    k1, k2 = _kick(3, 0.0), _kick(3, 0.5)
+    o = "R" if side == "L" else "L"
+    lie = base in LIE
+    hip, knee, foot = (34, -62, 22) if lie else (8, -55, 15)
+    s.update({side + "hip": lambda t: hip * k1(t), side + "knee": lambda t: knee * k1(t), side + "foot": lambda t: foot * k1(t),
+              o + "hip": lambda t: 0.2 * hip * k2(t), o + "knee": lambda t: 0.2 * knee * k2(t), o + "foot": lambda t: 0.2 * foot * k2(t)})
+    s["Lclav" if side == "L" else "Rclav"] = pulses(5, 3)
+    s["Rclav" if side == "L" else "Lclav"] = lambda t: 0.0
     return lie_safe(s)
 
 
@@ -604,6 +619,26 @@ REACT = {
     "react_wake": (spec_wake, "sleep_idle", ("sleep_idle",) + ALL_B),
     "react_bottle": (spec_bottle, "highchair_idle", ALL_B),
 }
+# A5.M1: reactions in the bassinet, additive on bassinet_idle (the game played the *_lie deltas there, blended
+# toward lie_idle frame 0). react_yawn_sleep keeps its name and is now authored on bassinet_idle too.
+SLEEP_B = ("bassinet_idle",)
+REACT.update({
+    "react_laugh_sleep": (spec_laugh, "bassinet_idle", SLEEP_B),
+    "react_giggle_sleep": (spec_giggle, "bassinet_idle", SLEEP_B),
+    "react_kick_sleep": (spec_kick, "bassinet_idle", SLEEP_B),
+    "react_pet_sleep": (lambda b: lie_safe(spec_pet(b)), "bassinet_idle", SLEEP_B),
+    "react_soothe_sleep": (lambda b: lie_safe(spec_soothe(b)), "bassinet_idle", SLEEP_B),
+    "react_refuse_sleep": (spec_refuse, "bassinet_idle", SLEEP_B),
+    "react_cry_sleep": (spec_cry, "bassinet_idle", SLEEP_B),
+    "react_yawn_sleep": (spec_yawn, "bassinet_idle", SLEEP_B),
+})
+# A5.M1: one-leg kicks, react_kick_<L|R><kick suffix> (lie: none, seat / tub: _seat, bassinet: _sleep)
+for _sd in "LR":
+    REACT.update({
+        "react_kick_" + _sd: ((lambda s_: lambda b: spec_kick_side(b, s_))(_sd), "lie_idle", ("lie_idle",)),
+        "react_kick_%s_seat" % _sd: ((lambda s_: lambda b: spec_kick_side(b, s_))(_sd), "highchair_idle", SEAT),
+        "react_kick_%s_sleep" % _sd: ((lambda s_: lambda b: spec_kick_side(b, s_))(_sd), "bassinet_idle", SLEEP_B),
+    })
 
 # ------------------------------------------------------------------ main
 _mf = make_frame
@@ -643,7 +678,7 @@ def main():
         TG.GEST[n] = mk(base)
         r, poses = TG.measure(ctx, n, 3)
         r = {k: v for k, v in r.items() if k in ("seconds", "base", "over_1_5x_worst", "worst_frame", "stretch_where", "overlap_max_tris",
-                                                 "overlap_frames", "seam_end_vs_base_f0_deg", "reach_short_mm", "anchor_clearance_min_mm",
+                                                 "overlap_frames", "seam_end_vs_base_f0_deg", "reach_short_mm", "anchor_clearance_min_mm", "flip_repairs", "speed_limit",
                                                  "guard_moves_mm")}
         ref = ref_pose(ctx, TG.GEST[n])
         refs[n] = ref

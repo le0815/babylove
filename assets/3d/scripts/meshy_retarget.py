@@ -103,10 +103,14 @@ def parse_clips(spec, mdir):
                  pose=parts[1] if len(parts) > 1 and parts[1] else "lie", loop=False, start=None, end=None)
         if c["pose"] not in POSES:
             raise SystemExit("pose of %s must be one of %s" % (name, POSES))
-        c.update(trim=0, neck=None, blend=None)
+        c.update(trim=0, neck=None, blend=None, lp=None, hiplock=None)
         for tok in parts[2:]:
             if tok == "loop":
                 c["loop"] = True
+            elif tok.startswith("lp="):
+                c["lp"] = float(tok[3:])
+            elif tok.startswith("hiplock="):
+                c["hiplock"] = float(tok[8:])
             elif tok.startswith("trim="):
                 c["trim"] = int(tok[5:])
             elif tok.startswith("neck="):
@@ -161,6 +165,45 @@ def gauss(a, sigma, wrap=False):
     if a.ndim == 1:
         return np.convolve(pad, k, mode="valid")
     return np.stack([np.convolve(pad[:, i], k, mode="valid") for i in range(a.shape[1])], 1)
+
+
+def lowpass_hiplock(poses, lp=None, hiplock=None, wrap=True):
+    """A5.M1 options of a clip (lp=Hz, hiplock=deg):
+    lp: zero-phase Gaussian low-pass of every bone rotation and the Pelvis location at lp Hz (-3 dB; sigma =
+        0.1325 / lp s), wrapped for loops: Meshy text-to-motion carries 8-15 Hz jitter (100-340 deg/s on the
+        hands even in idles) that reads as trembling;
+    hiplock: the Pelvis keeps only its slow motion (location smoothed over 0.5 s) and its rotation stays within
+        hiplock deg of the clip's mean Pelvis rotation (Meshy drifts and rolls the hips 4-35 mm / up to 20 deg)."""
+    bones = list(poses[0])
+    out = [dict(st) for st in poses]
+    if lp:
+        sig = 0.1325 / lp * FPS
+        for b in bones:
+            qs = smooth_quats([st[b][0] for st in poses], sig, wrap)
+            for i, q in enumerate(qs):
+                out[i][b] = (q, out[i][b][1])
+        locs = gauss([list(st["Pelvis"][1]) for st in out], sig, wrap)
+        for i, l in enumerate(locs):
+            out[i]["Pelvis"] = (out[i]["Pelvis"][0], Vector(l))
+    if hiplock:
+        locs = gauss([list(st["Pelvis"][1]) for st in out], 0.5 * FPS / 3, wrap)
+        arr = np.array([[st["Pelvis"][0].w, st["Pelvis"][0].x, st["Pelvis"][0].y, st["Pelvis"][0].z] for st in out])
+        for i in range(1, len(arr)):
+            if (arr[i] * arr[i - 1]).sum() < 0:
+                arr[i] = -arr[i]
+        mean = Quaternion(arr.mean(0)).normalized()
+        lim = math.radians(hiplock)
+        for i, st in enumerate(out):
+            q = st["Pelvis"][0]
+            d = mean.rotation_difference(q)
+            ang = d.angle
+            if ang > lim:
+                d = Quaternion(d.axis, lim * math.tanh(ang / lim))
+                q = mean @ d
+            out[i]["Pelvis"] = (q, Vector(locs[i]))
+    if wrap and len(out) > 1:
+        out[-1] = dict(out[0])
+    return out
 
 
 def smooth_quats(qs, sigma, wrap=False):
@@ -774,6 +817,10 @@ def main():
         check("contact", guarded)
         if c["loop"]:
             poses = make_loop(guarded, LOOP_XFADE)
+            if c["lp"] or c["hiplock"]:
+                # the loop's last frame repeats its first: filter the N distinct frames wrapped, then close it
+                body_ = lowpass_hiplock(poses[:-1], c["lp"], c["hiplock"], wrap=True)
+                poses = body_ + [dict(body_[0])]
         else:
             st = final[c["start"]][0] if c["start"] else None
             en = final[c["end"]][0] if c["end"] else None

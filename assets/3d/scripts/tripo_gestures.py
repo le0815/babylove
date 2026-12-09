@@ -164,10 +164,9 @@ def ik_arm(arm, s, T, pole_add=None):
     a, b = (E - S).length, (W - E).length
     D = T - S
     d0 = D.length
-    d = min(max(d0, abs(a - b) + 0.002), (a + b) * 0.985)
+    d = TP.soft_reach(max(d0, abs(a - b) + 0.002), a + b)
     dn = D.normalized()
-    perp = (E - S) - dn * (E - S).dot(dn)
-    pn = perp.normalized() if perp.length > 1e-6 else V(0, 0, -1)
+    pn = TP.hinge_pole(S, E, W, dn)
     if pole_add is not None and pole_add.length > 1e-6:
         pn = pn + pole_add
         pn = (pn - dn * pn.dot(dn)).normalized()
@@ -401,7 +400,12 @@ def make_frame(spec):
                 wrist_extras(arm, s, roll, flex, dev)
                 if tw > 1e-6:
                     C = contact_pt(arm, s, kind)
-                    goal = T.lerp(A + (pb[s + "_Hand"].head - C), tw) if kind != "wrist" else T.lerp(A, tw)
+                    full = A + (pb[s + "_Hand"].head - C) if kind != "wrist" else A
+                    # A5.M1: blended about the shoulder (direction slerp + distance lerp), not on the straight line:
+                    # the line from a lying hand beside the hip to the chest anchor passes next to the shoulder,
+                    # where the IK direction swings round (react_laugh_lie / react_giggle_lie upper arm 90-135 deg
+                    # in a frame)
+                    goal = TP.sph_lerp(pb[s + "_Upperarm"].head, T, full, tw)
                     Tw = goal
             if tw > 1e-6 and "ctx" in cache:
                 gap = spec.get("gap", 1.5) / 1000.0
@@ -817,7 +821,11 @@ class GCtx(TP.Ctx):
                 loc, n, _, d = tree.find_nearest(p)
                 if loc is None:
                     continue
-                sd = d if (p - loc).dot(n) >= 0 else -d
+                # A5.M1: the head / torso surfaces are open (neck rim, arm holes): a hand far below the head
+                # whose nearest head triangle sits on the neck rim read as 140 mm "inside", and the push that
+                # followed flung the arm up (react_laugh*: 98 deg upper-arm jump on the first / last frame).
+                # Only points within TP.DEEP of the surface count as inside (same rule as tripo_poses.sd_tree).
+                sd = d if ((p - loc).dot(n) >= 0 or d > TP.DEEP) else -d
                 if sd < best[0]:
                     best = (sd, n.copy())
         return best
@@ -866,6 +874,8 @@ def measure(ctx, name, every=1):
             row.update(ctx.hand_dist(X))
         rows.append(row)
         poses.append(capture(arm))
+    fixes = TP.flip_repair(poses)  # A5.M1 safety net: should stay empty
+    eased = TP.speed_limit(poses, TP.speed_caps(name))
     # base frame 0 for the seam check
     bc = {}
     TP.setup_clip(ctx, base, bc)
@@ -887,7 +897,8 @@ def measure(ctx, name, every=1):
            "seam_bones": sorted(((round(math.degrees(min(poses[0][b][0].rotation_difference(b0[b][0]).angle, 7)), 2), b)
                                  for b in b0), reverse=True)[:4],
            "reach_short_mm": {k: round(v, 1) for k, v in cache.get("reach", {}).items()},
-           "anchor_clearance_min_mm": cache.get("clear_mm", {})}
+           "anchor_clearance_min_mm": cache.get("clear_mm", {}), "flip_repairs": fixes,
+           "speed_limit": eased}
     for k in rows[0]:
         if k.endswith("_mm") or k.endswith("_deg"):
             vals = [r[k] for r in rows if r.get(k) is not None]
