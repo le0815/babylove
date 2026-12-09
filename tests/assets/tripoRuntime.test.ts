@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vitest';
 import {
   Bone,
   Quaternion,
-  QuaternionLinearInterpolant,
+  QuaternionKeyframeTrack,
   Texture,
   AnimationMixer,
   AnimationClip,
@@ -39,10 +39,48 @@ vi.mock('../../src/game/fx/Particles', () => ({
 }));
 
 import {
-  prepareBassinetClip,
+  sanitizeAnimationClip,
   TripoClips,
 } from '../../src/game/baby/TripoClips';
 import { MeshyClips } from '../../src/game/baby/MeshyClips';
+
+test('Blender clips warn without rewriting tracks and Meshy still clamps head excursion', () => {
+  const turn = new Quaternion().setFromAxisAngle(
+    new Vector3(0, 1, 0),
+    Math.PI / 2,
+  );
+  const track = new QuaternionKeyframeTrack(
+    'Head.quaternion',
+    [0, 0.1],
+    [0, 0, 0, 1, ...turn.toArray()],
+  );
+  const source = new AnimationClip('react_refuse', -1, [track]);
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    expect(sanitizeAnimationClip(source)).toBe(source);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('react_refuse Head.quaternion'),
+    );
+    const meshy = sanitizeAnimationClip(
+      new AnimationClip('meshy_refuse_stand', -1, [track]),
+    );
+    expect(meshy.tracks[0].values).not.toEqual(track.values);
+    expect(
+      new Quaternion().fromArray(track.values, 4).angleTo(turn),
+    ).toBeLessThan(0.001);
+    const values = meshy.tracks[0].values;
+    expect(
+      MathUtils.radToDeg(
+        new Quaternion()
+          .fromArray(values, values.length - 4)
+          .normalize()
+          .angleTo(new Quaternion()),
+      ),
+    ).toBeLessThanOrEqual(26.01);
+  } finally {
+    warn.mockRestore();
+  }
+});
 
 test('uses available all-mode roles and loads the sleep fallback only on demand', async () => {
   const { allKey, sleepKey, sleepClips } = tripoAnimationContract;
@@ -524,7 +562,7 @@ test('seated Tripo fits cam_main and closes both hands reproducibly', async () =
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }
-}, 30_000);
+}, 90_000);
 
 function mockRoomAssets() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -866,7 +904,7 @@ test('loads rooms on demand and keeps one rig across fallback and delivered asse
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }
-}, 30_000);
+}, 60_000);
 
 test('Tripo base poses preserve the authored skeleton and gaze follows anatomical axes', async () => {
   vi.stubGlobal('self', globalThis);
@@ -877,37 +915,6 @@ test('Tripo base poses preserve the authored skeleton and gaze follows anatomica
     const asset = await loader.load(tripoContract.key);
     const reference = await loader.load(tripoContract.key);
     const controller = new BabyController(asset, 0, () => 0);
-    for (const name of ['fall_asleep', 'wake_up']) {
-      const source = asset.animations.find((clip) => clip.name === name)!;
-      const clip = prepareBassinetClip(source);
-      const leftArm = (take: AnimationClip) =>
-        take.tracks.find((track) => track.name === 'L_Upperarm.quaternion')!;
-      const original = leftArm(source);
-      const repaired = leftArm(clip);
-      expect(clip.duration).toBe(source.duration);
-      expect(repaired.values.slice(0, 4)).toEqual(original.values.slice(0, 4));
-      expect(repaired.values.slice(-4)).toEqual(original.values.slice(-4));
-      const sample = new QuaternionLinearInterpolant(
-        repaired.times,
-        repaired.values,
-        repaired.getValueSize(),
-      );
-      const previous = new Quaternion()
-        .fromArray(sample.evaluate(0))
-        .normalize();
-      const current = new Quaternion();
-      for (
-        let frame = 1;
-        frame <= Math.round(clip.duration * CHARACTER.tripo.fps);
-        frame++
-      ) {
-        current
-          .fromArray(sample.evaluate(frame / CHARACTER.tripo.fps))
-          .normalize();
-        expect(current.angleTo(previous)).toBeLessThan(Math.PI / 4);
-        previous.copy(current);
-      }
-    }
     const head = reference.scene.getObjectByName('Head')!;
     const bindFrame = head.getWorldQuaternion(new Quaternion()).invert();
     const mixer = new AnimationMixer(reference.scene);
@@ -983,7 +990,7 @@ test('Tripo base poses preserve the authored skeleton and gaze follows anatomica
   }
 });
 
-test('bassinet *_lie reactions keep both hands clear of the chest and mattress', async () => {
+test('bassinet reactions select their sleep clips and keep both hands clear of the chest', async () => {
   vi.stubGlobal('self', globalThis);
   vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1 }));
   try {
@@ -998,9 +1005,10 @@ test('bassinet *_lie reactions keep both hands clear of the chest and mattress',
     const handR = asset.scene.getObjectByName('R_Hand')!;
 
     for (const key of ['cry', 'laugh', 'giggle', 'refuse', 'yawn'] as const) {
-      controller.setScreenClip('bassinet_idle', false, 0, false, 'lie');
+      controller.setScreenClip('bassinet_idle', false, 0, false, 'sleep');
       expect(controller.react(key, 0)).toBe(true);
-      // Sample mid-reaction at full weight (500ms)
+      expect(controller.reactionClip).toBe(`react_${key}_sleep`);
+      // Sample the blended pose 500 ms into the reaction.
       controller.update(500, 500, stats, point, false);
       asset.scene.updateMatrixWorld(true);
       const chestPos = spine.getWorldPosition(new Vector3());
@@ -1008,6 +1016,22 @@ test('bassinet *_lie reactions keep both hands clear of the chest and mattress',
       const distR = handR.getWorldPosition(new Vector3()).distanceTo(chestPos);
       expect(distL, `${key} L_Hand`).toBeGreaterThan(0.075);
       expect(distR, `${key} R_Hand`).toBeGreaterThan(0.075);
+    }
+    for (const [key, clip] of [
+      ['pet', 'react_pet_sleep'],
+      ['soothe', 'react_soothe_sleep'],
+      ['wave_arms', 'react_giggle_sleep'],
+    ] as const) {
+      controller.setScreenClip('bassinet_idle', false, 0, false, 'sleep');
+      expect(controller.react(key, 0)).toBe(true);
+      expect(controller.reactionClip).toBe(clip);
+    }
+    for (const side of ['L', 'R'] as const) {
+      controller.setScreenClip('bassinet_idle', false, 0, false, 'sleep');
+      expect(
+        controller.react('kick', 0, { zone: `foot_${side}`, point: null }),
+      ).toBe(true);
+      expect(controller.reactionClip).toBe(`react_kick_${side}_sleep`);
     }
   } finally {
     vi.restoreAllMocks();

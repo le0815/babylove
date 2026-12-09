@@ -16,7 +16,7 @@ import {
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { digits as tripoDigits, tripoRig } from '../../config/rigTripo';
 import {
-  prepareBassinetClip,
+  sanitizeAnimationClip,
   TripoClips,
   type TripoGesture,
 } from './TripoClips';
@@ -140,7 +140,7 @@ export class BabyController {
     private readonly meshy?: MeshyClips,
   ) {
     this.clips = new Map(
-      asset.animations.map((clip) => [clip.name, prepareBassinetClip(clip)]),
+      asset.animations.map((clip) => [clip.name, sanitizeAnimationClip(clip)]),
     );
     const isTripo = !!asset.scene.getObjectByName(tripoRig.hips);
     this.isTripo = isTripo;
@@ -260,8 +260,14 @@ export class BabyController {
       return lying ? side + '_lie' : side;
     }
     if (key === 'wave_arms') {
-      if (lying && this.clips.has('react_giggle_lie'))
-        return 'react_giggle_lie';
+      if (lying) {
+        const giggle = resolveReactionClip(
+          'giggle',
+          this.reactionPose,
+          this.clips,
+        );
+        if (giggle) return giggle.name;
+      }
       return this.clips.has(key) ? key : null;
     }
     return null;
@@ -442,6 +448,7 @@ export class BabyController {
           this.reactionPose,
           this.clips,
           bottleMs !== undefined,
+          contact?.zone,
         ))
       : undefined;
     const clip = this.authoredReaction?.fullBody

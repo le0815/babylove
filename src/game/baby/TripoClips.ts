@@ -11,12 +11,14 @@ import {
   AnimationMixer,
   AnimationUtils,
   LoopOnce,
+  MathUtils,
+  Quaternion,
   type AnimationAction,
   type Object3D,
 } from 'three';
 import { CHARACTER } from '../../config/character';
 import {
-  bassinetArmKeyRanges,
+  blenderMotionLimits,
   clipFades,
   clipSanitizeConfig,
 } from '../../config/clipSets';
@@ -37,35 +39,61 @@ type Overlay = {
 };
 const armTrack = /^[LR]_(Clavicle|Upperarm|Forearm|Hand)\.quaternion$/;
 const digitTrack = /^[LR]_(Thumb|Index|Mid|Ring|Pinky)[123]\.quaternion$/;
-const bassinetIdle = /^(?:meshy_)?(?:bassinet|sleep)_idle/;
-const lieReaction = /^react_.*_lie$/;
 const cryReaction = /^(?:react|meshy)_cry(?:_|$)/;
 
+function warnBlenderClip(clip: AnimationClip) {
+  const idle =
+    clip.name === 'idle_bounce' || /_idle(?:_[a-z])?$/.test(clip.name);
+  const loop =
+    idle ||
+    (clip.name.startsWith('react_') &&
+      reactionClips.held.has(clip.name.split('_')[1]));
+  const { armDegPerSec, headDegPerSec, idleDegPerSec, loopSeamDeg } =
+    blenderMotionLimits;
+  const previous = new Quaternion();
+  const current = new Quaternion();
+  for (const { name, times, values } of clip.tracks) {
+    if (!name.endsWith('.quaternion') || times.length < 2) continue;
+    const limit =
+      idle && !digitTrack.test(name)
+        ? idleDegPerSec
+        : name === 'Head.quaternion'
+          ? headDegPerSec
+          : armTrack.test(name)
+            ? armDegPerSec
+            : Infinity;
+    previous.fromArray(values).normalize();
+    if (loop) {
+      current.fromArray(values, values.length - 4).normalize();
+      const seam = MathUtils.radToDeg(previous.angleTo(current));
+      if (seam > loopSeamDeg)
+        console.warn(
+          `${clip.name} ${name}: seam ${seam.toFixed(2)}° > ${loopSeamDeg}°`,
+        );
+    }
+    if (limit === Infinity) continue;
+    let peak = 0;
+    for (let i = 1; i < times.length; i++) {
+      current.fromArray(values, i * 4).normalize();
+      peak = Math.max(
+        peak,
+        MathUtils.radToDeg(previous.angleTo(current)) /
+          (times[i] - times[i - 1]),
+      );
+      previous.copy(current);
+    }
+    if (peak > limit)
+      console.warn(`${clip.name} ${name}: ${peak.toFixed(1)}°/s > ${limit}°/s`);
+  }
+}
+
 export function sanitizeAnimationClip(source: AnimationClip): AnimationClip {
-  const range = bassinetArmKeyRanges[source.name];
-  const isMeshy = source.name.startsWith('meshy_');
+  if (!source.name.startsWith('meshy_')) {
+    if (import.meta.env.DEV) warnBlenderClip(source);
+    return source;
+  }
   const clip = source.clone();
   for (const track of clip.tracks) {
-    if (range && /^L_(Upperarm|Forearm|Hand)\.quaternion$/.test(track.name)) {
-      const [first, last] = range;
-      const { times } = track;
-      const size = track.getValueSize();
-      const keep = (time: number) => {
-        const frame = Math.round(time * CHARACTER.tripo.fps);
-        return (
-          time === times[0] ||
-          time === times[times.length - 1] ||
-          frame < first ||
-          frame > last
-        );
-      };
-      // Let the quaternion interpolant bridge the baked flip between intact keys.
-      track.times = times.filter(keep);
-      track.values = track.values.filter((_, index) =>
-        keep(times[Math.floor(index / size)]),
-      );
-    }
-
     if (track.name.endsWith('.quaternion')) {
       const cleaned = sanitizeQuaternionTrack(
         track.times,
@@ -74,7 +102,7 @@ export function sanitizeAnimationClip(source: AnimationClip): AnimationClip {
       );
       let values = cleaned.values;
       let modified = cleaned.modified;
-      if (isMeshy && track.name === 'Head.quaternion') {
+      if (track.name === 'Head.quaternion') {
         const clamped = clampQuaternionExcursion(
           values,
           clipSanitizeConfig.meshyHeadMaxDeg,
@@ -103,16 +131,10 @@ export function sanitizeAnimationClip(source: AnimationClip): AnimationClip {
   return clip;
 }
 
-export function prepareBassinetClip(source: AnimationClip) {
-  return sanitizeAnimationClip(source);
-}
-
 export class TripoClips {
   private readonly mixer: AnimationMixer;
   private idle?: AnimationAction;
   private bottleBase?: AnimationAction;
-  private lieBase?: AnimationAction;
-  private lieReference?: AnimationClip;
   private base?: AnimationClip;
   private idleLocked = false;
   private transitionStartedAt?: number;
@@ -150,7 +172,6 @@ export class TripoClips {
         (this.active?.spec.fullBody &&
           this.active.action.getEffectiveWeight() > 0) ||
         this.bottleBase?.isScheduled() ||
-        this.lieBase?.isScheduled() ||
         action !== this.idle ||
         this.pool.length < 2
       )
@@ -352,12 +373,6 @@ export class TripoClips {
       this.active = undefined;
       if (overlay) {
         const { name, loop, fullBody } = overlay;
-        const reference = this.idle?.getClip();
-        const onLieBase =
-          !!reference &&
-          bassinetIdle.test(reference.name) &&
-          lieReaction.test(name);
-        if (onLieBase) this.prepareLieBase(reference);
         let clip = fullBody
           ? this.externalClip?.(name)
           : this.overlays.get(name);
@@ -385,13 +400,7 @@ export class TripoClips {
           this.active = {
             spec: overlay,
             action,
-            fadeMs: this.reactionFade(
-              name,
-              fullBody,
-              onLieBase,
-              loop,
-              releasingCry,
-            ),
+            fadeMs: this.reactionFade(name, fullBody, loop, releasingCry),
           };
         }
       }
@@ -449,55 +458,24 @@ export class TripoClips {
   private reactionFade(
     name: string,
     fullBody?: boolean,
-    onLieBase?: boolean,
     loop?: boolean,
     releasingCry?: boolean,
   ) {
     if (fullBody) return clipFades.fullBodyReactionMs;
-    if (onLieBase) return clipFades.bassinetLieMs;
     if (cryReaction.test(name)) return clipFades.heldCryMs;
+    if (name === 'react_laugh_sleep') return clipFades.bassinetLaughMs;
     if (releasingCry && name.startsWith('react_soothe'))
       return clipFades.fullBodyReactionMs;
     return loop ? reactionClips.fadeMs : CHARACTER.tripo.crossfadeMs;
   }
 
-  private prepareLieBase(reference: AnimationClip) {
-    if (this.lieReference !== reference) {
-      const lie = this.clips.get('lie_idle');
-      if (!lie) return;
-      if (this.lieBase) this.mixer.uncacheClip(this.lieBase.getClip());
-      const tracks = lie.tracks
-        .filter(
-          ({ name }) =>
-            (armTrack.test(name) || digitTrack.test(name)) &&
-            reference.tracks.some((track) => track.name === name),
-        )
-        .map((track) => track.clone());
-      const correction = new AnimationClip(
-        'lie_arm_reference',
-        lie.duration,
-        tracks,
-      );
-      AnimationUtils.makeClipAdditive(correction, 0, reference);
-      this.lieBase = this.mixer.clipAction(correction);
-      this.lieReference = reference;
-    }
-    if (this.lieBase && !this.lieBase.isScheduled()) {
-      this.lieBase.reset().setEffectiveWeight(0).play();
-      this.lieBase.paused = true;
-    }
-  }
-
   private updateMixer(delta: number) {
     let bottleWeight = 0;
-    let lieRefWeight = 0;
     const fullBody: AnimationAction[] = [];
     const collect = (action: AnimationAction, spec: Overlay) => {
       if (spec.fullBody) fullBody.push(action);
       else if (spec.name === 'react_bottle')
         bottleWeight += action.getEffectiveWeight();
-      else if (lieReaction.test(spec.name))
-        lieRefWeight += action.getEffectiveWeight();
     };
     if (this.active) collect(this.active.action, this.active.spec);
     for (const [action, { spec }] of this.outgoing) collect(action, spec);
@@ -516,13 +494,6 @@ export class TripoClips {
       if (this.bottleBase?.isScheduled()) this.bottleBase.stop();
     }
 
-    // shortcut: the arm correction uses the idle's first frame, remove when
-    // dedicated bassinet reactions are available.
-    if (this.lieBase?.isScheduled()) {
-      this.lieBase.setEffectiveWeight(Math.min(1, lieRefWeight));
-      if (lieRefWeight === 0 && !this.active?.spec.name.match(lieReaction))
-        this.lieBase.stop();
-    }
     const weight = fullBody.reduce(
       (total, action) => total + action.getEffectiveWeight(),
       0,

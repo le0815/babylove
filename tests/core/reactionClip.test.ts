@@ -46,7 +46,6 @@ describe('authored reaction clip resolution', () => {
       key: 'laugh',
       pose: 'sleep',
       names: ['react_laugh', 'react_laugh_lie'],
-      expected: 'react_laugh_lie',
     },
     {
       key: 'wake',
@@ -93,11 +92,12 @@ describe('authored reaction clip resolution', () => {
     ['seat', 'react_kick_seat'],
     ['tub', 'react_kick_seat'],
     ['lie', 'react_kick'],
-    ['sleep', 'react_kick'],
+    ['sleep', 'react_kick_sleep'],
   ] as const)('uses the authored kick for %s', (pose, name) => {
     const names = new Set([
       'react_kick',
       'react_kick_stand',
+      'react_kick_sleep',
       'react_kick_seat',
     ]);
     expect(resolveReactionClip('kick', pose, names)).toEqual({
@@ -106,5 +106,32 @@ describe('authored reaction clip resolution', () => {
     });
     names.delete(name);
     expect(resolveReactionClip('kick', pose, names)).toBeUndefined();
+  });
+  it.each([
+    ['lie', ''],
+    ['seat', '_seat'],
+    ['tub', '_seat'],
+    ['sleep', '_sleep'],
+    ['stand', '_stand'],
+  ] as const)('routes each foot in %s', (pose, suffix) => {
+    const names = new Set([
+      'react_kick_L',
+      'react_kick_R',
+      'react_kick_L_seat',
+      'react_kick_R_seat',
+      'react_kick_L_sleep',
+      'react_kick_R_sleep',
+      'react_kick_stand',
+    ]);
+    for (const side of ['L', 'R'] as const) {
+      const name =
+        pose === 'stand' ? 'react_kick_stand' : `react_kick_${side}${suffix}`;
+      expect(
+        resolveReactionClip('kick', pose, names, false, `foot_${side}`),
+      ).toEqual({
+        name,
+        loop: false,
+      });
+    }
   });
 });

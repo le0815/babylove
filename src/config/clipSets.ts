@@ -23,7 +23,7 @@ export const meshyBassinetClips = {
 export const clipFades = {
   bassinetSeconds: 0.25,
   fullBodyReactionMs: 380,
-  bassinetLieMs: 550,
+  bassinetLaughMs: 650,
   heldCryMs: 750,
 };
 
@@ -37,12 +37,11 @@ export const clipSanitizeConfig: ClipSanitizeConfig = {
   meshyHeadMaxDeg: 26,
 };
 
-// Left arm keys around the baked IK flips in the 30 fps Blender takes.
-export const bassinetArmKeyRanges: Readonly<
-  Record<string, readonly [number, number]>
-> = {
-  [bassinetClips.fall]: [70, 73],
-  [bassinetClips.wake]: [6, 9],
+export const blenderMotionLimits = {
+  armDegPerSec: 400,
+  headDegPerSec: 250,
+  idleDegPerSec: 120,
+  loopSeamDeg: 1,
 };
 
 export const meshyIdlePools: Readonly<Record<string, readonly string[]>> = {

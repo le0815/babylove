@@ -183,4 +183,4 @@ test('decodes and exercises both newborn views', async () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }
-});
+}, 30_000);

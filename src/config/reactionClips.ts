@@ -21,14 +21,14 @@ export const reactionClips = {
     seat: ['_seat', ''],
     tub: ['_tub', ''],
     lie: ['_lie', ''],
-    sleep: ['_sleep', '_lie', ''],
+    sleep: ['_sleep'],
   },
   kickSuffixes: {
     stand: ['_stand'],
     seat: ['_seat'],
     tub: ['_seat'],
     lie: [''],
-    sleep: [''],
+    sleep: ['_sleep'],
   },
   held: new Set(['pet', 'cry', 'bottle']),
 } as const;
