@@ -1,9 +1,11 @@
 import { lifecycle } from '../config/lifecycle';
 import { STATS } from '../config/stats';
 import type { dailyGift } from '../core/dailyGift';
+import { fill, pickLine } from '../core/funLines';
 import { validName } from '../core/newGame';
 import type { Records } from '../core/records';
 import type { SaveData } from '../core/save';
+import { funLines } from '../i18n/funLines';
 import { t } from '../i18n/vi';
 import { returnDeadline } from './returnDeadline';
 
@@ -44,6 +46,13 @@ export function createLifecycle(
   const body = document.createElement('div');
   dialog.append(dialogTitle, body);
   ui.append(card, dialog);
+  let lastLine: string | undefined;
+  function line(lines: readonly string[], name = '') {
+    lastLine = pickLine(lines, Math.random, lastLine);
+    const p = paragraph(fill(lastLine, name));
+    p.className = 'lifecycle-line';
+    return p;
+  }
   function open(label: Parameters<typeof t>[0], ...nodes: HTMLElement[]) {
     if (dialog.open) return;
     dialogTitle.textContent = t(label);
@@ -102,7 +111,7 @@ export function createLifecycle(
       start(gender, name.value);
     };
     form.append(genders, label, hint, submit);
-    show('createTitle', form);
+    show('createTitle', line(funLines.firstOpen), form);
   }
   return {
     welcome(save: SaveData | null) {
@@ -112,7 +121,7 @@ export function createLifecycle(
         cancel.dataset.secondary = '';
         open(
           'newBaby',
-          paragraph(t('confirmNew')),
+          line(funLines.confirmNew, save.profile.name),
           cancel,
           action('confirm', () => {
             dialog.close();
@@ -123,6 +132,7 @@ export function createLifecycle(
       if (save) newBaby.dataset.secondary = '';
       show(
         'gameTitle',
+        line(funLines.tagline, save?.profile.name),
         ...(save
           ? [
               paragraph(returnDeadline(save.savedAt)),
@@ -132,7 +142,7 @@ export function createLifecycle(
         newBaby,
       );
     },
-    ended(records: Records, absent: boolean) {
+    ended(records: Records, absent: boolean, name: string) {
       const stats = document.createElement('dl');
       for (const [label, value] of [
         ['bestLevel', records.bestLevel],
@@ -146,6 +156,7 @@ export function createLifecycle(
       }
       show(
         'gameOverTitle',
+        line(funLines.gameOver, name),
         ...(absent ? [paragraph(t('gameOverAbsence'))] : []),
         paragraph(t('gameOverText')),
         stats,

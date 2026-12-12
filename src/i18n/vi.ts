@@ -5,7 +5,6 @@ const strings = {
   gameTitle: 'Baby Love',
   continueGame: 'Tiếp tục',
   newBaby: 'Bé mới',
-  confirmNew: 'Bé hiện tại sẽ bị xoá. Tiếp tục?',
   confirm: 'Đồng ý',
   cancel: 'Huỷ',
   createTitle: 'Tạo bé',

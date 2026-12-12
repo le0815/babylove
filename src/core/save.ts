@@ -3,6 +3,7 @@ import { initialInventory, type Inventory } from './inventory';
 import { SAVE } from '../config/save';
 import { lifecycle } from '../config/lifecycle';
 import type { DailyGift } from './dailyGift';
+import type { GreetingState } from './funLines';
 import { isTutorialStep, type TutorialStep } from './tutorial';
 import { STATS } from '../config/stats';
 import { clearStats, tick, type BabyState } from './babyState';
@@ -13,9 +14,10 @@ export interface Storage {
   removeItem(key: string): void;
 }
 export type SaveData = {
-  version: 5;
+  version: 6;
   tutorial: TutorialStep;
   dailyGift: DailyGift | null;
+  greeting: GreetingState | null;
   sleepRewardPending: boolean;
   inventory: Inventory;
   progress: ProgressState;
@@ -24,6 +26,7 @@ export type SaveData = {
   baby: BabyState;
 };
 export const migrations: Record<number, (old: unknown) => unknown> = {
+  5: (old) => ({ ...(old as object), version: 6, greeting: null }),
   4: (old) => ({
     ...(old as object),
     version: 5,
@@ -77,7 +80,7 @@ export function parse(raw: string | null): SaveData | null {
       !object(value.inventory)
     )
       return null;
-    const { profile, baby, progress, inventory, dailyGift } = value;
+    const { profile, baby, progress, inventory, dailyGift, greeting } = value;
     const validWindow = (w: unknown) =>
       object(w) &&
       finite(w.startedAt) &&
@@ -92,6 +95,11 @@ export function parse(raw: string | null): SaveData | null {
           !Number.isInteger(dailyGift.streak) ||
           (dailyGift.streak as number) < 1 ||
           (dailyGift.streak as number) > lifecycle.dailyGiftCoins.length)) ||
+      (greeting !== null &&
+        (!object(greeting) ||
+          !Number.isSafeInteger(greeting.day) ||
+          !Number.isSafeInteger(greeting.streak) ||
+          (greeting.streak as number) < 1)) ||
       !object(inventory.counts) ||
       !object(inventory.owned) ||
       !object(inventory.cooldowns) ||

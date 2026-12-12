@@ -5,9 +5,10 @@ import { createBaby } from '../../src/core/babyState';
 import { initialProgress } from '../../src/core/progression';
 import type { SaveData } from '../../src/core/save';
 const save: SaveData = {
-  version: 5,
+  version: 6,
   tutorial: 'done',
   dailyGift: null,
+  greeting: null,
   sleepRewardPending: false,
   inventory: initialInventory(),
   savedAt: 0,

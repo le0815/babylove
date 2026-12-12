@@ -1,15 +1,8 @@
 import { lifecycle } from '../config/lifecycle';
-import { STATS } from '../config/stats';
+import { calendarDay } from './calendar';
 
 export type DailyGift = { day: number; streak: number };
-const { dailyGiftCoins, minutesPerHour, hoursPerDay } = lifecycle;
-
-function calendarDay(now: number, offsetMinutes: number): number {
-  const offsetMs = (offsetMinutes / minutesPerHour) * STATS.millisecondsPerHour;
-  return Math.floor(
-    (now - offsetMs) / (hoursPerDay * STATS.millisecondsPerHour),
-  );
-}
+const { dailyGiftCoins } = lifecycle;
 
 // Offset follows Date.getTimezoneOffset(), in minutes west of UTC.
 export function dailyGift(

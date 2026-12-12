@@ -84,7 +84,7 @@ Tất cả chỉ số 0–100, khởi đầu 80 (Đề kháng 50).
 - **Vắng > 24 giờ:** **mọi chỉ số về 0** ngay khi mở game, bỏ qua tính bù và sàn 10 → Sức khoẻ < 1 → **màn kết thúc** (§4), bắt buộc chơi lại từ đầu. Không tung sự kiện.
   - Áp dụng cả khi bé đang ngủ, đang ốm hay đang có sự kiện.
   - Kỷ lục số ngày nuôi tính đến `lastSeenAt` (không tính quãng vắng mặt).
-  - Màn chào **không** hiện nút "Tiếp tục" mà đi thẳng vào màn kết thúc, kèm dòng "Bé đã chờ bạn hơn 1 ngày…" trước lời thoại đã duyệt.
+  - Màn chào **không** hiện nút "Tiếp tục" mà đi thẳng vào màn kết thúc. Câu vui hiện dưới tiêu đề, kế đến là dòng "Bé đã chờ bạn hơn 1 ngày…" và lời thoại đã duyệt.
 - **Đồng hồ thiết bị bị lùi** (`now < lastSeenAt`): coi thời gian vắng = 0, không phạt, cập nhật `lastSeenAt = now`.
 - **Nhắc người chơi** (không có server nên không gửi thông báo đẩy):
   - Màn chào và HUD (khi chạm nút trái tim) hiện "Hãy quay lại trước HH:MM ngày DD/MM" = `lastSeenAt + 24 giờ`.

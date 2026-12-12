@@ -18,9 +18,10 @@ import {
 import { startAutosave } from '../../src/core/autosave';
 
 const data: SaveData = {
-  version: 5,
+  version: 6,
   tutorial: 'done',
   dailyGift: null,
+  greeting: null,
   sleepRewardPending: false,
   inventory: initialInventory(),
   progress: initialProgress(),
@@ -47,7 +48,7 @@ describe('save', () => {
       null,
       '{',
       '{}',
-      JSON.stringify({ ...data, version: 6 }),
+      JSON.stringify({ ...data, version: 7 }),
       JSON.stringify({ ...data, baby: {} }),
       JSON.stringify({ ...data, profile: {} }),
       JSON.stringify({ ...data, savedAt: null }),
@@ -93,6 +94,27 @@ describe('save', () => {
       { dailyGift: { day: 10, streak: 8 } },
     ]) {
       expect(parse(JSON.stringify({ ...current, ...invalid }))).toBeNull();
+    }
+  });
+  it('migrates v5 with no greeting and accepts an unbounded streak in v6', () => {
+    const current: SaveData = {
+      ...data,
+      tutorial: 'sleep',
+      dailyGift: { day: 20800, streak: 7 },
+      greeting: { day: 20800, streak: 55 },
+    };
+    const v5 = { ...current, version: 5, greeting: undefined };
+    expect(parse(JSON.stringify(v5))).toEqual({ ...current, greeting: null });
+    expect(parse(serialize(current))).toEqual(current);
+    for (const greeting of [
+      undefined,
+      [],
+      { day: 1.5, streak: 1 },
+      { day: 1, streak: 0 },
+      { day: 1, streak: 1.5 },
+      { day: 1, streak: Number.MAX_SAFE_INTEGER + 1 },
+    ]) {
+      expect(parse(JSON.stringify({ ...current, greeting }))).toBeNull();
     }
   });
   it('clears the current save while preserving the backup', () => {

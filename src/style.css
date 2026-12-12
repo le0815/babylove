@@ -693,6 +693,70 @@ body {
   display: none;
 }
 
+.speech-bubble {
+  --clearance: 58px;
+  position: absolute;
+  z-index: 2;
+  inset: calc(2cqh + var(--clearance)) 5cqw auto;
+  display: grid;
+  justify-items: center;
+}
+#play-ui > .speech-bubble {
+  pointer-events: none;
+}
+.has-room-actions .speech-bubble {
+  --clearance: 106px;
+}
+#play-ui:has(.tutorial-guide:not([hidden]), .health-warning:not([hidden]))
+  .speech-bubble {
+  top: calc(2cqh + var(--clearance) + 62px);
+}
+#ui:has(dialog[open]) .speech-bubble {
+  visibility: hidden;
+}
+.speech-bubble button {
+  position: relative;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 11px 17px;
+  border: 1px solid #e6c2a8;
+  border-radius: 21px;
+  background: #fff8ee;
+  color: #644251;
+  box-shadow: 0 5px 16px #5c37453b;
+  font:
+    650 clamp(16px, 4.4cqw, 21px)/1.35 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: speech-pop 180ms ease-out both;
+}
+.speech-bubble button::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-right: 1px solid #e6c2a8;
+  border-bottom: 1px solid #e6c2a8;
+  background: #fff8ee;
+  pointer-events: none;
+}
+@keyframes speech-pop {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .speech-bubble button {
+    animation: none;
+  }
+}
+
 #stage[data-phase='welcome']::before,
 #stage[data-phase='ended']::before {
   content: '';
@@ -751,6 +815,11 @@ body {
 .lifecycle-card p,
 .lifecycle-dialog p {
   margin: 0.4em 0 0.85em;
+}
+.lifecycle-card .lifecycle-line {
+  color: #78465f;
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 .lifecycle-card button,
 .lifecycle-dialog button,

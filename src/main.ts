@@ -17,8 +17,12 @@ import { emptyNeeds, updateNeeds } from './core/needs';
 import { createSettings, readSettings } from './ui/Settings';
 import { createStatsMenu } from './ui/StatsMenu';
 import { createLifecycle } from './ui/Lifecycle';
+import { createSpeechBubble } from './ui/SpeechBubble';
 import { createTutorial } from './ui/Tutorial';
 import { dailyGift } from './core/dailyGift';
+import { dailyGreeting, fill, pickLine } from './core/funLines';
+import { funLineConfig } from './config/funLines';
+import { funLines } from './i18n/funLines';
 import { saveRecords } from './core/records';
 import { advanceTutorial } from './core/tutorial';
 import { changeSleep, updateSleep } from './core/sleep';
@@ -99,6 +103,7 @@ declare global {
       readonly hygiene: Hygiene['snapshot'] | null;
       readonly rendererInfo: WebGLRenderer['info'];
       readonly lastGesture: RoutedGesture | null;
+      readonly lastBubble: string | null;
       readonly frameCount: number;
       readonly coreTickCount: number;
       readonly ready: boolean;
@@ -166,6 +171,7 @@ const playUi = document.createElement('div');
 playUi.id = 'play-ui';
 playUi.hidden = true;
 ui.append(playUi);
+const bubble = createSpeechBubble(playUi);
 const gazeOrigin = new Vector3();
 const gazePoint = new Vector3();
 let lastGesture: RoutedGesture | null = null;
@@ -303,6 +309,9 @@ if (import.meta.env.DEV) {
     get lastGesture() {
       return lastGesture;
     },
+    get lastBubble() {
+      return bubble.last;
+    },
     get frameCount() {
       return frameCount;
     },
@@ -401,6 +410,10 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
     let touches = emptyTouches;
     let rewards: readonly number[] = [];
     let rewardedStroke: number | undefined;
+    let checkedSpeechStroke: number | undefined;
+    let lastTouchBubbleAt = -Infinity;
+    let lastBubbleLine: string | undefined;
+    let pendingBubble: string | undefined;
     const frameRoom = () => setCamera(rooms.camera, rooms.screen === 'kitchen');
     frameRoom();
     const input = new InputRouter(canvas, () => rooms.camera);
@@ -524,7 +537,10 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
       fullSince = null;
       syncLamp(outcome.cry);
       audio.play(on ? 'light_on' : 'light_off');
-      if (!on) advance('sleep');
+      if (!on) {
+        pendingBubble = pickLine(funLines.goodbye, Math.random, lastBubbleLine);
+        advance('sleep');
+      }
       persist();
       refresh();
       refreshNeeds();
@@ -900,6 +916,34 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
       hygiene?.setTutorial(data.tutorial !== 'done');
       tutorial?.show(data.tutorial, rooms.screen, hygiene?.bathHint ?? null);
       showDialog();
+      if (
+        pendingBubble !== undefined &&
+        desired === rooms.screen &&
+        desiredMode === rooms.mode &&
+        !ui!.querySelector('dialog[open]')
+      ) {
+        showBubble(pendingBubble);
+        pendingBubble = undefined;
+      }
+    }
+
+    function showBubble(line: string) {
+      lastBubbleLine = line;
+      bubble.show(fill(line, data.profile.name));
+    }
+
+    function greet(next: typeof data, now: number, offlineHours: number) {
+      const greeting = dailyGreeting(
+        next.greeting,
+        now,
+        new Date(now).getTimezoneOffset(),
+        offlineHours,
+        Math.random,
+        lastBubbleLine,
+      );
+      if (!greeting) return next;
+      pendingBubble = greeting.text;
+      return { ...next, greeting: greeting.state };
     }
 
     function currentGift() {
@@ -950,6 +994,8 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
       touches = emptyTouches;
       rewards = [];
       rewardedStroke = undefined;
+      checkedSpeechStroke = undefined;
+      lastTouchBubbleAt = -Infinity;
       stage!.dataset.phase = 'playing';
       lifecycle?.hide();
       playUi.hidden = false;
@@ -973,7 +1019,9 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
 
     function start(gender: 'boy' | 'girl', name: string) {
       // TODO: use the girl model when available. Both choices currently use boy-v1.
-      begin(newGame(gender, name, Date.now()));
+      const now = new Date();
+      pendingBubble = pickLine(funLines.named, Math.random, lastBubbleLine);
+      begin(newGame(gender, name, now.getTime(), now.getTimezoneOffset()));
     }
 
     function end(final: typeof data, absent: boolean) {
@@ -982,6 +1030,8 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
       audio.setShower(false);
       fullSince = null;
       hiddenAt = null;
+      pendingBubble = undefined;
+      bubble.hide();
       for (const dialog of ui!.querySelectorAll<HTMLDialogElement>(
         'dialog[open]',
       ))
@@ -993,7 +1043,7 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
       stage!.dataset.phase = 'ended';
       const records = saveRecords(localStorage, final);
       clearSave(localStorage);
-      lifecycle?.ended(records, absent);
+      lifecycle?.ended(records, absent, final.profile.name);
       refresh();
       void navigate('sleep');
     }
@@ -1005,7 +1055,7 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
       if (loaded.absent || isGameOver(loaded.data.baby)) {
         end(loaded.data, loaded.absent);
       } else {
-        begin(loaded.data);
+        begin(greet(loaded.data, now, loaded.offlineHours));
       }
     }
 
@@ -1041,7 +1091,7 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
           end(loaded.data, loaded.absent);
         } else {
           data = {
-            ...loaded.data,
+            ...greet(loaded.data, now, loaded.offlineHours),
             baby: { ...loaded.data.baby, lastTickAt: now },
           };
           persist();
@@ -1163,6 +1213,21 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
       if (gesture.type === 'tap' && data.tutorial === 'touch') {
         advance('touch');
         refresh();
+      }
+      if (
+        gesture.type === 'tap' ||
+        (stroking && checkedSpeechStroke !== gesture.start.t)
+      ) {
+        if (stroking) checkedSpeechStroke = gesture.start.t;
+        if (
+          !data.baby.asleep &&
+          !ui.querySelector('dialog[open]') &&
+          gesture.t - lastTouchBubbleAt >= funLineConfig.touchCooldownMs &&
+          Math.random() < funLineConfig.touchChance
+        ) {
+          lastTouchBubbleAt = gesture.t;
+          showBubble(pickLine(funLines.touch, Math.random, lastBubbleLine));
+        }
       }
       if (key === 'pet' && event.point)
         reactionFx.stroke(event.point, gesture.t, gesture.start.t);
