@@ -648,7 +648,7 @@ def solve_arm(arm, s, A, cache, stamp=None, T_off=None):
     sub, nh = B.limb[s]
     Rn, tn = np.array(R), np.array(G.translation)
     info = {}
-    for it in range(14):
+    for it in range(A.get("iters", 14)):
         chain_set(arm, s, keep)
         short = ik_arm(arm, s, T, pole)
         orient_hand(arm, s, d, n, A.get("split", 0.5), A.get("wmax", 45.0), A.get("roll", 1.0))
@@ -667,7 +667,15 @@ def solve_arm(arm, s, A, cache, stamp=None, T_off=None):
             continue
         if surf and (sd < lo or sd > hi):
             if short > 0.5 and sd > hi:
-                break  # out of reach: nothing more to gain
+                if not A.get("fit"):
+                    break  # out of reach: nothing more to gain
+                # A7.G "fit" (shorter arms, girl-v1): pull the target back into reach along the shoulder line,
+                # the next pass presses it onto the surface again; the alternation settles on the reachable
+                # point nearest the surface (use with "iters" ~30)
+                S = P(arm, s + "_Upperarm").head
+                v = T - S
+                T = S + v * max(0.3, (v.length - short / 1000.0 - 0.002) / v.length)
+                continue
             T = T + sn * (goal - sd)
             continue
         break
@@ -1146,6 +1154,52 @@ def lie_G(ctx, X):
     G = Matrix.Translation(Vector((-sp[0], -sp[1], -z0))) @ Matrix.Rotation(math.radians(a), 4, "X")
     return G, a
 
+
+
+# A7.G: per-baby tuning. The numbers in this file (and the module constants of tripo_gestures, tripo_reactions,
+# tripo_sleep) were set on boy-v1; another baby (girl-v1: shorter arms and legs, rounder trunk) overrides some of
+# them through a JSON file named by $TRIPO_POSE_SET (a5m1_rebuild.sh passes it into Blender), so every script that
+# imports this module sees the same values. Keys are global names of this module ("HC", "LI", ...) or
+# "<module>.<NAME>" ("tripo_reactions.MOUTH"); dict values are merged recursively, lists become tuples.
+def _tup(v):
+    return tuple(_tup(x) for x in v) if isinstance(v, list) else v
+
+
+def _merge(dst, src):
+    for k, v in src.items():
+        if isinstance(v, dict) and isinstance(dst.get(k), dict):
+            dst[k] = dict(dst[k])
+            _merge(dst[k], v)
+        else:
+            dst[k] = _tup(v)
+
+
+def pose_set(module=__name__):
+    p = os.environ.get("TRIPO_POSE_SET")
+    if not p:
+        return {}
+    with open(p) as fh:
+        js = json.load(fh)
+    pre = "" if module == __name__ else module + "."
+    return {k[len(pre):]: v for k, v in js.items() if (k.startswith(pre) if pre else "." not in k)}
+
+
+def apply_pose_set(g, module=__name__):
+    """Merge the $TRIPO_POSE_SET entries for module into its globals g; returns the names changed."""
+    sets = pose_set(module)
+    for k, v in sets.items():
+        if k not in g:
+            raise SystemExit("TRIPO_POSE_SET: unknown name %s.%s" % (module, k))
+        if isinstance(v, dict) and isinstance(g[k], dict):
+            _merge(g[k], v)
+        else:
+            g[k] = _tup(v)
+    if sets:
+        print("POSE_SET", module, sorted(sets))
+    return sorted(sets)
+
+
+apply_pose_set(globals())
 
 # ------------------------------------------------------------------ clips
 LIE_CFG = {"lie_idle": LI, "sleep_idle": SL, "bassinet_idle": BI}

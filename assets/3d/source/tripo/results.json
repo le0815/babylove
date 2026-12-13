@@ -98,5 +98,32 @@
     "status": "success",
     "model": "01a23730-64c3-70b7-bc3c-363bf35fb7e4",
     "source": "image: boy-v1 thumb"
+  },
+  "girl-v1-tex": {
+    "source": "image: girl-v1 thumb (Tripo preview of model 01a2323b-a274-70da-8357-02e45985b2a1), assets/3d/source/tripo/girl-v1-thumb.png",
+    "image_to_model": {
+      "task": "01a26d6e-53f6-70db-9c89-64f18f03f7c9",
+      "status": "success",
+      "model": "01a26d6f-7677-74e2-9354-521153f41743",
+      "params": "HD v3.1-20260211, face_limit 45000, texture standard, delight"
+    },
+    "texture": {
+      "task": "01a26d6f-9e3f-7497-988f-8faa3708a610",
+      "status": "success",
+      "model": "01a26d70-1a96-71cc-af45-c39593fc24d2",
+      "params": "same image, standard (2K), delight, texture_alignment original_image"
+    },
+    "rig": {
+      "task": "01a26d70-4263-70a8-8ce7-8f246e11d0b2",
+      "status": "success",
+      "model": "01a26d70-729f-7aef-b32a-fe8e2f81045e",
+      "params": "biped"
+    },
+    "rig_retry": {
+      "task": "01a26e01-17bb-77d7-a1d0-2eee68c4f9c0",
+      "status": "success",
+      "model": "01a26e01-c311-76fc-a2e1-6ee446fc08f6",
+      "note": "biped re-rig (new idempotency key) to try to fix the asymmetric left wrist joint; Tripo returned the identical rig, not used (asymmetry fixed by tripo_process.py --sym 1)"
+    }
   }
 }

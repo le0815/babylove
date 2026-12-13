@@ -331,6 +331,7 @@ def closeups(ctx, cam, out, keep, req):
 MOUTH = (110, 0, 5)       # mouth centre, mm (f, l, u) from the Head bone's rest head
 EYE = (96, 44, 62)        # left eye (lower lid), same frame (out of the 74 mm arm's reach)
 CHEEK = (72, 84, -6)      # left cheek below / outside the eye: the closest a knuckle gets
+TP.apply_pose_set(globals(), "tripo_reactions")  # A7.G: per-baby MOUTH / EYE / CHEEK (see tripo_poses.pose_set)
 SEAT = ("highchair_idle", "tub_idle")
 LIE = ("lie_idle", "sleep_idle", "bassinet_idle")
 

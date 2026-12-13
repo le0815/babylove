@@ -15,7 +15,7 @@ and bilinear filtering do not show the old eye along island seams.
 Run (Blender 5.3 flatpak, absolute paths):
   flatpak run org.blender.Blender -b --factory-startup \
       -P <repo>/assets/3d/scripts/tripo_eyes_closed.py -- --in <boy-v1-tex.glb> \
-      --out <boy-v1-tex_eyes_closed.png> [--review <dir>]
+      --out <boy-v1-tex_eyes_closed.png> [--review <dir>] [--face-dz 0] [--face-dy 0]
 --review renders face close-ups (front, 3/4 both sides, 3x) with the new texture next to the
 original, and the sleep_idle pose seen from above (if the GLB has the clip).
 """
@@ -29,7 +29,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
-EYE_BOX = dict(x=(0.012, 0.085), z=(0.322, 0.386), y_max=-0.045)  # rest pose, m
+EYE_BOX = dict(x=(0.012, 0.085), z=(0.322, 0.386), y_max=-0.045)  # rest pose, m (boy-v1)
+# A7.G: --face-dz shifts every face height above (eyes, brows, mouth, review cameras) for another baby
+# whose face sits higher (+) or lower (-) than boy-v1 at the same 0.5 m height (girl-v1: -0.005, see tripo_prepare.sh).
+FACE_DZ = 0.0
+FACE_DY = 0.0  # --face-dy: the same for depth (+ = the face sits further back than boy-v1's)
 PAD_X, PAD_Z = 1.16, 1.28      # cover ellipse / open-eye extent
 FEATHER = 0.30                 # feather band, fraction of the cover radius
 RING = (1.38, 1.95)            # skin sample ring, in cover radii
@@ -95,8 +99,8 @@ def raster(me, Wd, Ht, sel):
 def measure_eyes(px, P):
     has = ~np.isnan(P[..., 0])
     x, y, z = P[..., 0], P[..., 1], P[..., 2]
-    box = has & (np.abs(x) > EYE_BOX["x"][0]) & (np.abs(x) < EYE_BOX["x"][1]) & (z > EYE_BOX["z"][0]) \
-        & (z < EYE_BOX["z"][1]) & (y < EYE_BOX["y_max"])
+    box = has & (np.abs(x) > EYE_BOX["x"][0]) & (np.abs(x) < EYE_BOX["x"][1]) & (z > EYE_BOX["z"][0] + FACE_DZ) \
+        & (z < EYE_BOX["z"][1] + FACE_DZ) & (y < EYE_BOX["y_max"] + FACE_DY)
     eye = box & ((lum(px) < 0.38) | ((lum(px) > 0.84) & (sat(px) < 0.14)))
     out = {}
     for s, sg in (("L", 1), ("R", -1)):
@@ -107,7 +111,7 @@ def measure_eyes(px, P):
         out[s] = dict(cx=(x0 + x1) / 2, cz=(z0 + z1) / 2, rx=(x1 - x0) / 2, rz=(z1 - z0) / 2, n=int(m.sum()))
     sym = {k: (out["L"][k] + out["R"][k]) / 2 for k in ("cx", "cz")}
     sym.update({k: max(out["L"][k], out["R"][k]) for k in ("rx", "rz")})
-    brow = has & (z > 0.386) & (z < 0.415) & (np.abs(x) < 0.085) & (sat(px) > 0.3) & (lum(px) < 0.65) & (y < -0.03)
+    brow = has & (z > 0.386 + FACE_DZ) & (z < 0.415 + FACE_DZ) & (np.abs(x) < 0.085) & (sat(px) > 0.3) & (lum(px) < 0.65) & (y < -0.03 + FACE_DY)
     return out, sym, np.median(px[brow][:, :3], 0), int(brow.sum())
 
 
@@ -117,7 +121,7 @@ def paint(px, P, E, brow_col):
     Rx, Rz = E["rx"] * PAD_X, E["rz"] * PAD_Z
     q = np.sqrt(((ax - E["cx"]) / Rx) ** 2 + ((z - E["cz"]) / Rz) ** 2)
     q[~has] = 99
-    front = has & (P[..., 1] < -0.03)
+    front = has & (P[..., 1] < -0.03 + FACE_DY)
     q[~front] = 99
     out = px.copy()
     cover = 1.0 - smooth(1.0, 1.0 + FEATHER, q)
@@ -213,7 +217,7 @@ def review(src, tex_path, out_dir, E):
     closed = bpy.data.images.load(tex_path)
     mat = body.data.materials[0]
     tex_nodes = [n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE"]
-    c = Vector((0, -0.05, E["cz"]))
+    c = Vector((0, -0.05 + FACE_DY, E["cz"]))
     shots = [("front", (0, -1, 0.0), 0.16), ("q34_L", (0.6, -0.8, 0.05), 0.16), ("q34_R", (-0.6, -0.8, 0.05), 0.16),
              ("eyes", (0, -1, 0.0), 0.11), ("low", (0, -0.9, -0.35), 0.17), ("high", (0, -0.75, 0.65), 0.17)]
     files = []
@@ -295,6 +299,9 @@ def main():
     a = sys.argv[sys.argv.index("--") + 1:]
     opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
     src, dst, rev = opt("--in"), opt("--out"), opt("--review")
+    global FACE_DZ, FACE_DY
+    FACE_DZ = float(opt("--face-dz", "0"))
+    FACE_DY = float(opt("--face-dy", "0"))
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=src)
     body = next(o for o in bpy.data.objects if o.type == "MESH" and o.modifiers)
@@ -303,7 +310,7 @@ def main():
     px = np.array(img.pixels[:], dtype=np.float64).reshape(Ht, Wd, 4)
     me = body.data
     me.calc_loop_triangles()
-    P = raster(me, Wd, Ht, lambda c: (c[:, 1] < -0.02) & (c[:, 2] > 0.29) & (np.abs(c[:, 0]) < 0.14))
+    P = raster(me, Wd, Ht, lambda c: (c[:, 1] < -0.02 + FACE_DY) & (c[:, 2] > 0.29 + FACE_DZ) & (np.abs(c[:, 0]) < 0.14))
     per, E, brow, nb = measure_eyes(px, P)
     out, changed, info = paint(px, P, E, brow)
     out, ng = gutter(px, out, P, changed, GUTTER)

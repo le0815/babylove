@@ -24,7 +24,9 @@ Run (Blender 5.3 flatpak, absolute paths, one Blender at a time):
   flatpak run org.blender.Blender -b --factory-startup \
       -P <repo>/assets/3d/scripts/tripo_expressions.py -- --in <repo>/assets/3d/build/tripo/boy-v1-tex.glb \
       --out <repo>/public/assets/3d [--only happy,cry] [--review <repo>/assets/previews/3d/expressions] \
-      [--closed <repo>/public/assets/3d/boy_v1_tex_eyes_closed.jpg]
+      [--closed <repo>/public/assets/3d/boy_v1_tex_eyes_closed.jpg] [--prefix boy_v1] [--face-dz 0] [--face-dy 0]
+--prefix names the output files (<prefix>_face_<name>.jpg); --face-dz shifts the face heights (see
+tripo_eyes_closed.FACE_DZ) for a baby whose face sits higher / lower than boy-v1.
 --review renders, per expression, a face close-up front and both 3/4 views (1024 px JPEG, about
 3x phone density) and contact sheets of all faces (neutral, eyes_closed, the seven new ones):
 close-up and in-game framing (whole baby, 390 px tiles).
@@ -73,7 +75,7 @@ class Face:
         self.px = px
         self.H, self.W = px.shape[:2]
         flatP = P.reshape(-1, 3)
-        front = ~np.isnan(flatP[:, 0]) & (flatP[:, 1] < -0.03)
+        front = ~np.isnan(flatP[:, 0]) & (flatP[:, 1] < -0.03 + EC.FACE_DY)
         self.F = np.flatnonzero(front)
         self.x = flatP[self.F, 0].astype(np.float64)
         self.z = flatP[self.F, 2].astype(np.float64)
@@ -239,7 +241,8 @@ class Rig:
 def measure_brows(face):
     c = face.base
     L, S = c.mean(1), c.max(1) - c.min(1)
-    m = (face.z > 0.384) & (face.z < 0.42) & (np.abs(face.x) < 0.09) & (np.abs(face.x) > 0.02) & (S > 0.3) & (L < 0.68)
+    dz = EC.FACE_DZ
+    m = (face.z > 0.384 + dz) & (face.z < 0.42 + dz) & (np.abs(face.x) < 0.09) & (np.abs(face.x) > 0.02) & (S > 0.3) & (L < 0.68)
     out = {}
     for s, sg in (("L", 1), ("R", -1)):
         mm = m & (face.x * sg > 0)
@@ -253,13 +256,14 @@ def measure_brows(face):
 
 def measure_mouth(face):
     """The baked smile line: texels clearly darker than the skin around them, below the nose."""
-    k = face.box(-0.035, 0.035, 0.292, 0.314)
+    dz = EC.FACE_DZ
+    k = face.box(-0.035, 0.035, 0.292 + dz, 0.314 + dz)
     c = face.base[k]
     L = c.mean(1)
     # local reference: median luminance of the box
     dark = L < np.median(L) - 0.035
     if dark.sum() < 20:
-        return dict(cx=0.0, cz=0.3045, rx=0.0195, n=int(dark.sum()), measured=False)
+        return dict(cx=0.0, cz=0.3045 + dz, rx=0.0195, n=int(dark.sum()), measured=False)
     X, Z = face.x[k][dark], face.z[k][dark]
     x0, x1 = np.percentile(X, [1, 99])
     centre = np.abs(X) < 0.006
@@ -580,7 +584,7 @@ def review(src, textures, out_dir, R, closed=None):
         faces.append(("eyes_closed", bpy.data.images.load(closed)))
     for n, p in textures:
         faces.append((n, bpy.data.images.load(p)))
-    c = Vector((0, -0.05, 0.336))
+    c = Vector((0, -0.05 + EC.FACE_DY, 0.336 + EC.FACE_DZ))
     tmp = []
     close_tiles, game_tiles = [], []
     for name, im in faces:
@@ -602,7 +606,7 @@ def review(src, textures, out_dir, R, closed=None):
         # in-game-like framing: the whole baby, slightly from above, 390 px tile
         sc.render.resolution_x, sc.render.resolution_y = 390, 520
         sc.render.image_settings.file_format = "PNG"
-        PT.look(cam, Vector((0, -0.05, 0.27)), (0, -1, 0.25), 0.62)
+        PT.look(cam, Vector((0, -0.05 + EC.FACE_DY, 0.27 + EC.FACE_DZ)), (0, -1, 0.25), 0.62)
         p = os.path.join(out_dir, "_game_%s.png" % name)
         sc.render.filepath = p
         bpy.ops.render.render(write_still=True)
@@ -641,6 +645,9 @@ def main():
     only = opt("--only")
     names = only.split(",") if only else NAMES
     closed = opt("--closed")
+    prefix = opt("--prefix", "boy_v1")  # A7.G: girl_v1 -> girl_v1_face_<name>.jpg
+    EC.FACE_DZ = float(opt("--face-dz", "0"))
+    EC.FACE_DY = float(opt("--face-dy", "0"))
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=src)
     body = next(o for o in bpy.data.objects if o.type == "MESH" and o.modifiers)
@@ -649,7 +656,7 @@ def main():
     px = np.array(img.pixels[:], dtype=np.float64).reshape(Ht, Wd, 4)
     me = body.data
     me.calc_loop_triangles()
-    P = EC.raster(me, Wd, Ht, lambda c: (c[:, 1] < -0.02) & (c[:, 2] > 0.25) & (np.abs(c[:, 0]) < 0.15))
+    P = EC.raster(me, Wd, Ht, lambda c: (c[:, 1] < -0.02 + EC.FACE_DY) & (c[:, 2] > 0.25 + EC.FACE_DZ) & (np.abs(c[:, 0]) < 0.15))
     per, E, brow_col, nb = EC.measure_eyes(px, P)
     face = Face(px, P)
     face.Pcov = EC.raster(me, Wd, Ht, lambda c: np.ones(len(c), bool))
@@ -666,7 +673,7 @@ def main():
     for name in names:
         c = paint(face, R, cache, name)
         out, nch, ng = to_image(face, c)
-        path = os.path.join(out_dir, "boy_v1_face_%s.jpg" % name)
+        path = os.path.join(out_dir, "%s_face_%s.jpg" % (prefix, name))
         size = save_jpeg(out, path)
         rep["files"][name] = dict(bytes=size, texels_changed=nch, gutter=ng)
         made.append((name, path))

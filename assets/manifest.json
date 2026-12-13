@@ -33,6 +33,12 @@
       "preload": false
     },
     {
+      "key": "char_baby_girl_newborn_tripo_v1",
+      "file": "/assets/3d/char_baby_girl_newborn_tripo_v1.glb",
+      "type": "glb",
+      "preload": false
+    },
+    {
       "key": "room_kitchen",
       "file": "/assets/3d/room_kitchen.glb",
       "type": "glb",
@@ -99,6 +105,55 @@
     {
       "key": "boy_v1_face_surprise",
       "file": "/assets/3d/boy_v1_face_surprise.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "girl_v1_tex_eyes_closed",
+      "file": "/assets/3d/girl_v1_tex_eyes_closed.jpg",
+      "type": "texture",
+      "room": "sleep",
+      "preload": false
+    },
+    {
+      "key": "girl_v1_face_happy",
+      "file": "/assets/3d/girl_v1_face_happy.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "girl_v1_face_cry",
+      "file": "/assets/3d/girl_v1_face_cry.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "girl_v1_face_pout",
+      "file": "/assets/3d/girl_v1_face_pout.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "girl_v1_face_sleepy",
+      "file": "/assets/3d/girl_v1_face_sleepy.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "girl_v1_face_yawn",
+      "file": "/assets/3d/girl_v1_face_yawn.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "girl_v1_face_suck",
+      "file": "/assets/3d/girl_v1_face_suck.jpg",
+      "type": "texture",
+      "preload": false
+    },
+    {
+      "key": "girl_v1_face_surprise",
+      "file": "/assets/3d/girl_v1_face_surprise.jpg",
       "type": "texture",
       "preload": false
     },

@@ -1,0 +1,76 @@
+{
+  "ST": {
+    "upper": [
+      0.05,
+      0.62,
+      -0.78
+    ],
+    "fore": [
+      0.24,
+      0.46,
+      -0.85
+    ],
+    "hand": [
+      0.22,
+      0.32,
+      -0.92
+    ]
+  },
+  "HC": {
+    "lean": 6,
+    "arm": {
+      "fit": true,
+      "iters": 30
+    }
+  },
+  "TB": {
+    "arm": {
+      "fit": true,
+      "iters": 30
+    }
+  },
+  "LI": {
+    "arm": {
+      "fit": true,
+      "iters": 30
+    }
+  },
+  "BI": {
+    "arm": {
+      "T": [
+        0.062,
+        0.03,
+        0.15
+      ],
+      "band": [
+        0.005,
+        0.01
+      ]
+    }
+  },
+  "tripo_reactions.MOUTH": [
+    110,
+    0,
+    15
+  ],
+  "tripo_reactions.EYE": [
+    96,
+    42,
+    71
+  ],
+  "tripo_reactions.CHEEK": [
+    72,
+    80,
+    3
+  ],
+  "tripo_sleep.STRETCH": [
+    26,
+    116,
+    16
+  ],
+  "tripo_sleep.RUB": [
+    34,
+    106,
+    10
+  ]
+}

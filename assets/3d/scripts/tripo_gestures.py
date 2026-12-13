@@ -460,6 +460,7 @@ def kseq(*pairs):
     return [(a, b) for a, b in pairs]
 
 
+TP.apply_pose_set(globals(), "tripo_gestures")  # A7.G: per-baby overrides (see tripo_poses.pose_set)
 GEST = {}
 
 

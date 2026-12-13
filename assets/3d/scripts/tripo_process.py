@@ -21,7 +21,8 @@ npm run assets:3d compresses later):
 Run (Blender 5.3 flatpak, absolute paths, one Blender at a time):
   flatpak run org.blender.Blender -b --factory-startup \
       -P <repo>/assets/3d/scripts/tripo_process.py -- --repo <repo> [--babies boy-v1,...] \
-      [--height 0.5] [--finger-src boy-h4=girl-h1] [--in <prepared.glb> --name <baby>]
+      [--height 0.5] [--finger-src boy-h4=girl-h1] [--in <prepared.glb> --name <baby>] [--smooth-iters N] [--sym 1]
+--sym 1: mirror-average the skin weights and the L_ / R_ joints (symmetrize(), A7.G girl-v1-tex).
 Default: all 10 babies, boy-h4 with fingers from girl-h1.
 """
 import json
@@ -58,7 +59,7 @@ HAND_BLEND = (-0.15, 0.05)  # hand-local x (in hand lengths): original -> transf
 def args():
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     o = {"repo": None, "babies": None, "height": "0.5", "finger-src": "boy-h4=girl-h1", "in": None,
-         "name": None, "smooth-iters": None}
+         "name": None, "smooth-iters": None, "sym": None}
     for i in range(0, len(a), 2):
         o[a[i][2:]] = a[i + 1]
     if not o["repo"]:
@@ -334,6 +335,61 @@ def normalize_transform(arm, body, height):
     return s
 
 
+SYM_TOL = 0.006  # m: a vertex whose mirror point has no vertex this close keeps its own weights
+SYM_K = 4  # mirror weights: inverse-distance blend of this many vertices nearest the mirror point (the decimated
+           # mesh is not vertex-symmetric)
+
+
+def symmetrize(arm, body, names, W):
+    """A7.G (--sym 1, girl-v1-tex): Tripo's rig put the left wrist joint 5 mm behind the right one and gave
+    the left hand skin weight further up the forearm (same rig from a second rig task), so the two arms bent
+    differently. The mesh itself is symmetric: every vertex takes the mean of its own weights and its mirror
+    vertex's weights with left / right groups swapped (pruned, 4 influences, normalized), and every L_ / R_
+    bone pair gets the mirror-averaged head and tail. Mirror plane: x = Pelvis head x."""
+    c = float(arm.data.bones["Pelvis"].head_local[0])
+    co = coords(body)
+    kd = kdtree.KDTree(len(co))
+    for i, p in enumerate(co):
+        kd.insert(p, i)
+    kd.balance()
+    swap = []
+    for j, n in enumerate(names):
+        m = ("R_" + n[2:]) if n.startswith("L_") else ("L_" + n[2:]) if n.startswith("R_") else n
+        swap.append(names.index(m) if m in names else j)
+    W2 = W.copy()
+    matched, dmax = 0, 0.0
+    for i, p in enumerate(co):
+        near = kd.find_n((2 * c - p[0], p[1], p[2]), SYM_K)
+        if not near or near[0][2] > SYM_TOL:
+            continue
+        w = np.array([1.0 / max(d, 1e-5) for _, _, d in near])
+        Wm = sum(wk * W[j] for wk, (_, j, _) in zip(w, near)) / w.sum()
+        W2[i] = 0.5 * (W[i] + Wm[swap])
+        matched += 1
+        dmax = max(dmax, near[0][2])
+    W2[W2 < 0.01] = 0
+    for i in np.nonzero((W2 > 0).sum(1) > 4)[0]:
+        W2[i, np.argsort(W2[i])[:-4]] = 0
+    W2 /= np.maximum(W2.sum(1, keepdims=True), 1e-9)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    moved = {}
+    for b in sorted([b for b in eb if b.name.startswith("L_")], key=lambda b: len(b.parent_recursive)):
+        r = eb.get("R_" + b.name[2:])
+        if r is None:
+            continue
+        for attr in ("head", "tail"):
+            hl, hr = getattr(b, attr).copy(), getattr(r, attr).copy()
+            hx, hy, hz = (hl.x - hr.x) / 2, (hl.y + hr.y) / 2, (hl.z + hr.z) / 2
+            setattr(b, attr, Vector((c + hx, hy, hz)))
+            setattr(r, attr, Vector((c - hx, hy, hz)))
+            moved[b.name[2:]] = max(moved.get(b.name[2:], 0.0), round((hl - getattr(b, attr)).length * 1000, 2))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return W2, {"verts_mirrored": matched, "of": len(co), "max_mirror_gap_mm": round(dmax * 1000, 2),
+                "joint_moved_mm": {k: v for k, v in moved.items() if v >= 0.5}}
+
+
 def export(arm, body, path):
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
@@ -383,6 +439,9 @@ def main():
         names, W = delete_dead(arm, body, names, W)
         set_weights(body, names, W)
         info["scale"] = round(normalize_transform(arm, body, o["height"]), 5)
+        if o["sym"] == "1":
+            W, info["sym"] = symmetrize(arm, body, names, W)
+            set_weights(body, names, W)
         info.update(summary(arm, body, names, W))
         export(arm, body, os.path.join(dst, baby + ".glb"))
         report[baby] = info

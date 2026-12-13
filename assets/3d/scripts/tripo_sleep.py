@@ -125,6 +125,7 @@ def fingers_x(A, B, N, w, frames, s, extra=None):
 STRETCH = (26, 122, 8)   # beside the head, out and a little up (mm, f/l/u from the Head bone's rest head; mirrored for R)
 RUB = (34, 112, 2)       # the side of the head beside the cheek, just inside the stretch point (reachable: the
                          # face itself, like react_wake's cheek / eye anchors, is 30-70 mm out of these short arms' reach)
+TP.apply_pose_set(globals(), "tripo_sleep")  # A7.G: per-baby STRETCH / RUB
 SPECS = {}
 
 

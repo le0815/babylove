@@ -65,5 +65,19 @@
       "status": "success",
       "model": "01a23765-8fca-784e-bdb9-68d4b219f3b3"
     }
+  },
+  "girl-v1-tex": {
+    "texture": {
+      "task": "01a26d6f-9e3f-7497-988f-8faa3708a610",
+      "status": "success",
+      "model": "01a26d70-1a96-71cc-af45-c39593fc24d2",
+      "params": "same image, standard (2K), delight, texture_alignment original_image"
+    },
+    "rig": {
+      "task": "01a26d70-4263-70a8-8ce7-8f246e11d0b2",
+      "status": "success",
+      "model": "01a26d70-729f-7aef-b32a-fe8e2f81045e",
+      "params": "biped"
+    }
   }
 }
