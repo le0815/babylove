@@ -92,10 +92,15 @@ export class CareProps {
 
   constructor(
     private readonly models: Object3D,
-    private readonly baby: Object3D,
+    private baby: Object3D,
     private readonly space: StageSpace,
     private readonly getScene: () => Scene,
   ) {}
+
+  setBaby(baby: Object3D) {
+    this.reset();
+    this.baby = baby;
+  }
 
   get busy() {
     return this.flight !== undefined;

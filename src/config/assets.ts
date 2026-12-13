@@ -1,14 +1,37 @@
 import { idlePools } from './idlePools';
-import { bassinetClips, meshyBassinetClips } from './clipSets';
+import { bassinetClips, meshyBassinetClips, type ClipSet } from './clipSets';
+import { faceTextures } from './face';
 import { ITEMS } from './items';
+import { tripoRig } from './rigTripo';
+import type { SaveData } from '../core/save';
+
+export type BabyGender = SaveData['profile']['gender'];
+
+export const babyModelKeys = {
+  boy: 'char_baby_boy_newborn_tripo_v1',
+  girl: 'char_baby_girl_newborn_tripo_v1',
+} as const satisfies Record<BabyGender, string>;
+export const legacyBabyKey = 'char_baby_boy_newborn';
+
+export function selectBabyConfig(
+  gender: BabyGender,
+  requestedClips: ClipSet,
+  legacy = false,
+) {
+  return {
+    key: legacy ? legacyBabyKey : babyModelKeys[gender],
+    faces: legacy ? undefined : faceTextures[gender],
+    clipSet: !legacy && gender === 'boy' ? requestedClips : 'false',
+  } as const;
+}
+
 export const newbornItems = {
   key: 'items_newborn',
   nodes: Object.keys(ITEMS).map((key) => 'item_' + key),
   children: { item_music_mobile: ['spin'], item_wet_wipe: ['lid', 'wipe'] },
 };
-import { tripoRig } from './rigTripo';
 export const tripoContract = {
-  key: 'char_baby_boy_newborn_tripo_v1',
+  key: babyModelKeys.boy,
   clips: [
     'idle_bounce',
     'wave_arms',

@@ -1,18 +1,26 @@
 import { CHARACTER } from './character';
 import type { Reaction, Zone } from '../core/animState';
 
-export const faceTextures = {
-  eyes_closed: 'boy_v1_tex_eyes_closed',
-  surprise: 'boy_v1_face_surprise',
-  happy: 'boy_v1_face_happy',
-  sleepy: 'boy_v1_face_sleepy',
-  yawn: 'boy_v1_face_yawn',
-  cry: 'boy_v1_face_cry',
-  pout: 'boy_v1_face_pout',
-  suck: 'boy_v1_face_suck',
-} as const;
+function expressionAtlases(prefix: string) {
+  return {
+    eyes_closed: prefix + '_tex_eyes_closed',
+    surprise: prefix + '_face_surprise',
+    happy: prefix + '_face_happy',
+    sleepy: prefix + '_face_sleepy',
+    yawn: prefix + '_face_yawn',
+    cry: prefix + '_face_cry',
+    pout: prefix + '_face_pout',
+    suck: prefix + '_face_suck',
+  };
+}
 
-export type FaceKey = 'neutral' | keyof typeof faceTextures;
+export const faceTextures = {
+  boy: expressionAtlases('boy_v1'),
+  girl: expressionAtlases('girl_v1'),
+};
+
+export type FaceAtlases = ReturnType<typeof expressionAtlases>;
+export type FaceKey = 'neutral' | keyof FaceAtlases;
 
 export const reactionFaces = {
   laugh: 'happy',

@@ -1,4 +1,4 @@
-import { TextureLoader, SRGBColorSpace, type Texture } from 'three';
+import { FileLoader, TextureLoader, SRGBColorSpace, type Texture } from 'three';
 import {
   GLTFLoader,
   type GLTF,
@@ -10,6 +10,7 @@ export class AssetLoader {
   private readonly gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private readonly entries: Map<string, ManifestEntry>;
   private readonly cache = new Map<string, Promise<GLTF>>();
+  private readonly modelBytes = new Map<string, Promise<ArrayBuffer>>();
 
   constructor(source: AssetManifest = manifest) {
     this.entries = new Map(source.assets.map((entry) => [entry.key, entry]));
@@ -28,11 +29,34 @@ export class AssetLoader {
     return texture;
   }
 
-  async load(key: string): Promise<GLTF> {
+  async load(
+    key: string,
+    ownership: 'shared' | 'owned' = 'shared',
+  ): Promise<GLTF> {
     const entry = this.entries.get(key);
     if (!entry) throw new Error(`Unknown asset key: ${key}`);
     if (entry.type !== 'glb')
       throw new Error(`Asset "${key}" has unsupported type "${entry.type}".`);
+
+    if (ownership === 'owned') {
+      // Keep the download available for reselection without retaining a disposed rig.
+      let bytes = this.modelBytes.get(key);
+      if (!bytes) {
+        bytes = new FileLoader<ArrayBuffer>()
+          .setResponseType('arraybuffer')
+          .loadAsync(entry.file)
+          .catch((error: unknown) => {
+            this.modelBytes.delete(key);
+            throw error;
+          });
+        this.modelBytes.set(key, bytes);
+      }
+      const asset = await bytes;
+      return this.gltf.parseAsync(
+        asset,
+        entry.file.slice(0, entry.file.lastIndexOf('/') + 1),
+      );
+    }
 
     const cached = this.cache.get(key);
     if (cached) return cached;

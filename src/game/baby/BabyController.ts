@@ -137,7 +137,7 @@ export class BabyController {
     now: number,
     private readonly rng = Math.random,
     private readonly pose = 'pose_bouncer',
-    private readonly meshy?: MeshyClips,
+    private meshy?: MeshyClips,
   ) {
     this.clips = new Map(
       asset.animations.map((clip) => [clip.name, sanitizeAnimationClip(clip)]),
@@ -235,6 +235,10 @@ export class BabyController {
     if (this.tripoClips) this.capturePose();
     this.morph('smile', 0.22);
     this.applyMorphs();
+  }
+
+  setMeshyClips(meshy: MeshyClips) {
+    this.meshy = meshy;
   }
 
   get petting(): boolean {

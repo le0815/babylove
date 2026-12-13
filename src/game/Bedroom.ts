@@ -12,7 +12,7 @@ import {
   createLighting,
 } from './roomScene';
 import { CHARACTER } from '../config/character';
-import { tripoContract } from '../config/assets';
+import { selectBabyConfig } from '../config/assets';
 import { RENDER } from '../config/render';
 import { AssetLoader } from './assets/AssetLoader';
 import { createContactShadow } from './fx/ContactShadow';
@@ -29,7 +29,7 @@ export async function loadBedroom(
   await loader.preload();
   const [room, baby] = await Promise.all([
     loader.load('room_bedroom'),
-    loader.load(legacy ? 'char_baby_boy_newborn' : tripoContract.key),
+    loader.load(selectBabyConfig('boy', 'false', legacy).key),
   ]);
 
   const mainCamera = room.scene.getObjectByName('cam_main');

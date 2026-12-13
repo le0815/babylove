@@ -1,4 +1,3 @@
-import { addCareColliders } from './BabySurface';
 import { trayConfig } from '../config/itemTray';
 import type { Inventory } from '../core/inventory';
 import {
@@ -14,8 +13,13 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { newbornItems, tripoContract } from '../config/assets';
+import {
+  newbornItems,
+  selectBabyConfig,
+  type BabyGender,
+} from '../config/assets';
 import type { ClipSet } from '../config/clipSets';
+import type { ReactionPose } from '../config/reactionClips';
 import {
   changingView,
   screenConfig,
@@ -25,12 +29,10 @@ import {
 } from '../config/screens';
 import { RENDER } from '../config/render';
 import { AssetLoader } from './assets/AssetLoader';
-import { FaceTextures } from './baby/FaceTextures';
+import { prepareBabyModel } from './baby/BabyModel';
 import { MeshyClips } from './baby/MeshyClips';
-import { attachTripoFingers } from './baby/TripoPose';
 import { createSoftMaterials } from './materials';
 import {
-  addTripoColliders,
   applyBakedMaterials,
   createLighting,
   registerColliders,
@@ -43,13 +45,68 @@ export async function createRoomManager(
   maxParticles: number,
   legacy: boolean,
   clipSet: ClipSet = 'false',
+  gender: BabyGender = 'boy',
 ) {
   const loader = new AssetLoader();
-  const meshy = new MeshyClips(legacy ? 'false' : clipSet, loader);
-  const [baby, items] = await Promise.all([
-    loader.load(legacy ? 'char_baby_boy_newborn' : tripoContract.key),
+  const materials = createSoftMaterials(
+    renderer,
+    legacy ? undefined : RENDER.materials.tripo,
+  );
+  const boyClips = new MeshyClips(clipSet, loader);
+  const defaultClips = new MeshyClips('false', loader);
+  const warned = new Set<string>();
+  function warn(message: string) {
+    if (import.meta.env.DEV && !warned.has(message)) {
+      console.warn(message);
+      warned.add(message);
+    }
+  }
+
+  type Model = ReturnType<typeof prepareBabyModel> & { key: string };
+  let girlUnavailable = false;
+  async function loadBaby(gender: BabyGender, current?: Model): Promise<Model> {
+    const config = selectBabyConfig(gender, clipSet, legacy);
+    if (current?.key === config.key) return current;
+    if (!legacy && gender === 'girl') {
+      if (!girlUnavailable) {
+        try {
+          if (loader.has(config.key)) return await loadModel(config);
+        } catch {
+          // The optional model may be listed before its file is available.
+        }
+        girlUnavailable = true;
+        warn(
+          config.key +
+            ' unavailable; using ' +
+            selectBabyConfig('boy', clipSet).key,
+        );
+      }
+      return loadBaby('boy', current);
+    }
+    return loadModel(config);
+  }
+  async function loadModel({
+    key,
+    faces,
+  }: ReturnType<typeof selectBabyConfig>) {
+    const asset = await loader.load(key, 'owned');
+    return {
+      key,
+      ...prepareBabyModel(asset, faces, loader, renderer, materials),
+    };
+  }
+  function clipsFor(gender: BabyGender) {
+    return selectBabyConfig(gender, clipSet, legacy).clipSet === 'false'
+      ? defaultClips
+      : boyClips;
+  }
+
+  const [initialModel, items] = await Promise.all([
+    loadBaby(gender),
     loader.load(newbornItems.key),
   ]);
+  let model = initialModel;
+  let meshy = clipsFor(gender);
   const blanket = items.scene.getObjectByName('item_warm_blanket')!;
   const mobile = items.scene.getObjectByName('item_music_mobile')!;
   const spin = mobile.getObjectByName('spin')!;
@@ -71,30 +128,6 @@ export async function createRoomManager(
     ),
     new MeshStandardMaterial({ color: 0xf5dac1, roughness: 0.8 }),
   );
-  if (!legacy) addTripoColliders(baby.scene);
-  const babyColliders = registerColliders(baby.scene);
-  const careColliders = legacy
-    ? babyColliders
-    : addCareColliders(baby.scene, babyColliders);
-  const materials = createSoftMaterials(
-    renderer,
-    legacy ? undefined : RENDER.materials.tripo,
-  );
-  materials.apply(baby.scene, 'character');
-  if (!legacy)
-    attachTripoFingers(baby.scene, (prop) =>
-      materials.apply(prop, 'character'),
-    );
-  const faces = legacy
-    ? undefined
-    : new FaceTextures(baby.scene, loader, renderer);
-  const warned = new Set<string>();
-  function warn(message: string) {
-    if (import.meta.env.DEV && !warned.has(message)) {
-      console.warn(message);
-      warned.add(message);
-    }
-  }
   const particles = new Particles(maxParticles);
   function prepare(asset: GLTF, key: string) {
     const root = asset.scene;
@@ -175,19 +208,24 @@ export async function createRoomManager(
   let screen: ScreenKey = 'home';
   let mode: BathMode = 'tub';
   let lampOn = true;
+  let applyView: (asleep?: boolean) => {
+    clip: string;
+    reactionPose: ReactionPose;
+    restLegs: boolean;
+  };
   let activeShadow: ReturnType<typeof createContactShadow>;
   function placeBaby(
     transform: Pick<typeof screens.sleep, 'offset' | 'rotation'>,
     scale: number,
   ) {
-    baby.scene.position.fromArray(transform.offset);
+    model.asset.scene.position.fromArray(transform.offset);
     const [x, y, z] = transform.rotation;
-    baby.scene.rotation.set(
+    model.asset.scene.rotation.set(
       MathUtils.degToRad(x),
       MathUtils.degToRad(y),
       MathUtils.degToRad(z),
     );
-    baby.scene.scale.setScalar(scale);
+    model.asset.scene.scale.setScalar(scale);
   }
 
   async function resolve(key: ScreenKey, bath: BathMode, review = false) {
@@ -227,14 +265,15 @@ export async function createRoomManager(
     if (!(node instanceof PerspectiveCamera))
       warn('Missing camera: ' + placement.camera);
     if (!anchor) warn('Missing anchor: ' + placement.anchor);
-    return (applyAsleep = !lampOn) => {
+    return function apply(applyAsleep = !lampOn) {
+      applyView = apply;
       lampOn = !applyAsleep;
       const requestedClip =
         key === 'sleep' && applyAsleep ? screens.sleep.asleepClip : view.clip;
       const clip =
         !review &&
         (meshy.idlePool(requestedClip) ||
-          baby.animations.some((c) => c.name === requestedClip))
+          model.asset.animations.some((c) => c.name === requestedClip))
           ? requestedClip
           : screenConfig.fallbackClip;
       if (clip !== requestedClip && !legacy && !review)
@@ -246,7 +285,7 @@ export async function createRoomManager(
       const bouncer = loaded.root.getObjectByName('bouncer');
       if (bouncer) bouncer.visible = !fallback || !standing;
       const surface = anchor ?? loaded.anchor;
-      surface.add(baby.scene);
+      surface.add(model.asset.scene);
       if (key === 'sleep') {
         surface.add(blanket, mobile);
         if (!fallback) surface.add(mobileStand);
@@ -260,9 +299,9 @@ export async function createRoomManager(
           : screenConfig.fallbackPose[view.clip];
       placeBaby(transform, authored ? view.scale : placement.scale);
       if (legacy && fallback) {
-        baby.scene.position.set(0, 0, 0);
-        baby.scene.rotation.set(0, 0, 0);
-        baby.scene.scale.setScalar(1);
+        model.asset.scene.position.set(0, 0, 0);
+        model.asset.scene.rotation.set(0, 0, 0);
+        model.asset.scene.scale.setScalar(1);
       }
       loaded.scene.add(particles.mesh);
       for (const shadow of loaded.shadows.values()) shadow.mesh.visible = false;
@@ -273,7 +312,7 @@ export async function createRoomManager(
             ? loaded.root.getObjectByName(lying ? 'bassinet' : 'bouncer')
             : undefined;
         shadow = createContactShadow(
-          lying && !fallback ? surface : baby.scene,
+          lying && !fallback ? surface : model.asset.scene,
           surface,
           furniture
             ? {
@@ -285,9 +324,9 @@ export async function createRoomManager(
         loaded.scene.add(shadow.mesh);
         loaded.shadows.set(surface.name, shadow);
       }
-      shadow.update();
+      shadow.update(lying && !fallback ? surface : model.asset.scene);
       activeShadow = shadow;
-      shadow.mesh.visible = baby.scene.visible;
+      shadow.mesh.visible = model.asset.scene.visible;
       const night = view.lighting === 'night';
       loaded.lighting.preset(
         night ? screenConfig.sleepDaylight : 1,
@@ -304,20 +343,55 @@ export async function createRoomManager(
     };
   }
   return {
-    baby,
-    meshy,
-    faces,
+    get baby() {
+      return model.asset;
+    },
+    get babyModel() {
+      return model.key;
+    },
+    get meshy() {
+      return meshy;
+    },
+    get faces() {
+      return model.faces;
+    },
+    async selectBaby(
+      gender: BabyGender,
+      isCurrent: () => boolean,
+      beforeReplace: () => void,
+    ) {
+      const next = await loadBaby(gender, model);
+      const clips = clipsFor(gender);
+      if (next === model && clips === meshy) return;
+      await clips.prepare(screen === 'sleep');
+      if (!isCurrent()) {
+        if (next !== model) next.dispose();
+        return;
+      }
+      if (next !== model) {
+        beforeReplace();
+        next.asset.scene.visible = model.asset.scene.visible;
+        model.dispose();
+        model = next;
+      }
+      meshy = clips;
+      return applyView();
+    },
     itemModels: items.scene,
     showBaby(visible: boolean) {
-      baby.scene.visible = activeShadow.mesh.visible = visible;
+      model.asset.scene.visible = activeShadow.mesh.visible = visible;
     },
     showOwned(inventory: Inventory) {
       blanket.visible = screen === 'sleep' && !!inventory.owned.warm_blanket;
       mobile.visible = screen === 'sleep' && !!inventory.owned.music_mobile;
       mobileStand.visible = mobile.visible;
     },
-    babyColliders,
-    careColliders,
+    get babyColliders() {
+      return model.colliders;
+    },
+    get careColliders() {
+      return model.careColliders;
+    },
     particles,
     resolve,
     get scene() {
@@ -349,7 +423,7 @@ export async function createRoomManager(
       const available =
         !legacy &&
         (meshy.idlePool(target) ||
-          baby.animations.some((clip) => clip.name === target));
+          model.asset.animations.some((clip) => clip.name === target));
       if (available) placeBaby(screens.sleep, screens.sleep.scale);
       return target;
     },

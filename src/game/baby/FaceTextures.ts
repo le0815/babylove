@@ -5,19 +5,21 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
-import { faceConfig, faceTextures, type FaceKey } from '../../config/face';
+import { faceConfig, type FaceAtlases, type FaceKey } from '../../config/face';
 import type { AssetLoader } from '../assets/AssetLoader';
 
 export class FaceTextures {
   private readonly maps = new Map<MeshStandardMaterial, Texture>();
   private readonly cache = new Map<string, Texture>();
   private started = false;
+  private disposed = false;
   private current: FaceKey = 'neutral';
 
   constructor(
     baby: Object3D,
     private readonly loader: AssetLoader,
     private readonly renderer: WebGLRenderer,
+    private readonly atlases: FaceAtlases,
   ) {
     baby.traverse((node) => {
       if (!(node instanceof SkinnedMesh)) return;
@@ -33,7 +35,7 @@ export class FaceTextures {
 
   set(face: FaceKey) {
     const map =
-      face === 'neutral' ? undefined : this.cache.get(faceTextures[face]);
+      face === 'neutral' ? undefined : this.cache.get(this.atlases[face]);
     const current = map ? face : 'neutral';
     if (current === this.current) return;
     for (const [material, base] of this.maps) material.map = map ?? base;
@@ -41,24 +43,35 @@ export class FaceTextures {
   }
 
   preload() {
-    if (this.started) return;
+    if (this.started || this.disposed) return;
     this.started = true;
     const base = this.maps.values().next().value;
     if (base) void this.load(base);
   }
 
+  dispose() {
+    this.disposed = true;
+    this.set('neutral');
+    for (const map of this.cache.values()) map.dispose();
+    this.cache.clear();
+    this.maps.clear();
+  }
+
   private async load(base: Texture) {
     // Fetch together, but prepare and upload at most one atlas per frame.
-    const pending = Object.values(faceTextures).map(
+    const pending = Object.values(this.atlases).map(
       (key) => [key, this.loader.loadTexture(key).catch(() => null)] as const,
     );
     for (const [key, texture] of pending) {
+      const map = await texture;
       try {
-        const map = await texture;
+        if (this.disposed) continue;
         if (!map) throw new Error('Missing texture');
         const image = map.image as HTMLImageElement;
         await image.decode();
+        if (this.disposed) continue;
         await new Promise(requestAnimationFrame);
+        if (this.disposed) continue;
         const scale = Math.min(
           1,
           faceConfig.textureMaxSize / Math.max(image.width, image.height),
@@ -91,8 +104,10 @@ export class FaceTextures {
         this.renderer.initTexture(map);
         this.cache.set(key, map);
       } catch {
-        if (import.meta.env.DEV)
+        if (import.meta.env.DEV && !this.disposed)
           console.warn('Optional face texture unavailable: ' + key);
+      } finally {
+        if (!this.cache.has(key)) map?.dispose();
       }
     }
   }

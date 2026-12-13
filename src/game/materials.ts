@@ -68,6 +68,7 @@ export function createSoftMaterials(
       material.envMap = getEyeEnvironment();
       material.envMapIntensity = eye.dayReflection;
       eyes.add(material);
+      material.addEventListener('dispose', () => eyes.delete(material));
     }
 
     material.customProgramCacheKey = () =>
@@ -195,7 +196,7 @@ export function createSoftMaterials(
     return material;
   }
 
-  const cache = new Map<
+  const cache = new WeakMap<
     MeshStandardMaterial,
     Map<string, MeshStandardMaterial>
   >();

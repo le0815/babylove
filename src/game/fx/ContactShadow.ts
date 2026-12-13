@@ -113,17 +113,17 @@ export function createContactShadow(
   const pointOnPlane = surface
     .getWorldPosition(new Vector3())
     .addScaledVector(normal, surfaceOffset);
-  const hips = root.getObjectByName('hips') ?? root;
   const projected = new Vector3();
 
-  function update() {
+  function update(target: Object3D) {
     if (furniture) return;
+    const hips = target.getObjectByName('hips') ?? target;
     hips.getWorldPosition(mesh.position);
     projected.subVectors(pointOnPlane, mesh.position);
     mesh.position.addScaledVector(normal, projected.dot(normal));
   }
 
-  update();
+  update(root);
   return {
     mesh,
     update,

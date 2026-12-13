@@ -40,7 +40,17 @@ export class ReactionFx {
     this.headTop = rig.getObjectByName('head_top');
     this.eyes = [rig.getObjectByName('eye_L'), rig.getObjectByName('eye_R')];
     this.baseFov = camera.fov;
-    baby.events.on('reactionStarted', (event) => this.onReaction(event));
+    this.unsubscribe = baby.events.on('reactionStarted', (event) =>
+      this.onReaction(event),
+    );
+  }
+
+  private readonly unsubscribe: () => void;
+
+  dispose() {
+    this.unsubscribe();
+    this.camera.fov = this.baseFov;
+    this.camera.updateProjectionMatrix();
   }
 
   private onReaction({

@@ -2,6 +2,7 @@ import { reactionClips } from './config/reactionClips';
 import { GameAudio } from './game/Audio';
 import { itemSounds, reactionSounds } from './config/audio';
 import { faceTextures, type FaceKey } from './config/face';
+import type { BabyGender } from './config/assets';
 import { clipSetQuery, type ClipSet } from './config/clipSets';
 import { parseClipSet } from './core/clipSet';
 import {
@@ -88,6 +89,7 @@ declare global {
       readonly mode: BathMode | null;
       readonly idleClip: string | null;
       readonly clipSet: ClipSet;
+      readonly babyModel: string | null;
       readonly clipTime: number | null;
       playIdle(name: string | null): void;
       go(key: ScreenKey): Promise<void>;
@@ -230,6 +232,9 @@ if (import.meta.env.DEV) {
     get clipSet() {
       return getClipSet();
     },
+    get babyModel() {
+      return active?.rooms.babyModel ?? null;
+    },
     get clipTime() {
       return active?.baby.clipTime ?? null;
     },
@@ -284,7 +289,11 @@ if (import.meta.env.DEV) {
       return active?.rooms.faces?.face ?? 'neutral';
     },
     forceFace(key) {
-      if (key === null || key === 'neutral' || Object.hasOwn(faceTextures, key))
+      if (
+        key === null ||
+        key === 'neutral' ||
+        Object.hasOwn(faceTextures.boy, key)
+      )
         forcedFace = key;
     },
     setStat(key, value) {
@@ -365,7 +374,17 @@ if (import.meta.env.DEV) {
   };
 }
 
-void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
+const startupSave = reviewing ? null : load(localStorage, Date.now());
+const initialGender =
+  startupSave?.data.profile.gender ?? preview.profile.gender;
+
+void createRoomManager(
+  renderer,
+  maxParticles,
+  legacy,
+  requestedClipSet,
+  initialGender,
+)
   .then(async (rooms) => {
     const itemPreviews = reviewing
       ? undefined
@@ -373,17 +392,21 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
     const initial = reviewing ? 'home' : 'sleep';
     const apply = await rooms.resolve(initial, 'tub', reviewing);
     const { clip, restLegs, reactionPose } = apply();
-    const baby = new BabyController(
-      rooms.baby,
-      performance.now(),
-      undefined,
-      undefined,
-      rooms.meshy,
-    );
-    baby.events.on('reactionStarted', ({ key }) => {
-      const sound = reactionSounds[key];
-      if (playing && sound) audio.play(sound);
-    });
+    function createBaby() {
+      const controller = new BabyController(
+        rooms.baby,
+        performance.now(),
+        undefined,
+        undefined,
+        rooms.meshy,
+      );
+      controller.events.on('reactionStarted', ({ key }) => {
+        const sound = reactionSounds[key];
+        if (playing && sound) audio.play(sound);
+      });
+      return controller;
+    }
+    let baby = createBaby();
     rooms.showOwned(data.inventory);
     baby.setScreenClip(
       clip,
@@ -399,14 +422,16 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
         baby,
         setCamera,
       );
-    const reactionFx = new ReactionFx(
-      baby,
-      rooms.baby.scene,
-      rooms.particles,
-      rooms.camera,
-      () => rooms.lighting.lampOn,
-      () => rooms.camera,
-    );
+    const createReactionFx = () =>
+      new ReactionFx(
+        baby,
+        rooms.baby.scene,
+        rooms.particles,
+        rooms.camera,
+        () => rooms.lighting.lampOn,
+        () => rooms.camera,
+      );
+    let reactionFx = createReactionFx();
     let touches = emptyTouches;
     let rewards: readonly number[] = [];
     let rewardedStroke: number | undefined;
@@ -418,11 +443,7 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
     frameRoom();
     const input = new InputRouter(canvas, () => rooms.camera);
     const space = new StageSpace(canvas, () => rooms.camera);
-    const surface = new BabySurface(
-      rooms.baby.scene,
-      rooms.careColliders,
-      space,
-    );
+    let surface = new BabySurface(rooms.baby.scene, rooms.careColliders, space);
     const props = new CareProps(
       rooms.itemModels,
       rooms.baby.scene,
@@ -819,25 +840,74 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
     sleeping.hidden = true;
     playUi.append(sleeping);
 
+    let requestedGender: BabyGender | null = initialGender;
+    let selection = Promise.resolve();
+    let modelRequest = 0;
+    let starting = false;
+
+    function selectGender(gender: BabyGender) {
+      if (requestedGender === gender) return selection;
+      requestedGender = gender;
+      const request = ++modelRequest;
+      const isCurrent = () => request === modelRequest;
+      selection = queue.then(async () => {
+        if (!isCurrent()) return;
+        const previous = rooms.baby;
+        const pose = await rooms.selectBaby(gender, isCurrent, () => {
+          hygiene?.leave(false);
+          props.reset();
+          reactionFx.dispose();
+          for (const collider of rooms.babyColliders.values())
+            input.unregisterTarget(collider);
+        });
+        if (!pose) return;
+        if (rooms.baby !== previous) {
+          const root = rooms.baby.scene;
+          baby = createBaby();
+          reactionFx = createReactionFx();
+          surface = new BabySurface(root, rooms.careColliders, space);
+          props.setBaby(root);
+          hygiene?.setBaby(root, surface);
+          for (const collider of rooms.babyColliders.values())
+            input.registerTarget(collider);
+          faceBlink = null;
+        } else {
+          baby.setMeshyClips(rooms.meshy);
+        }
+        baby.setScreenClip(
+          pose.clip,
+          rooms.asleep,
+          performance.now(),
+          pose.restLegs,
+          pose.reactionPose,
+        );
+        rooms.particles.clear();
+        refresh();
+      });
+      queue = selection.catch((error: unknown) => {
+        if (isCurrent()) requestedGender = null;
+        console.error(error);
+      });
+      return selection;
+    }
+
+    function previewGender(gender: BabyGender) {
+      if (!starting) void selectGender(gender);
+    }
+
     const lifecycle = reviewing
       ? undefined
       : createLifecycle(
           ui!,
           resume,
-          () => {
+          (gender) => {
             stage!.dataset.phase = 'create';
             syncLamp(false, false, false);
-            if (rooms.screen === 'sleep')
-              baby.setScreenClip(
-                clip,
-                false,
-                performance.now(),
-                restLegs,
-                reactionPose,
-              );
             rooms.showOwned(preview.inventory);
             refresh();
+            previewGender(gender);
           },
+          previewGender,
           start,
         );
     const tutorial = reviewing
@@ -984,7 +1054,16 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
       }
     }
 
-    function begin(next: typeof data) {
+    async function begin(next: typeof data) {
+      if (starting) return;
+      starting = true;
+      try {
+        await selectGender(next.profile.gender);
+      } catch {
+        return;
+      } finally {
+        starting = false;
+      }
       const now = Date.now();
       data = { ...next, baby: { ...next.baby, lastTickAt: now } };
       playing = true;
@@ -1017,11 +1096,11 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
       refresh();
     }
 
-    function start(gender: 'boy' | 'girl', name: string) {
-      // TODO: use the girl model when available. Both choices currently use boy-v1.
+    function start(gender: BabyGender, name: string) {
+      if (starting) return;
       const now = new Date();
       pendingBubble = pickLine(funLines.named, Math.random, lastBubbleLine);
-      begin(newGame(gender, name, now.getTime(), now.getTimezoneOffset()));
+      void begin(newGame(gender, name, now.getTime(), now.getTimezoneOffset()));
     }
 
     function end(final: typeof data, absent: boolean) {
@@ -1051,11 +1130,14 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
     function resume() {
       const now = Date.now();
       const loaded = load(localStorage, now);
-      if (!loaded) return lifecycle?.welcome(null);
+      if (!loaded) {
+        previewGender(preview.profile.gender);
+        return lifecycle?.welcome(null);
+      }
       if (loaded.absent || isGameOver(loaded.data.baby)) {
         end(loaded.data, loaded.absent);
       } else {
-        begin(greet(loaded.data, now, loaded.offlineHours));
+        void begin(greet(loaded.data, now, loaded.offlineHours));
       }
     }
 
@@ -1111,12 +1193,14 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
         else resumeVisible();
       });
       startAutosave(() => persist());
-      const loaded = load(localStorage, Date.now());
-      if (loaded && (loaded.absent || isGameOver(loaded.data.baby))) {
-        end(loaded.data, loaded.absent);
+      if (
+        startupSave &&
+        (startupSave.absent || isGameOver(startupSave.data.baby))
+      ) {
+        end(startupSave.data, startupSave.absent);
       } else {
         stage!.dataset.phase = 'welcome';
-        lifecycle?.welcome(loaded?.data ?? null);
+        lifecycle?.welcome(startupSave?.data ?? null);
       }
     }
 
@@ -1249,9 +1333,13 @@ void createRoomManager(renderer, maxParticles, legacy, requestedClipSet)
     });
     active = {
       rooms,
-      baby,
+      get baby() {
+        return baby;
+      },
       input,
-      reactionFx,
+      get reactionFx() {
+        return reactionFx;
+      },
       hygiene,
       props,
       navigate,

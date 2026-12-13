@@ -26,19 +26,22 @@ export function registerColliders(root: Object3D) {
   return colliders;
 }
 
-// The imported rig has no hit proxies. Attach them in bind space so taps
-// follow the head, feet and individual palms as the pose changes.
+// Fill in missing proxies in bind space so taps follow the moving rig.
 export function addTripoColliders(root: Object3D) {
-  const geometry = new SphereGeometry(1, 8, 6);
-  const material = new MeshBasicMaterial();
+  let geometry: SphereGeometry | undefined;
+  let material: MeshBasicMaterial | undefined;
   const attach = (
     zone: string,
     role: string,
     radius: number,
     offset = new Vector3(),
   ) => {
+    if (root.getObjectByName('hit_' + zone)) return;
     const joint = root.getObjectByName(tripoRig[role])!;
-    const proxy = new Mesh(geometry, material);
+    const proxy = new Mesh(
+      (geometry ??= new SphereGeometry(1, 8, 6)),
+      (material ??= new MeshBasicMaterial()),
+    );
     proxy.name = 'hit_' + zone;
     proxy.position.copy(
       joint.worldToLocal(joint.getWorldPosition(new Vector3()).add(offset)),
@@ -52,6 +55,7 @@ export function addTripoColliders(root: Object3D) {
     ['mouth', CHARACTER.tripo.mouth],
     ['head_top', CHARACTER.tripo.aboveHead],
   ] as const) {
+    if (root.getObjectByName(name)) continue;
     const anchor = new Object3D();
     anchor.name = name;
     anchor.position.copy(

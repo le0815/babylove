@@ -64,22 +64,22 @@ export class Hygiene {
   private readonly world = new Vector3();
   private readonly direction = new Vector3();
   private readonly projected = new Vector3();
-  private readonly dirt: {
+  private dirt: {
     node: Object3D;
     region: BathRegion;
     size: number;
     level: number;
     opacity: number;
-  }[];
+  }[] = [];
   private label?: Label;
 
   constructor(
     private readonly ui: HTMLElement,
     private readonly canvas: HTMLCanvasElement,
     private readonly space: StageSpace,
-    private readonly surface: BabySurface,
+    private surface: BabySurface,
     private readonly props: CareProps,
-    private readonly baby: Object3D,
+    private baby: Object3D,
     private readonly scene: () => Scene,
     private readonly particles: Particles,
     private readonly icons: ReadonlyMap<ItemKey, string>,
@@ -103,17 +103,23 @@ export class Hygiene {
     this.toolIcon.setAttribute('aria-hidden', 'true');
     this.toolImage.alt = '';
     ui.append(this.indicator, this.toolIcon);
-    this.dirt = babySurface.dirt.flatMap(({ collider, size, level }, index) => {
-      const node = baby.getObjectByName('dirt_' + index);
-      const region = bathRegion(collider);
-      return node && region ? [{ node, region, size, level, opacity: 0 }] : [];
-    });
+    this.setBaby(baby, surface);
 
     canvas.addEventListener('pointerdown', this.press, true);
     canvas.addEventListener('pointermove', this.move, true);
     canvas.addEventListener('pointerup', this.endPointer, true);
     canvas.addEventListener('pointercancel', this.endPointer, true);
     canvas.addEventListener('lostpointercapture', this.endPointer, true);
+  }
+
+  setBaby(baby: Object3D, surface: BabySurface) {
+    this.baby = baby;
+    this.surface = surface;
+    this.dirt = babySurface.dirt.flatMap(({ collider, size, level }, index) => {
+      const node = baby.getObjectByName('dirt_' + index);
+      const region = bathRegion(collider);
+      return node && region ? [{ node, region, size, level, opacity: 0 }] : [];
+    });
   }
 
   get snapshot() {

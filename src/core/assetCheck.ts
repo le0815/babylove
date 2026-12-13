@@ -5,6 +5,7 @@ import {
   assetBudgets,
   assetFilePatterns,
   assetNodes,
+  babyModelKeys,
   babyBones,
   babyClips,
   babyColliderTriangleBudget,
@@ -65,7 +66,9 @@ export function checkAsset(fileName: string, summary: AssetSummary): string[] {
     return issues;
   }
 
-  const tripo = fileName === tripoContract.key + '.glb';
+  const tripo = Object.values(babyModelKeys).some(
+    (key) => fileName === key + '.glb',
+  );
   const budget = tripo ? tripoContract : assetBudgets[type];
   const triangles = summary.meshes.reduce(
     (total, mesh) => total + mesh.triangles,

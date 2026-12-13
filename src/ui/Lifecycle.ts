@@ -26,7 +26,8 @@ function paragraph(text: string) {
 export function createLifecycle(
   ui: HTMLElement,
   resume: () => void,
-  creating: () => void,
+  creating: (gender: SaveData['profile']['gender']) => void,
+  previewGender: (gender: SaveData['profile']['gender']) => void,
   start: (gender: SaveData['profile']['gender'], name: string) => void,
 ) {
   const card = document.createElement('section');
@@ -66,7 +67,7 @@ export function createLifecycle(
     title.focus({ preventScroll: true });
   }
   function create() {
-    creating();
+    creating('boy');
     const form = document.createElement('form');
     const genders = document.createElement('fieldset');
     const group = document.createElement('legend');
@@ -79,6 +80,9 @@ export function createLifecycle(
       radio.name = 'gender';
       radio.value = gender;
       radio.checked = gender === 'boy';
+      radio.onchange = () => {
+        if (radio.checked) previewGender(gender);
+      };
       const text = document.createElement('span');
       text.textContent = t(gender);
       label.append(radio, text);

@@ -1,6 +1,6 @@
 import { tripoAnimationContract, tripoContract } from '../../src/config/assets';
 import { CHARACTER } from '../../src/config/character';
-import { faceTextures } from '../../src/config/face';
+import { faceTextures as genderFaceTextures } from '../../src/config/face';
 import { readFile } from 'node:fs/promises';
 import { expect, test, vi } from 'vitest';
 import {
@@ -645,6 +645,7 @@ test.each([screens.sleep.clip, screens.sleep.asleepClip])(
 );
 
 test('loads rooms on demand and keeps one rig across fallback and delivered assets', async () => {
+  const faceTextures = genderFaceTextures.boy;
   vi.stubGlobal('self', globalThis);
   vi.stubGlobal('createImageBitmap', async () => ({
     width: 2048,
